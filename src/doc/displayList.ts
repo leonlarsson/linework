@@ -1,0 +1,667 @@
+import {
+	around,
+	boundsOf,
+	degToRad,
+	EMPTY_BOUNDS,
+	type IBounds,
+	IDENTITY,
+	invert,
+	isEmptyBounds,
+	multiply,
+	rotation,
+	scaling,
+	TAU,
+	type TMatrix,
+	type TVec,
+	translation,
+} from "#/lib/math";
+
+import {
+	curveLength,
+	curveOfEdge,
+	curveTimeAtLength,
+	isStraightCurve,
+	partOfCurve,
+	reverseCurve,
+	type TCurve,
+} from "./bezier";
+import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
+import { rectPath, type TPath } from "./path";
+import { poseShape } from "./pose";
+import type { TBackground, TBlend, TDoc, TEdge, TPaint, TShape } from "./schema";
+import {
+	type IShapeIndex,
+	type ITopology,
+	indexShape,
+	pathOfSurface,
+	polygonsOfSurface,
+	topologyOf,
+} from "./topology";
+
+/**
+ * The display list: a document at one moment, as plain things to draw. This is the only place
+ * that decides what a document looks like; the canvas and the SVG writer each just draw the
+ * list, so the editor, PNG, GIF and SVG can't disagree.
+ */
+
+export interface IDrawItem {
+	path: TPath;
+	/** From the path's own space to the document's. */
+	matrix: TMatrix;
+	/** Filled with the even-odd rule. `hasSeam` asks for a hairline of the same colour, which hides the gaps between surfaces that share an edge. */
+	fill?: { paint: TResolvedPaint; hasSeam: boolean };
+	stroke?: {
+		paint: TResolvedPaint;
+		width: number;
+		cap: "butt" | "round" | "square";
+		join: "miter" | "round" | "bevel";
+		dash: [number, number] | null;
+		dashOffset: number;
+	};
+	/** Only what's inside this path (in the same space, even-odd) is drawn. */
+	clip?: TPath;
+	/** A picture stretched over this box (the path is the same box), drawn before any fill or line. */
+	picture?: { source: string; x: number; y: number; width: number; height: number };
+}
+
+/** One shape's items, drawn together: faded, blended and glowing as one thing. */
+export interface IDrawGroup {
+	shapeId: string;
+	opacity: number;
+	blend: TBlend;
+	glow: { color: string | null; radius: number; strength: number } | null;
+	items: IDrawItem[];
+}
+
+export interface IDisplayList {
+	width: number;
+	height: number;
+	/** The background colour and its pattern; empty when the document is see-through. */
+	backdrop: IDrawItem[];
+	groups: IDrawGroup[];
+}
+
+/** A shape at one moment, with what's needed to draw it and to find things in it. */
+export interface IPosedShape {
+	/** The shape as stored. */
+	base: TShape;
+	/** The shape at this moment: keyframes and effects applied. */
+	shape: TShape;
+	/** From the shape's own space to the document's, and back. */
+	matrix: TMatrix;
+	inverse: TMatrix;
+	/** The same for each copy its symmetry draws, the shape itself first. */
+	copies: TMatrix[];
+	topology: ITopology;
+	/** The posed points and edges by id. */
+	index: IShapeIndex;
+}
+
+export interface IScene {
+	doc: TDoc;
+	time: number;
+	shapes: IPosedShape[];
+	byId: Map<string, IPosedShape>;
+}
+
+/** From a shape's own space to the document's: resized and turned around its origin, then moved. */
+export const matrixOfShape = (shape: Pick<TShape, "transform" | "origin">): TMatrix => {
+	const { x, y, rotation: degrees, scaleX, scaleY } = shape.transform;
+	if (x === 0 && y === 0 && degrees === 0 && scaleX === 1 && scaleY === 1) {
+		return IDENTITY;
+	}
+	return multiply(
+		translation(x, y),
+		around(shape.origin, multiply(rotation(degToRad(degrees)), scaling(scaleX, scaleY))),
+	);
+};
+
+/** The copies a shape's symmetry draws, in its own space, itself (the identity) first. */
+export const symmetryMatrices = (shape: Pick<TShape, "symmetry" | "origin">): TMatrix[] => {
+	const { kind, copyCount, isMirrored } = shape.symmetry;
+	const flipX = around(shape.origin, scaling(-1, 1));
+	const flipY = around(shape.origin, scaling(1, -1));
+	switch (kind) {
+		case "none":
+			return [IDENTITY];
+		case "mirrorX":
+			return [IDENTITY, flipX];
+		case "mirrorY":
+			return [IDENTITY, flipY];
+		case "mirrorBoth":
+			return [IDENTITY, flipX, flipY, multiply(flipX, flipY)];
+		case "radial": {
+			const copies: TMatrix[] = [];
+			for (let i = 0; i < copyCount; i++) {
+				const turn = around(shape.origin, rotation((i * TAU) / copyCount));
+				// A kaleidoscope: every other copy is the mirror image of its neighbour.
+				copies.push(isMirrored && i % 2 === 1 ? multiply(turn, flipY) : turn);
+			}
+			return copies;
+		}
+	}
+};
+
+let lastScene: IScene | null = null;
+
+/** Every shape of the document at `time`. The last answer is remembered. */
+export const sceneOf = (doc: TDoc, time: number): IScene => {
+	if (lastScene && lastScene.doc === doc && lastScene.time === time) {
+		return lastScene;
+	}
+	const shapes = doc.shapes.map((base): IPosedShape => {
+		const shape = poseShape(doc, base, time);
+		const matrix = matrixOfShape(shape);
+		return {
+			base,
+			shape,
+			matrix,
+			inverse: invert(matrix),
+			copies: symmetryMatrices(shape).map((copy) => multiply(matrix, copy)),
+			// Which edges close which surfaces is taken from the shape as stored, so surfaces
+			// keep their names (and fills) while animation moves the points about.
+			topology: topologyOf(base),
+			index: shape.points === base.points ? indexShape(base) : indexShape(shape),
+		};
+	});
+	lastScene = { doc, time, shapes, byId: new Map(shapes.map((posed) => [posed.base.id, posed])) };
+	return lastScene;
+};
+
+/** The box around a shape's points and curve handles, in its own space. */
+export const localBoundsOf = (shape: Pick<TShape, "points" | "edges">): IBounds => {
+	const spots: TVec[] = shape.points.map((point) => [point.x, point.y]);
+	const byId = new Map(shape.points.map((point) => [point.id, point]));
+	for (const edge of shape.edges) {
+		const a = byId.get(edge.a);
+		const b = byId.get(edge.b);
+		if (a && edge.handleA) {
+			spots.push([a.x + edge.handleA[0] / 1.5, a.y + edge.handleA[1] / 1.5]);
+		}
+		if (b && edge.handleB) {
+			spots.push([b.x + edge.handleB[0] / 1.5, b.y + edge.handleB[1] / 1.5]);
+		}
+	}
+	return spots.length > 0 ? boundsOf(spots) : EMPTY_BOUNDS;
+};
+
+interface IChain {
+	curves: TCurve[];
+	isClosed: boolean;
+}
+
+/** Edges strung together into lines, so corners along a line are joined rather than capped. */
+const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
+	const at = new Map<string, TEdge[]>();
+	for (const edge of edges) {
+		if (!index.pointById.has(edge.a) || !index.pointById.has(edge.b)) {
+			continue;
+		}
+		at.set(edge.a, [...(at.get(edge.a) ?? []), edge]);
+		at.set(edge.b, [...(at.get(edge.b) ?? []), edge]);
+	}
+	const visited = new Set<string>();
+	const chains: IChain[] = [];
+	const curveFrom = (edge: TEdge, from: string): TCurve => {
+		const a = index.pointById.get(edge.a);
+		const b = index.pointById.get(edge.b);
+		const curve = curveOfEdge(edge, [a?.x ?? 0, a?.y ?? 0], [b?.x ?? 0, b?.y ?? 0]);
+		return edge.a === from ? curve : reverseCurve(curve);
+	};
+	const walk = (start: string, first: TEdge): IChain => {
+		const curves: TCurve[] = [];
+		let here = start;
+		let edge: TEdge | undefined = first;
+		while (edge && !visited.has(edge.id)) {
+			visited.add(edge.id);
+			curves.push(curveFrom(edge, here));
+			here = edge.a === here ? edge.b : edge.a;
+			const around = at.get(here) ?? [];
+			if (around.length !== 2) {
+				return { curves, isClosed: false };
+			}
+			edge = around.find((other) => !visited.has(other.id));
+		}
+		return { curves, isClosed: here === start && curves.length > 1 };
+	};
+	// Lines first, from their loose ends and from the places where several meet …
+	for (const [pointId, around] of at) {
+		if (around.length !== 2) {
+			for (const edge of around) {
+				if (!visited.has(edge.id)) {
+					chains.push(walk(pointId, edge));
+				}
+			}
+		}
+	}
+	// … then what's left is closed rings.
+	for (const edge of edges) {
+		if (!visited.has(edge.id) && at.has(edge.a)) {
+			chains.push(walk(edge.a, edge));
+		}
+	}
+	return chains;
+};
+
+const chainPath = (chains: IChain[]): TPath => {
+	const path: TPath = [];
+	for (const { curves, isClosed } of chains) {
+		let end: TVec | null = null;
+		for (const curve of curves) {
+			if (!end || end[0] !== curve[0][0] || end[1] !== curve[0][1]) {
+				path.push(["M", curve[0][0], curve[0][1]]);
+			}
+			if (isStraightCurve(curve)) {
+				path.push(["L", curve[3][0], curve[3][1]]);
+			} else {
+				path.push([
+					"C",
+					curve[1][0],
+					curve[1][1],
+					curve[2][0],
+					curve[2][1],
+					curve[3][0],
+					curve[3][1],
+				]);
+			}
+			end = curve[3];
+		}
+		if (isClosed) {
+			path.push(["Z"]);
+		}
+	}
+	return path;
+};
+
+/** Keeps only the part of the chains between two shares of their whole length. */
+const trimChains = (chains: IChain[], start: number, end: number): IChain[] => {
+	const lengths = chains.map((chain) => chain.curves.map(curveLength));
+	const total = lengths.flat().reduce((sum, value) => sum + value, 0);
+	const from = start * total;
+	const to = end * total;
+	const trimmed: IChain[] = [];
+	let travelled = 0;
+	chains.forEach((chain, chainIndex) => {
+		const kept: TCurve[] = [];
+		let whole = true;
+		chain.curves.forEach((curve, curveIndex) => {
+			const size = lengths[chainIndex][curveIndex];
+			const curveStart = travelled;
+			travelled += size;
+			if (travelled <= from || curveStart >= to || size === 0) {
+				whole = false;
+				return;
+			}
+			const a = Math.max(from - curveStart, 0) / size;
+			const b = Math.min(to - curveStart, size) / size;
+			if (a > 0 || b < 1) {
+				whole = false;
+				kept.push(partOfCurve(curve, curveTimeAtLength(curve, a), curveTimeAtLength(curve, b)));
+			} else {
+				kept.push(curve);
+			}
+		});
+		if (kept.length > 0) {
+			trimmed.push({ curves: kept, isClosed: chain.isClosed && whole });
+		}
+	});
+	return trimmed;
+};
+
+const markerPath = (shape: TShape["dots"]["shape"], x: number, y: number, size: number): TPath => {
+	const r = size / 2;
+	switch (shape) {
+		case "circle":
+		case "ring":
+			return [["O", x, y, r]];
+		case "square":
+			return rectPath(x - r, y - r, size, size);
+		case "diamond":
+			return [["M", x, y - r], ["L", x + r, y], ["L", x, y + r], ["L", x - r, y], ["Z"]];
+		case "cross":
+			return [
+				["M", x - r, y],
+				["L", x + r, y],
+				["M", x, y - r],
+				["L", x, y + r],
+			];
+	}
+};
+
+const unionOf = (polygons: TVec[][]) => boundsOf(polygons.flat());
+
+/** One shape's items, in its own space (every item's matrix is the identity). */
+const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
+	const items: IDrawItem[] = [];
+	const hue = shape.hueShift;
+	const shapeBox = localBoundsOf(shape);
+	if (isEmptyBounds(shapeBox)) {
+		return items;
+	}
+
+	const fillWith = (paint: TPaint, path: TPath, box: IBounds) => {
+		const pattern = patternOf(paint, box, hue);
+		if (!pattern) {
+			items.push({
+				path,
+				matrix: IDENTITY,
+				fill: { paint: resolvePaint(paint, box, hue), hasSeam: true },
+			});
+			return;
+		}
+		if (pattern.backgroundColor) {
+			items.push({
+				path,
+				matrix: IDENTITY,
+				fill: { paint: { kind: "solid", color: pattern.backgroundColor }, hasSeam: true },
+			});
+		}
+		const color: TResolvedPaint = { kind: "solid", color: pattern.color };
+		items.push(
+			pattern.lineWidth === null
+				? {
+						path: pattern.path,
+						matrix: IDENTITY,
+						clip: path,
+						fill: { paint: color, hasSeam: false },
+					}
+				: {
+						path: pattern.path,
+						matrix: IDENTITY,
+						clip: path,
+						stroke: {
+							paint: color,
+							width: pattern.lineWidth,
+							cap: "butt",
+							join: "miter",
+							dash: null,
+							dashOffset: 0,
+						},
+					},
+		);
+	};
+
+	// Surfaces. Those that share the shape's own fill are drawn as one when the fill doesn't
+	// depend on which surface it's in: one path instead of hundreds, and no seams between them.
+	const together: TPath = [];
+	const sharesOneBox =
+		shape.fill !== null && (shape.fill.kind === "solid" || shape.fill.span === "shape");
+	for (const surface of topology.surfaces) {
+		const own = shape.surfaces[surface.key];
+		const paint = own ?? shape.fill;
+		if (!paint) {
+			continue;
+		}
+		const path = pathOfSurface(surface, index);
+		if (!own && sharesOneBox) {
+			together.push(...path);
+			continue;
+		}
+		const spansShape = paint.kind !== "solid" && paint.span === "shape";
+		const box =
+			paint.kind === "solid" || spansShape ? shapeBox : unionOf(polygonsOfSurface(surface, index));
+		fillWith(paint, path, box);
+	}
+	if (together.length > 0 && shape.fill) {
+		// Under the surfaces with fills of their own, as the shape's fill is the base coat.
+		const first = items.length;
+		fillWith(shape.fill, together, shapeBox);
+		items.unshift(...items.splice(first));
+	}
+
+	// Strokes: the shape's own, then edges with a colour or width of their own.
+	const stroke = shape.stroke;
+	if (stroke.enabled && stroke.trimEnd > stroke.trimStart) {
+		const styles = new Map<string, TEdge[]>();
+		for (const edge of shape.edges) {
+			if (edge.isHidden) {
+				continue;
+			}
+			const key = `${edge.color ?? ""}|${edge.width ?? ""}`;
+			styles.set(key, [...(styles.get(key) ?? []), edge]);
+		}
+		const groups = [...styles.values()].map((edges) => ({ edges, chains: chainsOf(edges, index) }));
+		const isTrimmed = stroke.trimStart > 0 || stroke.trimEnd < 1;
+		if (isTrimmed) {
+			// The trim runs along the whole shape, one line after another: each group of edges
+			// keeps the part of the visible stretch that falls on its own lines.
+			const lengthOf = (chains: IChain[]) =>
+				chains.reduce(
+					(sum, chain) => sum + chain.curves.reduce((part, curve) => part + curveLength(curve), 0),
+					0,
+				);
+			const lengths = groups.map((group) => lengthOf(group.chains));
+			const total = lengths.reduce((sum, value) => sum + value, 0);
+			let travelled = 0;
+			groups.forEach((group, i) => {
+				const from = stroke.trimStart * total - travelled;
+				const to = stroke.trimEnd * total - travelled;
+				group.chains =
+					lengths[i] > 0 && to > 0 && from < lengths[i]
+						? trimChains(
+								group.chains,
+								Math.max(from, 0) / lengths[i],
+								Math.min(to, lengths[i]) / lengths[i],
+							)
+						: [];
+				travelled += lengths[i];
+			});
+		}
+		const dashGap = stroke.dashGap || stroke.dashLength;
+		for (const { edges, chains } of groups) {
+			const width = edges[0].width ?? stroke.width;
+			if (width <= 0 || chains.length === 0) {
+				continue;
+			}
+			const ownColor = edges[0].color;
+			items.push({
+				path: chainPath(chains),
+				matrix: IDENTITY,
+				stroke: {
+					paint: ownColor
+						? { kind: "solid", color: tint(ownColor, hue) }
+						: resolvePaint(stroke.paint, shapeBox, hue),
+					width,
+					cap: stroke.cap,
+					join: stroke.join,
+					dash: stroke.dashLength > 0 ? [stroke.dashLength, dashGap] : null,
+					dashOffset: stroke.dashOffset,
+				},
+			});
+		}
+	}
+
+	// Dots on points.
+	const dots = shape.dots;
+	if (dots.enabled && dots.size > 0) {
+		const degree = new Map<string, number>();
+		for (const edge of shape.edges) {
+			degree.set(edge.a, (degree.get(edge.a) ?? 0) + 1);
+			degree.set(edge.b, (degree.get(edge.b) ?? 0) + 1);
+		}
+		const path: TPath = [];
+		for (const point of shape.points) {
+			const shows =
+				dots.placement === "everyPoint" ||
+				(dots.placement === "markedPoints" && point.isDot) ||
+				(dots.placement === "lineEnds" && (degree.get(point.id) ?? 0) <= 1);
+			if (shows) {
+				path.push(...markerPath(dots.shape, point.x, point.y, dots.size));
+			}
+		}
+		if (path.length > 0) {
+			const paint: TResolvedPaint = {
+				kind: "solid",
+				color: tint(dots.color ?? mainColorOf(stroke.paint), hue),
+			};
+			const outlined = dots.shape === "ring" || dots.shape === "cross";
+			items.push(
+				outlined
+					? {
+							path,
+							matrix: IDENTITY,
+							stroke: {
+								paint,
+								width: Math.max(dots.size * 0.22, 0.5),
+								cap: "round",
+								join: "round",
+								dash: null,
+								dashOffset: 0,
+							},
+						}
+					: { path, matrix: IDENTITY, fill: { paint, hasSeam: false } },
+			);
+		}
+	}
+	return items;
+};
+
+/** The background's pattern as lines or dots across the whole artboard. */
+const patternPath = (background: TBackground, width: number, height: number): TPath => {
+	const size = Math.max(background.patternSize, 2);
+	const path: TPath = [];
+	switch (background.pattern) {
+		case "none":
+			break;
+		case "grid":
+			for (let x = 0; x <= width; x += size) {
+				path.push(["M", x, 0], ["L", x, height]);
+			}
+			for (let y = 0; y <= height; y += size) {
+				path.push(["M", 0, y], ["L", width, y]);
+			}
+			break;
+		case "dots":
+			for (let x = size / 2; x <= width; x += size) {
+				for (let y = size / 2; y <= height; y += size) {
+					path.push(["O", x, y, Math.max(background.patternLineWidth, 0.3)]);
+				}
+			}
+			break;
+		case "hexagons": {
+			// Pointy-top hexagons, `size` across their flats; each draws three of its six sides
+			// and its neighbours draw the rest.
+			const radius = size / Math.sqrt(3);
+			const rowHeight = radius * 1.5;
+			for (let row = -1; row * rowHeight <= height + radius; row++) {
+				const shift = row % 2 === 0 ? 0 : size / 2;
+				for (let x = -size + shift; x <= width + size; x += size) {
+					const y = row * rowHeight;
+					path.push(
+						["M", x - size / 2, y + radius / 2],
+						["L", x - size / 2, y - radius / 2],
+						["L", x, y - radius],
+						["L", x + size / 2, y - radius / 2],
+					);
+				}
+			}
+			break;
+		}
+		case "triangles": {
+			const rowHeight = (size * Math.sqrt(3)) / 2;
+			for (let y = 0; y <= height; y += rowHeight) {
+				path.push(["M", 0, y], ["L", width, y]);
+			}
+			const slant = height / Math.sqrt(3);
+			for (let x = -slant - size; x <= width + slant + size; x += size) {
+				path.push(["M", x, 0], ["L", x + slant, height]);
+				path.push(["M", x, 0], ["L", x - slant, height]);
+			}
+			break;
+		}
+	}
+	return path;
+};
+
+const backdropOf = (doc: TDoc): IDrawItem[] => {
+	const { background, width, height } = doc;
+	if (background.isTransparent) {
+		return [];
+	}
+	const frame = rectPath(0, 0, width, height);
+	const items: IDrawItem[] = [
+		{
+			path: frame,
+			matrix: IDENTITY,
+			fill: { paint: { kind: "solid", color: background.color }, hasSeam: false },
+		},
+	];
+	const path = patternPath(background, width, height);
+	if (path.length > 0) {
+		const paint: TResolvedPaint = { kind: "solid", color: background.patternColor };
+		items.push(
+			background.pattern === "dots"
+				? { path, matrix: IDENTITY, clip: frame, fill: { paint, hasSeam: false } }
+				: {
+						path,
+						matrix: IDENTITY,
+						clip: frame,
+						stroke: {
+							paint,
+							width: background.patternLineWidth,
+							cap: "butt",
+							join: "miter",
+							dash: null,
+							dashOffset: 0,
+						},
+					},
+		);
+	}
+	return items;
+};
+
+let lastBackdrop: { doc: TDoc; background: TBackground; items: IDrawItem[] } | null = null;
+
+/** Everything to draw for the document at `time`, bottom first. */
+export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
+	const scene = sceneOf(doc, time);
+	const groups: IDrawGroup[] = [];
+	for (const posed of scene.shapes) {
+		const { shape } = posed;
+		if (shape.isHidden || shape.opacity <= 0) {
+			continue;
+		}
+		const own = itemsOfShape(posed);
+		if (shape.picture) {
+			const box = localBoundsOf(shape);
+			if (!isEmptyBounds(box)) {
+				const width = box.maxX - box.minX;
+				const height = box.maxY - box.minY;
+				own.unshift({
+					path: rectPath(box.minX, box.minY, width, height),
+					matrix: IDENTITY,
+					picture: { source: shape.picture.source, x: box.minX, y: box.minY, width, height },
+				});
+			}
+		}
+		if (own.length === 0) {
+			continue;
+		}
+		const items = posed.copies.flatMap((matrix) => own.map((item) => ({ ...item, matrix })));
+		const glow = shape.glow;
+		groups.push({
+			shapeId: shape.id,
+			opacity: shape.opacity,
+			blend: shape.blend,
+			glow:
+				glow.enabled && glow.radius > 0 && glow.strength > 0
+					? {
+							color: glow.color ? tint(glow.color, shape.hueShift) : null,
+							radius: glow.radius,
+							strength: glow.strength,
+						}
+					: null,
+			items,
+		});
+	}
+	// The backdrop only changes with the background or the artboard's size.
+	if (
+		!lastBackdrop ||
+		lastBackdrop.background !== doc.background ||
+		lastBackdrop.doc.width !== doc.width ||
+		lastBackdrop.doc.height !== doc.height
+	) {
+		lastBackdrop = { doc, background: doc.background, items: backdropOf(doc) };
+	}
+	return { width: doc.width, height: doc.height, backdrop: lastBackdrop.items, groups };
+};

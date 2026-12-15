@@ -1,0 +1,106 @@
+import type { Draft } from "immer";
+
+import { type IPosedShape, sceneOf } from "#/doc/displayList";
+import { newShape } from "#/doc/makers";
+import type { TShape } from "#/doc/schema";
+import { carryOverSurfaces } from "#/doc/topology";
+import { applyMatrix, type TVec } from "#/lib/math";
+
+import { editor, NO_SELECTION, shapeById } from "../store";
+
+/** The document as it looks at the playhead. */
+export const sceneNow = () => {
+	const { doc, time } = editor();
+	return sceneOf(doc, time);
+};
+
+export const posedNow = (shapeId: string | null): IPosedShape | null =>
+	shapeId === null ? null : (sceneNow().byId.get(shapeId) ?? null);
+
+/** How near the pointer must be to something to pick it, in document units. */
+export const pickReach = () => 6 / editor().view.zoom;
+
+export const toLocal = (posed: IPosedShape, at: TVec): TVec => applyMatrix(posed.inverse, at);
+
+interface IEditOptions {
+	coalesce?: string;
+	/**
+	 * The edit may change which surfaces there are (edges added, removed, joined): fills are
+	 * carried over to the surfaces that take their place.
+	 */
+	changesSurfaces?: boolean;
+}
+
+/** Changes one shape, as one undo step. */
+export const editShape = (
+	shapeId: string,
+	recipe: (shape: Draft<TShape>) => void,
+	options: IEditOptions = {},
+) => {
+	const state = editor();
+	const before = shapeById(state.doc, shapeId);
+	if (!before) {
+		return;
+	}
+	state.commit(
+		(doc) => {
+			const shape = doc.shapes.find((candidate) => candidate.id === shapeId);
+			if (!shape) {
+				return;
+			}
+			recipe(shape);
+			if (options.changesSurfaces) {
+				carryOverSurfaces(before, shape);
+			}
+		},
+		{ coalesce: options.coalesce },
+	);
+};
+
+/**
+ * The shape a drawing tool draws into: the one being edited, or a new one with the brush's
+ * look, which then becomes the one being edited (so the next line joins it).
+ */
+export const drawingShape = (name: string, extra: Partial<TShape> = {}): string => {
+	const state = editor();
+	const editing = shapeById(state.doc, state.selection.editingId);
+	if (editing && !editing.isLocked) {
+		return editing.id;
+	}
+	const { stroke, fill, glow, dots } = state.brush;
+	const shape = newShape({ name, stroke, fill, glow, dots, ...extra });
+	state.commit((doc) => {
+		doc.shapes.push(shape);
+	});
+	state.select({ ...NO_SELECTION, shapeIds: [shape.id], editingId: shape.id });
+	return shape.id;
+};
+
+/** Removes a shape that ended up with nothing in it (a drawing abandoned at its first click). */
+export const dropIfEmpty = (shapeId: string) => {
+	const state = editor();
+	const shape = shapeById(state.doc, shapeId);
+	if (shape && shape.edges.length === 0 && shape.points.every((point) => !point.isDot)) {
+		state.commit((doc) => {
+			doc.shapes = doc.shapes.filter((candidate) => candidate.id !== shapeId);
+		});
+	}
+};
+
+/** Puts a new shape's origin in the middle of its points. */
+export const settleOrigin = (shape: Draft<TShape>) => {
+	if (shape.points.length === 0) {
+		return;
+	}
+	const xs = shape.points.map((point) => point.x);
+	const ys = shape.points.map((point) => point.y);
+	// Only while nothing depends on where it is: a moved, turned or mirrored shape keeps its origin.
+	const { x, y, rotation, scaleX, scaleY } = shape.transform;
+	const isPlain = x === 0 && y === 0 && rotation === 0 && scaleX === 1 && scaleY === 1;
+	if (isPlain && shape.symmetry.kind === "none" && shape.effects.length === 0) {
+		shape.origin = [
+			(Math.min(...xs) + Math.max(...xs)) / 2,
+			(Math.min(...ys) + Math.max(...ys)) / 2,
+		];
+	}
+};

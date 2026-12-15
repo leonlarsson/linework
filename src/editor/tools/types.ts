@@ -1,0 +1,62 @@
+import type { TCurve } from "#/doc/bezier";
+import type { IBounds, TVec } from "#/lib/math";
+
+import type { TToolId } from "../store";
+
+/** A pointer event as tools see it. */
+export interface IPointer {
+	/** In the viewport's own pixels. */
+	screen: TVec;
+	/** In document space, not snapped. */
+	doc: TVec;
+	shift: boolean;
+	alt: boolean;
+	/** Ctrl, or Cmd on a Mac. */
+	mod: boolean;
+	button: number;
+	/** 2 for a double click. */
+	clickCount: number;
+}
+
+export interface ITool {
+	id: TToolId;
+	name: string;
+	/** The key that picks it. */
+	key: string;
+	/** What it does, for the status bar. */
+	hint: string;
+	cursor: string;
+	onDown?: (pointer: IPointer) => void;
+	/** Every pointer move, pressed or not. */
+	onMove?: (pointer: IPointer, isDown: boolean) => void;
+	onUp?: (pointer: IPointer) => void;
+	/** Enter: finish what's being drawn. */
+	onConfirm?: () => void;
+	/** Escape, or leaving the tool: drop what's in progress. Returns whether there was anything. */
+	onCancel?: () => boolean;
+}
+
+/**
+ * What the tool in hand wants drawn over the artwork: previews and guides, in document space.
+ * Tools write it and ask for a redraw; the overlay draws it.
+ */
+export interface IToolOverlay {
+	/** Lines and curves not yet part of the document. */
+	lines: [TVec, TVec][];
+	curves: TCurve[];
+	/** A freehand trail. */
+	trail: TVec[];
+	/** A box being dragged out: a selection box, or a shape's frame. */
+	box: IBounds | null;
+	isSelectionBox: boolean;
+	/** An outline being dragged out, as closed polygons or curves. */
+	ghost: TVec[][];
+	/** Where the pointer has snapped to, and to what. */
+	snap: { at: TVec; kind: "point" | "edge" | "grid" } | null;
+	/** Handles shown while dragging a curve out. */
+	handles: [TVec, TVec][];
+	/** A point, an edge or a surface the pointer is over, to light up. */
+	hover: { shapeId: string; pointId?: string; edgeId?: string; surfaceKey?: string } | null;
+	/** A cursor for the moment, over the tool's own: a resize arrow over a handle. */
+	cursor: string | null;
+}

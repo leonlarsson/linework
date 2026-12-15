@@ -1,0 +1,336 @@
+import type { IDisplayList, IDrawGroup, IDrawItem } from "#/doc/displayList";
+import type { TResolvedPaint } from "#/doc/paint";
+import type { TPath } from "#/doc/path";
+import type { TBlend } from "#/doc/schema";
+import { parseColor } from "#/lib/color";
+import { applyMatrix, multiply, scaleOf, TAU, type TMatrix } from "#/lib/math";
+
+import { pictureOf } from "./pictures";
+
+/**
+ * Draws a display list on a 2D canvas. It decides nothing about how the document looks (the
+ * list has done that); it only knows how a canvas fills, strokes, clips, blurs and blends.
+ */
+
+type TContext = CanvasRenderingContext2D;
+
+const BLEND_OPERATION: Record<TBlend, GlobalCompositeOperation> = {
+	normal: "source-over",
+	add: "lighter",
+	screen: "screen",
+	multiply: "multiply",
+	overlay: "overlay",
+};
+
+const trace = (ctx: TContext, path: TPath) => {
+	ctx.beginPath();
+	for (const segment of path) {
+		switch (segment[0]) {
+			case "M":
+				ctx.moveTo(segment[1], segment[2]);
+				break;
+			case "L":
+				ctx.lineTo(segment[1], segment[2]);
+				break;
+			case "C":
+				ctx.bezierCurveTo(segment[1], segment[2], segment[3], segment[4], segment[5], segment[6]);
+				break;
+			case "Z":
+				ctx.closePath();
+				break;
+			case "O":
+				ctx.moveTo(segment[1] + segment[3], segment[2]);
+				ctx.arc(segment[1], segment[2], segment[3], 0, TAU);
+				break;
+		}
+	}
+};
+
+const styleOf = (ctx: TContext, paint: TResolvedPaint): string | CanvasGradient => {
+	if (paint.kind === "solid") {
+		return paint.color;
+	}
+	const gradient =
+		paint.kind === "linear"
+			? ctx.createLinearGradient(paint.x1, paint.y1, paint.x2, paint.y2)
+			: ctx.createRadialGradient(paint.cx, paint.cy, 0, paint.cx, paint.cy, paint.r);
+	for (const stop of paint.stops) {
+		gradient.addColorStop(Math.min(Math.max(stop.offset, 0), 1), stop.color);
+	}
+	return gradient;
+};
+
+const isOpaque = (paint: TResolvedPaint) =>
+	paint.kind === "solid"
+		? parseColor(paint.color).a >= 0.999
+		: paint.stops.every((stop) => parseColor(stop.color).a >= 0.999);
+
+const drawItem = (ctx: TContext, item: IDrawItem, view: TMatrix) => {
+	const matrix = multiply(view, item.matrix);
+	ctx.save();
+	ctx.setTransform(...matrix);
+	if (item.clip) {
+		trace(ctx, item.clip);
+		ctx.clip("evenodd");
+	}
+	if (item.picture) {
+		const image = pictureOf(item.picture.source);
+		if (image) {
+			const { x, y, width, height } = item.picture;
+			ctx.drawImage(image, x, y, width, height);
+		}
+	}
+	trace(ctx, item.path);
+	if (item.fill) {
+		const style = styleOf(ctx, item.fill.paint);
+		ctx.fillStyle = style;
+		ctx.fill("evenodd");
+		if (item.fill.hasSeam && !item.stroke && isOpaque(item.fill.paint)) {
+			// A hairline of the same paint closes the gaps between surfaces that share an edge.
+			ctx.strokeStyle = style;
+			ctx.lineWidth = 0.75 / (scaleOf(matrix) || 1);
+			ctx.lineJoin = "round";
+			ctx.setLineDash([]);
+			ctx.stroke();
+		}
+	}
+	if (item.stroke) {
+		const { paint, width, cap, join, dash, dashOffset } = item.stroke;
+		ctx.strokeStyle = styleOf(ctx, paint);
+		ctx.lineWidth = width;
+		ctx.lineCap = cap;
+		ctx.lineJoin = join;
+		ctx.setLineDash(dash ?? []);
+		ctx.lineDashOffset = dashOffset;
+		ctx.stroke();
+	}
+	ctx.restore();
+};
+
+interface IRect {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+}
+
+/** The part of the canvas a group can touch, glow included: only that much is blurred and blended. */
+const reachOf = (group: IDrawGroup, view: TMatrix, width: number, height: number): IRect | null => {
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	const viewScale = scaleOf(view);
+	for (const item of group.items) {
+		const matrix = multiply(view, item.matrix);
+		const margin = ((item.stroke?.width ?? 1) / 2) * scaleOf(matrix) + 2;
+		const include = (x: number, y: number, extra = 0) => {
+			const [sx, sy] = applyMatrix(matrix, [x, y]);
+			const pad = margin + extra * scaleOf(matrix);
+			minX = Math.min(minX, sx - pad);
+			minY = Math.min(minY, sy - pad);
+			maxX = Math.max(maxX, sx + pad);
+			maxY = Math.max(maxY, sy + pad);
+		};
+		// A clipped item reaches no further than its clip, however large the pattern in it.
+		for (const segment of item.clip ?? item.path) {
+			if (segment[0] === "M" || segment[0] === "L") {
+				include(segment[1], segment[2]);
+			} else if (segment[0] === "C") {
+				include(segment[1], segment[2]);
+				include(segment[3], segment[4]);
+				include(segment[5], segment[6]);
+			} else if (segment[0] === "O") {
+				include(segment[1], segment[2], segment[3]);
+			}
+		}
+	}
+	const glow = group.glow ? group.glow.radius * 1.6 * viewScale + 2 : 0;
+	const x = Math.max(Math.floor(minX - glow), 0);
+	const y = Math.max(Math.floor(minY - glow), 0);
+	const right = Math.min(Math.ceil(maxX + glow), width);
+	const bottom = Math.min(Math.ceil(maxY + glow), height);
+	return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
+};
+
+/** Spare canvases to draw a group on by itself before it's blended in. Kept and reused. */
+const layers: { canvas: HTMLCanvasElement; ctx: TContext }[] = [];
+
+const layerOf = (index: number, width: number, height: number) => {
+	let layer = layers[index];
+	if (!layer) {
+		const canvas = document.createElement("canvas");
+		const ctx = canvas.getContext("2d");
+		if (!ctx) {
+			return null;
+		}
+		layer = { canvas, ctx };
+		layers[index] = layer;
+	}
+	if (layer.canvas.width < width || layer.canvas.height < height) {
+		layer.canvas.width = Math.max(layer.canvas.width, width);
+		layer.canvas.height = Math.max(layer.canvas.height, height);
+	}
+	return layer;
+};
+
+const supportsFilter = (ctx: TContext) => typeof ctx.filter === "string";
+
+const drawGroup = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
+	const needsLayer = group.glow !== null || group.opacity < 1 || group.blend !== "normal";
+	if (!needsLayer) {
+		for (const item of group.items) {
+			drawItem(ctx, item, view);
+		}
+		return;
+	}
+	const { width, height } = ctx.canvas;
+	const rect = reachOf(group, view, width, height);
+	const layer = rect && layerOf(0, width, height);
+	if (!rect || !layer) {
+		return;
+	}
+	// The group by itself on a spare canvas, so it fades, blends and glows as one thing.
+	layer.ctx.setTransform(1, 0, 0, 1, 0, 0);
+	layer.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+	for (const item of group.items) {
+		drawItem(layer.ctx, item, view);
+	}
+	const stamp = (source: HTMLCanvasElement) =>
+		ctx.drawImage(
+			source,
+			rect.x,
+			rect.y,
+			rect.width,
+			rect.height,
+			rect.x,
+			rect.y,
+			rect.width,
+			rect.height,
+		);
+	ctx.save();
+	ctx.setTransform(1, 0, 0, 1, 0, 0);
+	ctx.globalCompositeOperation = BLEND_OPERATION[group.blend];
+	if (group.glow) {
+		let source = layer.canvas;
+		const tinted = group.glow.color ? layerOf(1, width, height) : null;
+		if (tinted && group.glow.color) {
+			// The group's silhouette in the glow's colour.
+			tinted.ctx.setTransform(1, 0, 0, 1, 0, 0);
+			tinted.ctx.globalCompositeOperation = "source-over";
+			tinted.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+			tinted.ctx.drawImage(
+				layer.canvas,
+				rect.x,
+				rect.y,
+				rect.width,
+				rect.height,
+				rect.x,
+				rect.y,
+				rect.width,
+				rect.height,
+			);
+			tinted.ctx.globalCompositeOperation = "source-in";
+			tinted.ctx.fillStyle = group.glow.color;
+			tinted.ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+			tinted.ctx.globalCompositeOperation = "source-over";
+			source = tinted.canvas;
+		}
+		const blur = (group.glow.radius / 2) * scaleOf(view);
+		// A wide blur is soft enough to be made at a half or a quarter of the size, which costs
+		// a quarter or a sixteenth as much, and it's made on a canvas no larger than the group.
+		const shrink = blur >= 12 ? 4 : blur >= 5 ? 2 : 1;
+		const smallWidth = Math.ceil(rect.width / shrink);
+		const smallHeight = Math.ceil(rect.height / shrink);
+		const blurred = supportsFilter(ctx) ? layerOf(2, smallWidth, smallHeight) : null;
+		if (blurred) {
+			const small = blurred.ctx;
+			small.save();
+			small.setTransform(1, 0, 0, 1, 0, 0);
+			small.beginPath();
+			small.rect(0, 0, smallWidth, smallHeight);
+			small.clip();
+			small.clearRect(0, 0, smallWidth, smallHeight);
+			small.filter = `blur(${(blur / shrink).toFixed(2)}px)`;
+			small.drawImage(
+				source,
+				rect.x,
+				rect.y,
+				rect.width,
+				rect.height,
+				0,
+				0,
+				rect.width / shrink,
+				rect.height / shrink,
+			);
+			small.filter = "none";
+			small.restore();
+			ctx.imageSmoothingEnabled = true;
+			for (let left = group.glow.strength * group.opacity; left > 0.01; left -= 1) {
+				ctx.globalAlpha = Math.min(left, 1);
+				ctx.drawImage(
+					blurred.canvas,
+					0,
+					0,
+					rect.width / shrink,
+					rect.height / shrink,
+					rect.x,
+					rect.y,
+					rect.width,
+					rect.height,
+				);
+			}
+		} else {
+			// Browsers without canvas filters get the glow as a shadow of the whole group.
+			ctx.shadowColor = group.glow.color ?? "#ffffff";
+			ctx.shadowBlur = blur * 2;
+			ctx.globalAlpha = Math.min(group.glow.strength * group.opacity, 1);
+			stamp(source);
+			ctx.shadowColor = "transparent";
+			ctx.shadowBlur = 0;
+		}
+	}
+	ctx.globalAlpha = group.opacity;
+	stamp(layer.canvas);
+	ctx.restore();
+};
+
+interface IDrawOptions {
+	/** Nothing is drawn outside the artboard: what exports want, and the editor doesn't. */
+	clipsToArtboard: boolean;
+}
+
+/** Draws the list with `view` taking document space to the canvas's pixels. */
+export const drawDisplayList = (
+	ctx: TContext,
+	list: IDisplayList,
+	view: TMatrix,
+	options: IDrawOptions,
+) => {
+	ctx.save();
+	if (options.clipsToArtboard) {
+		ctx.setTransform(...view);
+		ctx.beginPath();
+		ctx.rect(0, 0, list.width, list.height);
+		ctx.clip();
+	}
+	for (const item of list.backdrop) {
+		drawItem(ctx, item, view);
+	}
+	for (const group of list.groups) {
+		drawGroup(ctx, group, view);
+	}
+	ctx.restore();
+};
+
+/** A canvas of `width` × `height` pixels with the list drawn to fill it. */
+export const renderToCanvas = (list: IDisplayList, scale: number): HTMLCanvasElement => {
+	const canvas = document.createElement("canvas");
+	canvas.width = Math.max(Math.round(list.width * scale), 1);
+	canvas.height = Math.max(Math.round(list.height * scale), 1);
+	const ctx = canvas.getContext("2d");
+	if (ctx) {
+		drawDisplayList(ctx, list, [scale, 0, 0, scale, 0, 0], { clipsToArtboard: true });
+	}
+	return canvas;
+};

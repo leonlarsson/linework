@@ -1,0 +1,53 @@
+.inspector {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+	overflow-y: auto;
+	overflow-x: hidden;
+	background: var(--surface);
+}
+
+.header {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 9px 10px 8px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-header);
+}
+
+.kind {
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.title {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.count {
+	margin-top: 2px;
+	color: var(--amber);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.palette {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}

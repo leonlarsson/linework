@@ -1,0 +1,63 @@
+.chapter {
+	min-height: 420px;
+	padding-top: 14px;
+}
+
+.topic {
+	display: grid;
+	grid-template-columns: 168px minmax(0, 1fr);
+	gap: 16px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.topic:last-child {
+	border-bottom: none;
+}
+
+.heading {
+	margin: 2px 0 0;
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	line-height: 1.6;
+	text-transform: uppercase;
+}
+
+.text {
+	color: var(--text-muted);
+	font-size: 12.5px;
+	line-height: 1.65;
+	user-select: text;
+}
+
+.text b {
+	color: var(--text);
+	font-weight: 600;
+}
+
+.text p {
+	margin: 0 0 8px;
+}
+
+.text p:last-child,
+.text ul:last-child,
+.text ol:last-child {
+	margin-bottom: 0;
+}
+
+.text ul,
+.text ol {
+	margin: 0 0 8px;
+	padding-left: 18px;
+}
+
+.text li {
+	margin-bottom: 4px;
+}
+
+.text li::marker {
+	color: var(--text-faint);
+}

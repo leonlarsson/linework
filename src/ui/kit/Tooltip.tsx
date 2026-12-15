@@ -1,0 +1,45 @@
+import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
+import type { ReactElement, ReactNode } from "react";
+
+import styles from "./Tooltip.module.css";
+
+/**
+ * Shared hover delay, so moving between nearby buttons opens the next tooltip
+ * instantly. Tooltips close the moment the pointer leaves (no close delay).
+ */
+export const TooltipProvider = ({ children }: { children: ReactNode }) => {
+	return (
+		<BaseTooltip.Provider delay={450} closeDelay={0}>
+			{children}
+		</BaseTooltip.Provider>
+	);
+};
+
+interface ITooltipProps {
+	/** What the tooltip says. */
+	label: ReactNode;
+	/** The element it describes. It must accept a ref and props (a button, a link…). */
+	children: ReactElement;
+	side?: "top" | "bottom" | "left" | "right";
+	/** The key that does the same, shown as a key cap after the label, e.g. "Ctrl+Z". */
+	shortcut?: string;
+}
+
+/** A short hint on hover or focus. Use it instead of `title` attributes. */
+export const Tooltip = ({ label, children, side = "top", shortcut }: ITooltipProps) => {
+	return (
+		<BaseTooltip.Root disableHoverablePopup>
+			<BaseTooltip.Trigger render={children} />
+
+			<BaseTooltip.Portal>
+				<BaseTooltip.Positioner className={styles.positioner} side={side} sideOffset={6}>
+					<BaseTooltip.Popup className={styles.popup}>
+						<span>{label}</span>
+
+						{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+					</BaseTooltip.Popup>
+				</BaseTooltip.Positioner>
+			</BaseTooltip.Portal>
+		</BaseTooltip.Root>
+	);
+};

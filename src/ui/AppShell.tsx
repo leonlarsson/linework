@@ -1,0 +1,408 @@
+import { type CSSProperties, useEffect, useState } from "react";
+
+import { useQuestion } from "#/editor/ask";
+import {
+	arrange,
+	connectSelection,
+	copySelection,
+	cutSelection,
+	deleteSelection,
+	deselectAll,
+	dissolveSelection,
+	duplicateSelection,
+	fanSelection,
+	flipSelection,
+	invertSelection,
+	keySelection,
+	pasteClipboard,
+	selectAll,
+	selectAllSurfaces,
+	selectConnected,
+	shadeSelectionAsFacets,
+	subdivideSelection,
+	toggleEditing,
+} from "#/editor/commands";
+import { importFiles } from "#/editor/importing";
+import { openStored, startAutosave } from "#/editor/persistence";
+import { useEditor } from "#/editor/store";
+import { usePlayback } from "#/editor/usePlayback";
+import { useShortcuts } from "#/editor/useShortcuts";
+import { fitArtboard } from "#/editor/view";
+import { APP_NAME } from "#/lib/app";
+import { clamp } from "#/lib/math";
+import { Viewport } from "#/render/Viewport";
+
+import { AppMenuBar } from "./AppMenuBar";
+import { ExportDialog } from "./ExportDialog";
+import { GuideDialog } from "./GuideDialog";
+import { Inspector } from "./Inspector";
+import { KeysDialog } from "./KeysDialog";
+import {
+	Button,
+	ConfirmDialog,
+	ContextMenu,
+	IconButton,
+	MenuItem,
+	MenuSeparator,
+	Toaster,
+	TooltipProvider,
+} from "./kit";
+import { LayersPanel } from "./LayersPanel";
+import { NewDialog } from "./NewDialog";
+import { OptionsBar } from "./OptionsBar";
+import { StatusBar } from "./StatusBar";
+import { TextDialog } from "./TextDialog";
+import { Timeline } from "./Timeline";
+import { ToolRail } from "./ToolRail";
+
+import styles from "./AppShell.module.css";
+
+/** The app's mark: three points joined by lines, one of them a dot. */
+const Mark = () => (
+	<svg className={styles.mark} viewBox="0 0 20 20" aria-hidden="true">
+		<path d="M3.5 15.5 L9 4.5 L16.5 12 Z" />
+
+		<circle cx="3.5" cy="15.5" r="2" />
+
+		<circle cx="9" cy="4.5" r="2" />
+
+		<circle cx="16.5" cy="12" r="2" />
+	</svg>
+);
+
+/** The commands for what's under the pointer, on a right click on the canvas. */
+const CanvasMenu = ({
+	at,
+	onClose,
+}: {
+	at: { x: number; y: number } | null;
+	onClose: () => void;
+}) => {
+	const count = useEditor((s) => s.selection.shapeIds.length);
+	const isEditing = useEditor((s) => s.selection.editingId !== null);
+	const pointCount = useEditor((s) => s.selection.pointIds.length);
+	const surfaceCount = useEditor((s) => s.selection.surfaceKeys.length);
+	const none = count === 0;
+	return (
+		<ContextMenu at={at} onClose={onClose}>
+			{isEditing ? (
+				<>
+					<MenuItem
+						label="Connect with a line"
+						icon="link"
+						shortcut="F"
+						disabled={pointCount !== 2}
+						onClick={connectSelection}
+					/>
+
+					<MenuItem
+						label="Subdivide edges"
+						icon="scissors"
+						shortcut="U"
+						onClick={subdivideSelection}
+					/>
+
+					<MenuItem
+						label="Dissolve"
+						icon="minus"
+						shortcut="X"
+						disabled={pointCount === 0}
+						onClick={dissolveSelection}
+					/>
+
+					<MenuSeparator />
+
+					<MenuItem label="Select what's connected" icon="link" onClick={selectConnected} />
+
+					<MenuItem label="Select every surface" icon="surface" onClick={selectAllSurfaces} />
+
+					<MenuItem
+						label="Fan surfaces into triangles"
+						icon="triangle"
+						disabled={surfaceCount === 0}
+						onClick={fanSelection}
+					/>
+
+					<MenuItem label="Shade as facets" icon="wand" onClick={() => shadeSelectionAsFacets()} />
+
+					<MenuSeparator />
+
+					<MenuItem
+						label="Keyframe the points here"
+						icon="keyframe"
+						shortcut="K"
+						onClick={keySelection}
+					/>
+
+					<MenuItem
+						label="Stop editing points"
+						icon="check"
+						shortcut="Tab"
+						onClick={toggleEditing}
+					/>
+				</>
+			) : (
+				<>
+					<MenuItem
+						label="Edit points"
+						icon="edit"
+						shortcut="Tab"
+						disabled={count !== 1}
+						onClick={toggleEditing}
+					/>
+
+					<MenuSeparator />
+
+					<MenuItem label="Cut" icon="cut" disabled={none} onClick={cutSelection} />
+
+					<MenuItem label="Copy" icon="copy" disabled={none} onClick={copySelection} />
+
+					<MenuItem label="Paste" icon="paste" onClick={pasteClipboard} />
+
+					<MenuItem
+						label="Duplicate"
+						icon="duplicate"
+						disabled={none}
+						onClick={duplicateSelection}
+					/>
+
+					<MenuSeparator />
+
+					<MenuItem
+						label="Bring to front"
+						icon="bringFront"
+						disabled={none}
+						onClick={() => arrange("front")}
+					/>
+
+					<MenuItem
+						label="Send to back"
+						icon="sendBack"
+						disabled={none}
+						onClick={() => arrange("back")}
+					/>
+
+					<MenuItem
+						label="Flip left to right"
+						icon="flipH"
+						disabled={none}
+						onClick={() => flipSelection("horizontal")}
+					/>
+
+					<MenuItem
+						label="Shade as facets"
+						icon="wand"
+						disabled={none}
+						onClick={() => shadeSelectionAsFacets()}
+					/>
+
+					<MenuItem
+						label="Keyframe here"
+						icon="keyframe"
+						shortcut="K"
+						disabled={none}
+						onClick={keySelection}
+					/>
+
+					<MenuSeparator />
+
+					<MenuItem label="Select all" onClick={selectAll} />
+
+					<MenuItem label="Invert the selection" onClick={invertSelection} />
+
+					<MenuItem label="Deselect all" disabled={none} onClick={deselectAll} />
+
+					<MenuSeparator />
+
+					<MenuItem
+						label="Delete"
+						icon="trash"
+						tone="danger"
+						disabled={none}
+						onClick={deleteSelection}
+					/>
+				</>
+			)}
+		</ContextMenu>
+	);
+};
+
+/** The question the editor is asking before something that can't be taken back. */
+const Question = () => {
+	const question = useQuestion((s) => s.question);
+	const setQuestion = useQuestion((s) => s.setQuestion);
+	// Kept while the dialog closes, so its words don't vanish mid-fade.
+	const [shown, setShown] = useState(question);
+	if (question && question !== shown) {
+		setShown(question);
+	}
+	return (
+		<ConfirmDialog
+			open={question !== null}
+			onOpenChange={(open) => {
+				if (!open) {
+					setQuestion(null);
+				}
+			}}
+			title={shown?.title ?? ""}
+			description={shown?.description}
+			confirmLabel={shown?.confirmLabel ?? "OK"}
+			danger={shown?.isDangerous}
+			onConfirm={() => {
+				shown?.onConfirm();
+				setQuestion(null);
+			}}
+		/>
+	);
+};
+
+const TopBar = () => {
+	const name = useEditor((s) => s.doc.name);
+	const canUndo = useEditor((s) => s.past.length > 0);
+	const canRedo = useEditor((s) => s.future.length > 0);
+	const undo = useEditor((s) => s.undo);
+	const redo = useEditor((s) => s.redo);
+	const setDialog = useEditor((s) => s.setDialog);
+	return (
+		<header className={styles.top}>
+			<div className={styles.brand}>
+				<Mark />
+
+				<span className={styles.wordmark}>{APP_NAME}</span>
+			</div>
+
+			<AppMenuBar />
+
+			<span className={styles.docName}>{name}</span>
+
+			<IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
+
+			<IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
+
+			<Button size="sm" variant="primary" icon="download" onClick={() => setDialog("export")}>
+				Export
+			</Button>
+		</header>
+	);
+};
+
+/** The whole editor: bars, tools, the canvas, the panels and the timeline. */
+export const AppShell = () => {
+	const preferences = useEditor((s) => s.preferences);
+	const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+	const [timelineHeight, setTimelineHeight] = useState(200);
+	// A file held over the canvas: it says it can be let go there.
+	const [isDropping, setDropping] = useState(false);
+	useShortcuts();
+	usePlayback();
+
+	useEffect(() => {
+		openStored();
+		const stop = startAutosave();
+		// The canvas knows its size a frame after it mounts.
+		const request = requestAnimationFrame(() => requestAnimationFrame(fitArtboard));
+		return () => {
+			cancelAnimationFrame(request);
+			stop();
+		};
+	}, []);
+
+	const hasSide = preferences.showsLayers || preferences.showsInspector;
+	return (
+		<TooltipProvider>
+			<div
+				className={styles.shell}
+				style={{ "--timeline-height": `${timelineHeight}px` } as CSSProperties}
+				data-no-side={!hasSide || undefined}
+			>
+				<TopBar />
+
+				<OptionsBar />
+
+				<div className={styles.main}>
+					<ToolRail />
+
+					<main
+						className={styles.canvas}
+						data-dropping={isDropping || undefined}
+						onDragOver={(event) => {
+							if (event.dataTransfer.types.includes("Files")) {
+								event.preventDefault();
+								event.dataTransfer.dropEffect = "copy";
+								setDropping(true);
+							}
+						}}
+						onDragLeave={(event) => {
+							// Moving onto something inside the canvas isn't leaving it.
+							if (
+								!(
+									event.relatedTarget instanceof Node &&
+									event.currentTarget.contains(event.relatedTarget)
+								)
+							) {
+								setDropping(false);
+							}
+						}}
+						onDrop={(event) => {
+							event.preventDefault();
+							setDropping(false);
+							void importFiles([...event.dataTransfer.files]);
+						}}
+					>
+						<Viewport onContextMenu={setMenuAt} />
+					</main>
+
+					{hasSide && (
+						<aside
+							className={styles.side}
+							data-only-one={!(preferences.showsLayers && preferences.showsInspector) || undefined}
+						>
+							{preferences.showsLayers && <LayersPanel />}
+
+							{preferences.showsInspector && <Inspector />}
+						</aside>
+					)}
+				</div>
+
+				{preferences.showsTimeline && (
+					<div className={styles.timeline}>
+						<div
+							className={styles.resize}
+							aria-hidden="true"
+							onPointerDown={(event) => {
+								event.currentTarget.setPointerCapture(event.pointerId);
+							}}
+							onPointerMove={(event) => {
+								if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+									setTimelineHeight((height) =>
+										clamp(height - event.movementY, 96, window.innerHeight * 0.6),
+									);
+								}
+							}}
+						/>
+
+						<Timeline />
+					</div>
+				)}
+
+				<StatusBar />
+			</div>
+
+			<CanvasMenu at={menuAt} onClose={() => setMenuAt(null)} />
+
+			<ExportDialog />
+
+			<NewDialog />
+
+			<KeysDialog />
+
+			<GuideDialog />
+
+			<TextDialog />
+
+			<Question />
+
+			<Toaster />
+		</TooltipProvider>
+	);
+};

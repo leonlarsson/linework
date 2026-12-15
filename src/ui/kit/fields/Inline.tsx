@@ -1,0 +1,92 @@
+import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
+import type { CSSProperties } from "react";
+
+import { DraftInput } from "./DraftInput";
+import { NUMBER_FORMAT, NUMBER_LOCALE, NumberBox, ScrubCursor } from "./NumberBox";
+
+import styles from "./Fields.module.css";
+
+interface IInlineNumberProps {
+	/** Shown inside the box before the number; drag it to scrub. Also the accessible name. */
+	label: string;
+	value: number;
+	onChange: (value: number) => void;
+	min?: number;
+	max?: number;
+	step?: number;
+	suffix?: string;
+	disabled?: boolean;
+	/** The box's width, in px. */
+	width?: number;
+}
+
+/** A number in a bar: one compact box with its name inside, where a full field row doesn't fit. */
+export const InlineNumber = ({
+	label,
+	value,
+	onChange,
+	min,
+	max,
+	step = 1,
+	suffix,
+	disabled,
+	width = 96,
+}: IInlineNumberProps) => {
+	return (
+		<BaseNumberField.Root
+			className={styles.inline}
+			style={{ "--inline-width": `${width}px` } as CSSProperties}
+			value={value}
+			min={min}
+			max={max}
+			step={step}
+			format={NUMBER_FORMAT}
+			locale={NUMBER_LOCALE}
+			disabled={disabled}
+			onValueChange={(next) => {
+				if (next !== null) {
+					onChange(next);
+				}
+			}}
+		>
+			<NumberBox
+				ariaLabel={label}
+				suffix={suffix}
+				prefix={
+					<BaseNumberField.ScrubArea className={styles.inlineLabel}>
+						<span aria-hidden="true">{label}</span>
+
+						<ScrubCursor />
+					</BaseNumberField.ScrubArea>
+				}
+			/>
+		</BaseNumberField.Root>
+	);
+};
+
+interface IInlineTextProps {
+	/** The accessible name. */
+	label: string;
+	value: string;
+	/** Called on Enter or on leaving the box, if the text changed. */
+	onChange: (value: string) => void;
+	/** Called when the box is left, changed or not: a rename in a list ends here. */
+	onDone?: () => void;
+	/** Takes the keyboard as soon as it shows, with its text selected. */
+	startsFocused?: boolean;
+}
+
+/** A bare text box for a row in a list, e.g. renaming a layer in place. */
+export const InlineText = ({ label, value, onChange, onDone, startsFocused }: IInlineTextProps) => {
+	return (
+		<div className={styles.well} data-inline-text="">
+			<DraftInput
+				ariaLabel={label}
+				value={value}
+				onCommit={onChange}
+				onDone={onDone}
+				startsFocused={startsFocused}
+			/>
+		</div>
+	);
+};

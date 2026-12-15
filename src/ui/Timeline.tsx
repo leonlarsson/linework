@@ -1,0 +1,536 @@
+import {
+	type CSSProperties,
+	type PointerEvent as ReactPointerEvent,
+	type RefObject,
+	useRef,
+} from "react";
+
+import { labelOfProperty, pointOfProperty } from "#/doc/animatable";
+import { EASES } from "#/doc/easing";
+import { effectInfo } from "#/doc/effects";
+import type { TEase, TShape, TTrack } from "#/doc/schema";
+import {
+	keySelection,
+	moveKeys,
+	removeTracks,
+	setEaseOfSelectedKeys,
+	settleKeys,
+	stepFrame,
+	togglePlaying,
+} from "#/editor/commands";
+import { NO_SELECTION, useEditor } from "#/editor/store";
+import { clamp } from "#/lib/math";
+
+import {
+	Button,
+	IconButton,
+	InlineNumber,
+	Menu,
+	MenuPopup,
+	MenuRadioGroup,
+	MenuRadioItem,
+	MenuTrigger,
+} from "./kit";
+
+import styles from "./Timeline.module.css";
+
+/** Room either side of the lanes, in px, so the first and the last frame can be grabbed. */
+const LANE_PADDING = 14;
+
+/** Keyframes of one row that share a moment: one diamond. */
+interface IMark {
+	time: number;
+	keyIds: string[];
+}
+
+interface IRow {
+	id: string;
+	label: string;
+	trackIds: string[];
+	marks: IMark[];
+}
+
+const marksOf = (tracks: TTrack[]): IMark[] => {
+	const byMoment = new Map<number, IMark>();
+	for (const track of tracks) {
+		for (const key of track.keys) {
+			const moment = Math.round(key.time * 1000);
+			const mark = byMoment.get(moment) ?? { time: key.time, keyIds: [] };
+			mark.keyIds.push(key.id);
+			byMoment.set(moment, mark);
+		}
+	}
+	return [...byMoment.values()].sort((a, b) => a.time - b.time);
+};
+
+/** A shape's rows: one per animated property, and one for all of its points. */
+const rowsOf = (tracks: TTrack[]): IRow[] => {
+	const rows: IRow[] = [];
+	const pointTracks = tracks.filter((track) => pointOfProperty(track.property) !== null);
+	for (const track of tracks) {
+		if (pointOfProperty(track.property) === null) {
+			rows.push({
+				id: track.id,
+				label: labelOfProperty(track.property),
+				trackIds: [track.id],
+				marks: marksOf([track]),
+			});
+		}
+	}
+	if (pointTracks.length > 0) {
+		rows.push({
+			id: `points-${pointTracks[0].shapeId}`,
+			label: `Points (${pointTracks.length})`,
+			trackIds: pointTracks.map((track) => track.id),
+			marks: marksOf(pointTracks),
+		});
+	}
+	return rows;
+};
+
+const shareOf = (time: number, duration: number) =>
+	({ "--t": clamp(time / duration, 0, 1) }) as CSSProperties;
+
+// ---------------------------------------------------------------- keyframes
+
+interface IKeyMarkProps {
+	mark: IMark;
+	/** The lanes' ruler, which says how wide a second is. */
+	ruler: RefObject<HTMLDivElement | null>;
+}
+
+/** One diamond. Click picks it (Shift adds), dragging moves every picked keyframe along. */
+const KeyMark = ({ mark, ruler }: IKeyMarkProps) => {
+	const duration = useEditor((s) => s.doc.animation.duration);
+	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
+	const isSelected = useEditor((s) => mark.keyIds.every((id) => s.selectedKeyIds.includes(id)));
+	const frame = Math.round(mark.time * framesPerSecond);
+	return (
+		<button
+			type="button"
+			className={styles.key}
+			style={shareOf(mark.time, duration)}
+			data-selected={isSelected || undefined}
+			aria-pressed={isSelected}
+			aria-label={`Keyframe at frame ${frame}${mark.keyIds.length > 1 ? ` (${mark.keyIds.length} values)` : ""}`}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+				if (event.button !== 0) {
+					return;
+				}
+				const state = useEditor.getState();
+				const hasAll = mark.keyIds.every((id) => state.selectedKeyIds.includes(id));
+				let ids = state.selectedKeyIds;
+				if (event.shiftKey) {
+					ids = hasAll
+						? ids.filter((id) => !mark.keyIds.includes(id))
+						: [...new Set([...ids, ...mark.keyIds])];
+				} else if (!hasAll) {
+					ids = mark.keyIds;
+				}
+				state.setSelectedKeyIds(ids);
+
+				const picked = new Set(ids);
+				const startTimes = new Map<string, number>();
+				for (const track of state.doc.animation.tracks) {
+					for (const key of track.keys) {
+						if (picked.has(key.id)) {
+							startTimes.set(key.id, key.time);
+						}
+					}
+				}
+				const startX = event.clientX;
+				const width = Math.max((ruler.current?.clientWidth ?? 0) - LANE_PADDING * 2, 1);
+				let hasMoved = false;
+				// The diamond under the pointer is redrawn as its keyframes move, so the drag
+				// listens on the window rather than on the diamond.
+				const onMove = (move: PointerEvent) => {
+					const dx = move.clientX - startX;
+					if (!hasMoved && Math.abs(dx) < 3) {
+						return;
+					}
+					hasMoved = true;
+					const frames = Math.round((dx / width) * duration * framesPerSecond);
+					const times: Record<string, number> = {};
+					for (const [id, time] of startTimes) {
+						times[id] = time + frames / framesPerSecond;
+					}
+					moveKeys(times);
+				};
+				const onUp = () => {
+					window.removeEventListener("pointermove", onMove);
+					window.removeEventListener("pointerup", onUp);
+					if (hasMoved) {
+						settleKeys();
+					} else {
+						useEditor.getState().setTime(mark.time);
+					}
+				};
+				window.addEventListener("pointermove", onMove);
+				window.addEventListener("pointerup", onUp);
+			}}
+		/>
+	);
+};
+
+// ---------------------------------------------------------------- the ruler and the playhead
+
+const Ruler = () => {
+	const duration = useEditor((s) => s.doc.animation.duration);
+	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
+	const frameCount = Math.max(Math.round(duration * framesPerSecond), 1);
+	// About a hundred ticks at most, however long the loop.
+	const step = Math.max(Math.ceil(frameCount / 100), 1);
+	const labelEvery = step * Math.max(Math.round(frameCount / step / 8), 1);
+	const ticks: number[] = [];
+	for (let frame = 0; frame <= frameCount; frame += step) {
+		ticks.push(frame);
+	}
+	return (
+		<>
+			{ticks.map((frame) => (
+				<span
+					key={frame}
+					className={styles.tick}
+					data-labelled={frame % labelEvery === 0 || undefined}
+					data-last={frame + step > frameCount || undefined}
+					style={shareOf(frame / framesPerSecond, duration)}
+				>
+					{frame % labelEvery === 0 && <span className={styles.tickLabel}>{frame}</span>}
+				</span>
+			))}
+		</>
+	);
+};
+
+const Playhead = () => {
+	const time = useEditor((s) => s.time);
+	const duration = useEditor((s) => s.doc.animation.duration);
+	return <div className={styles.playhead} style={shareOf(time, duration)} />;
+};
+
+const Readout = () => {
+	const time = useEditor((s) => s.time);
+	const duration = useEditor((s) => s.doc.animation.duration);
+	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
+	const frameCount = Math.max(Math.round(duration * framesPerSecond), 1);
+	return (
+		<span className={styles.readout}>
+			<span className={styles.readoutFrame}>{Math.floor(time * framesPerSecond + 1e-6)}</span>
+
+			<span className={styles.readoutTotal}>/ {frameCount}</span>
+
+			<span className={styles.readoutSeconds}>{time.toFixed(2)} s</span>
+		</span>
+	);
+};
+
+// ---------------------------------------------------------------- the bar
+
+const EaseMenu = () => {
+	const tracks = useEditor((s) => s.doc.animation.tracks);
+	const selectedKeyIds = useEditor((s) => s.selectedKeyIds);
+	const eases = new Set<TEase>();
+	for (const track of tracks) {
+		for (const key of track.keys) {
+			if (selectedKeyIds.includes(key.id)) {
+				eases.add(key.ease);
+			}
+		}
+	}
+	const [only] = eases.size === 1 ? [...eases] : [];
+	const name =
+		eases.size === 0
+			? "no keyframe picked"
+			: only
+				? (EASES.find((ease) => ease.value === only)?.label ?? only)
+				: "mixed";
+	return (
+		<Menu>
+			<MenuTrigger label="How the picked keyframes get to the next ones">
+				<span className={styles.easeLabel}>Ease</span>
+
+				{name}
+			</MenuTrigger>
+
+			<MenuPopup side="top" align="start">
+				<MenuRadioGroup value={only ?? ("" as TEase)} onValueChange={setEaseOfSelectedKeys}>
+					{EASES.map((ease) => (
+						<MenuRadioItem
+							key={ease.value}
+							value={ease.value}
+							label={ease.label}
+							disabled={eases.size === 0}
+						/>
+					))}
+				</MenuRadioGroup>
+			</MenuPopup>
+		</Menu>
+	);
+};
+
+const Transport = () => {
+	const isPlaying = useEditor((s) => s.isPlaying);
+	const autoKey = useEditor((s) => s.autoKey);
+	const setAutoKey = useEditor((s) => s.setAutoKey);
+	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
+	const playsInFrames = useEditor((s) => s.preferences.playsInFrames);
+	const setPreferences = useEditor((s) => s.setPreferences);
+	const duration = useEditor((s) => s.doc.animation.duration);
+	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
+	const commit = useEditor((s) => s.commit);
+	return (
+		<div className={styles.transport}>
+			<IconButton
+				icon="skipBack"
+				label="Back to the start"
+				shortcut="Home"
+				onClick={() => {
+					const state = useEditor.getState();
+					state.setPlaying(false);
+					state.setTime(0);
+				}}
+			/>
+
+			<IconButton
+				icon="chevronLeft"
+				label="Previous frame"
+				shortcut=","
+				onClick={() => stepFrame(-1)}
+			/>
+
+			<IconButton
+				icon={isPlaying ? "pause" : "play"}
+				label={isPlaying ? "Pause" : "Play"}
+				shortcut="Space"
+				isActive={isPlaying}
+				onClick={togglePlaying}
+			/>
+
+			<IconButton
+				icon="chevronRight"
+				label="Next frame"
+				shortcut="."
+				onClick={() => stepFrame(1)}
+			/>
+
+			<Readout />
+
+			<span className={styles.gap} />
+
+			<IconButton
+				icon="film"
+				label={
+					playsInFrames
+						? "Playing frame by frame, as exports will look"
+						: "Play frame by frame, as exports will look (now: as smooth as the screen)"
+				}
+				isActive={playsInFrames}
+				onClick={() => setPreferences({ playsInFrames: !playsInFrames })}
+			/>
+
+			<IconButton
+				icon="record"
+				tone="hot"
+				label={
+					autoKey
+						? "Auto-key is on: every change sets a keyframe at the playhead"
+						: "Auto-key: set a keyframe at the playhead with every change"
+				}
+				isActive={autoKey}
+				onClick={() => setAutoKey(!autoKey)}
+			/>
+
+			<Button
+				size="sm"
+				variant="ghost"
+				icon="keyframe"
+				disabled={!hasSelection}
+				onClick={keySelection}
+			>
+				Keyframe
+			</Button>
+
+			<EaseMenu />
+
+			<span className={styles.spacer} />
+
+			<InlineNumber
+				label="Length"
+				value={duration}
+				min={0.25}
+				max={120}
+				step={0.25}
+				suffix="s"
+				width={104}
+				onChange={(value) => {
+					commit(
+						(doc) => {
+							doc.animation.duration = clamp(value, 0.25, 120);
+						},
+						{ coalesce: "animation-duration" },
+					);
+					const state = useEditor.getState();
+					state.setTime(state.time);
+				}}
+			/>
+
+			<InlineNumber
+				label="FPS"
+				value={framesPerSecond}
+				min={1}
+				max={60}
+				width={76}
+				onChange={(value) => {
+					commit(
+						(doc) => {
+							doc.animation.framesPerSecond = clamp(Math.round(value), 1, 60);
+						},
+						{ coalesce: "animation-fps" },
+					);
+					const state = useEditor.getState();
+					state.setTime(state.time);
+				}}
+			/>
+		</div>
+	);
+};
+
+// ---------------------------------------------------------------- the panel
+
+const effectsNote = (shape: TShape) =>
+	shape.effects
+		.filter((effect) => effect.enabled)
+		.map((effect) => `${effectInfo(effect.kind).label} ×${effect.cycleCount}`)
+		.join(" · ");
+
+/** The animation over time: the playhead, every animated shape, and its keyframes. */
+export const Timeline = () => {
+	const shapes = useEditor((s) => s.doc.shapes);
+	const tracks = useEditor((s) => s.doc.animation.tracks);
+	const duration = useEditor((s) => s.doc.animation.duration);
+	const selectedIds = useEditor((s) => s.selection.shapeIds);
+	const ruler = useRef<HTMLDivElement>(null);
+
+	const shown = shapes
+		.filter(
+			(shape) =>
+				selectedIds.includes(shape.id) ||
+				shape.effects.some((effect) => effect.enabled) ||
+				tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0),
+		)
+		.reverse();
+
+	const timeAt = (clientX: number) => {
+		const box = ruler.current?.getBoundingClientRect();
+		if (!box) {
+			return 0;
+		}
+		const share = (clientX - box.left - LANE_PADDING) / Math.max(box.width - LANE_PADDING * 2, 1);
+		return clamp(share, 0, 1) * duration;
+	};
+
+	// Pressing anywhere on a lane moves the playhead there, and dragging scrubs.
+	const scrub = {
+		onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+			if (event.button !== 0) {
+				return;
+			}
+			event.currentTarget.setPointerCapture(event.pointerId);
+			const state = useEditor.getState();
+			state.setPlaying(false);
+			state.setTime(timeAt(event.clientX));
+			if (!event.shiftKey && state.selectedKeyIds.length > 0) {
+				state.setSelectedKeyIds([]);
+			}
+		},
+		onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
+			if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+				useEditor.getState().setTime(timeAt(event.clientX));
+			}
+		},
+	};
+
+	return (
+		<section className={styles.timeline} aria-label="Timeline">
+			<Transport />
+
+			<div className={styles.body}>
+				<div className={styles.rows}>
+					<div className={styles.corner}>Frames</div>
+
+					<div ref={ruler} className={styles.ruler} {...scrub}>
+						<Ruler />
+					</div>
+
+					{shown.map((shape) => {
+						const own = tracks.filter(
+							(track) => track.shapeId === shape.id && track.keys.length > 0,
+						);
+						const note = effectsNote(shape);
+						const isSelected = selectedIds.includes(shape.id);
+						return (
+							<div key={shape.id} className={styles.group}>
+								<div className={styles.shapeLabel} data-selected={isSelected || undefined}>
+									<button
+										type="button"
+										className={styles.shapeName}
+										onClick={() =>
+											useEditor.getState().select({ ...NO_SELECTION, shapeIds: [shape.id] })
+										}
+									>
+										{shape.name}
+									</button>
+
+									{note && <span className={styles.note}>{note}</span>}
+								</div>
+
+								<div
+									className={styles.lane}
+									data-shape=""
+									data-loops={note ? "" : undefined}
+									{...scrub}
+								>
+									{marksOf(own).map((mark) => (
+										<KeyMark key={mark.keyIds.join("+")} mark={mark} ruler={ruler} />
+									))}
+								</div>
+
+								{rowsOf(own).map((row) => (
+									<div key={row.id} className={styles.group}>
+										<div className={styles.rowLabel}>
+											<span className={styles.rowName}>{row.label}</span>
+
+											<IconButton
+												size="sm"
+												icon="trash"
+												label={`Remove the keyframes of ${row.label.toLowerCase()}`}
+												onClick={() => removeTracks(row.trackIds)}
+											/>
+										</div>
+
+										<div className={styles.lane} {...scrub}>
+											{row.marks.map((mark) => (
+												<KeyMark key={mark.keyIds.join("+")} mark={mark} ruler={ruler} />
+											))}
+										</div>
+									</div>
+								))}
+							</div>
+						);
+					})}
+
+					{shown.length === 0 && (
+						<p className={styles.empty}>
+							Nothing moves yet. Select a shape, put the playhead somewhere and press K (or click a
+							diamond in the inspector) to set a keyframe, then move the playhead and change the
+							shape. Effects in the inspector loop by themselves.
+						</p>
+					)}
+
+					<Playhead />
+				</div>
+			</div>
+		</section>
+	);
+};

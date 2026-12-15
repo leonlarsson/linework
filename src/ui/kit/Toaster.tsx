@@ -1,0 +1,50 @@
+import { Toast } from "@base-ui/react/toast";
+
+import { toastManager } from "#/editor/toasts";
+
+import { Icon } from "./Icon";
+
+import styles from "./Toaster.module.css";
+
+const ToastList = () => {
+	const { toasts } = Toast.useToastManager();
+	return toasts.map((toast) => (
+		<Toast.Root key={toast.id} toast={toast} className={styles.toast}>
+			<Toast.Content className={styles.content}>
+				{/* Its kind shows as an icon as well as a colour. */}
+				<span className={styles.kind}>
+					<Icon
+						name={toast.type === "error" ? "warning" : toast.type === "success" ? "check" : "info"}
+						size={14}
+					/>
+				</span>
+
+				<div className={styles.text}>
+					<Toast.Title className={styles.title} />
+
+					<Toast.Description className={styles.description} />
+				</div>
+
+				<Toast.Close className={styles.close} aria-label="Dismiss">
+					<Icon name="close" size={12} />
+				</Toast.Close>
+			</Toast.Content>
+		</Toast.Root>
+	));
+};
+
+/**
+ * Shows the app's toast queue (see `notify` in editor/toasts.ts) at the bottom centre, above
+ * everything else. Render it once, anywhere in the app.
+ */
+export const Toaster = () => {
+	return (
+		<Toast.Provider toastManager={toastManager}>
+			<Toast.Portal>
+				<Toast.Viewport className={styles.viewport}>
+					<ToastList />
+				</Toast.Viewport>
+			</Toast.Portal>
+		</Toast.Provider>
+	);
+};

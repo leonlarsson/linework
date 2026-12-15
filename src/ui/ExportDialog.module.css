@@ -1,0 +1,70 @@
+.format {
+	margin-bottom: 14px;
+}
+
+.layout {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
+}
+
+.preview {
+	display: grid;
+	place-items: center;
+	width: 280px;
+	height: 280px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--bg);
+}
+
+.preview[data-see-through] {
+	background:
+		repeating-conic-gradient(var(--surface-raised) 0% 25%, var(--surface-sunken) 0% 50%) 0 0 / 16px
+		16px;
+}
+
+.preview canvas {
+	display: block;
+	image-rendering: auto;
+}
+
+.fields {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.facts {
+	margin: 4px 0 0;
+	padding: 8px 10px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 1.7;
+	list-style: none;
+}
+
+.progress {
+	height: 4px;
+	margin-top: 6px;
+	overflow: hidden;
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+	visibility: hidden;
+}
+
+.progress[data-busy] {
+	visibility: visible;
+}
+
+.progressBar {
+	height: 100%;
+	background: var(--accent);
+	transition: width 80ms linear;
+}

@@ -1,0 +1,168 @@
+import { curveOfEdge, isInsidePolygons, nearestOnCurve } from "#/doc/bezier";
+import { type IPosedShape, type IScene, localBoundsOf } from "#/doc/displayList";
+import { polygonsOfSurface } from "#/doc/topology";
+import {
+	applyMatrix,
+	boundsOf,
+	distance,
+	EMPTY_BOUNDS,
+	type IBounds,
+	invert,
+	isEmptyBounds,
+	scaleOf,
+	type TVec,
+	unionBounds,
+} from "#/lib/math";
+
+/** What's under the pointer inside one shape. */
+export type THit =
+	| { kind: "point"; shapeId: string; pointId: string }
+	| { kind: "handle"; shapeId: string; edgeId: string; end: "a" | "b" }
+	| { kind: "edge"; shapeId: string; edgeId: string; t: number }
+	| { kind: "surface"; shapeId: string; key: string };
+
+interface IHitOptions {
+	/** Points whose curve handles are showing, and so can be grabbed. */
+	handlesOf?: Set<string>;
+	/** Which surfaces count: every one, only those with a fill, or none. */
+	surfaces: "all" | "filled" | "none";
+	points: boolean;
+	/** False skips edges, for tools that only care about surfaces. */
+	edges?: boolean;
+}
+
+/** Where a point's curve handle on an edge is, in the shape's own space; null without one. */
+export const handlePosition = (posed: IPosedShape, edgeId: string, end: "a" | "b"): TVec | null => {
+	const edge = posed.index.edgeById.get(edgeId);
+	const point = edge && posed.index.pointById.get(end === "a" ? edge.a : edge.b);
+	const handle = end === "a" ? edge?.handleA : edge?.handleB;
+	return point && handle ? [point.x + handle[0], point.y + handle[1]] : null;
+};
+
+/**
+ * What's at a document point in a shape, as it looks now: a point before a handle before an
+ * edge before a surface. `reach` is how near counts, in document units.
+ */
+export const hitInShape = (
+	posed: IPosedShape,
+	at: TVec,
+	reach: number,
+	options: IHitOptions,
+): THit | null => {
+	const { shape, index } = posed;
+	const local = applyMatrix(posed.inverse, at);
+	const near = reach / (scaleOf(posed.matrix) || 1);
+	const shapeId = shape.id;
+
+	if (options.points) {
+		let best: { id: string; distance: number } | null = null;
+		for (const point of shape.points) {
+			const away = distance([point.x, point.y], local);
+			if (away <= near * 1.3 && (!best || away < best.distance)) {
+				best = { id: point.id, distance: away };
+			}
+		}
+		if (best) {
+			return { kind: "point", shapeId, pointId: best.id };
+		}
+	}
+	if (options.handlesOf && options.handlesOf.size > 0) {
+		for (const edge of shape.edges) {
+			for (const end of ["a", "b"] as const) {
+				if (!options.handlesOf.has(end === "a" ? edge.a : edge.b)) {
+					continue;
+				}
+				const spot = handlePosition(posed, edge.id, end);
+				if (spot && distance(spot, local) <= near * 1.2) {
+					return { kind: "handle", shapeId, edgeId: edge.id, end };
+				}
+			}
+		}
+	}
+	let bestEdge: { id: string; t: number; distance: number } | null = null;
+	for (const edge of options.edges === false ? [] : shape.edges) {
+		const a = index.pointById.get(edge.a);
+		const b = index.pointById.get(edge.b);
+		if (!a || !b) {
+			continue;
+		}
+		const found = nearestOnCurve(curveOfEdge(edge, [a.x, a.y], [b.x, b.y]), local);
+		const width = edge.isHidden
+			? 0
+			: (edge.width ?? (shape.stroke.enabled ? shape.stroke.width : 0));
+		if (found.distance <= near + width / 2 && (!bestEdge || found.distance < bestEdge.distance)) {
+			bestEdge = { id: edge.id, t: found.t, distance: found.distance };
+		}
+	}
+	if (bestEdge) {
+		return { kind: "edge", shapeId, edgeId: bestEdge.id, t: bestEdge.t };
+	}
+	if (options.surfaces !== "none") {
+		for (const surface of posed.topology.surfaces) {
+			if (options.surfaces === "filled" && !shape.surfaces[surface.key] && !shape.fill) {
+				continue;
+			}
+			if (isInsidePolygons(polygonsOfSurface(surface, index), local)) {
+				return { kind: "surface", shapeId, key: surface.key };
+			}
+		}
+	}
+	return null;
+};
+
+/** The shape once per copy its symmetry draws, each placed where that copy is. */
+export const copiesOfPosed = (posed: IPosedShape): IPosedShape[] =>
+	posed.copies.map((copy, i) =>
+		i === 0 ? posed : { ...posed, matrix: copy, inverse: invert(copy) },
+	);
+
+/** Whether a document point is on a shape as drawn: any of its symmetry's copies counts. */
+const isOnShape = (posed: IPosedShape, at: TVec, reach: number) => {
+	const { shape } = posed;
+	return copiesOfPosed(posed).some((copyPosed) => {
+		const dotReach = shape.dots.enabled ? reach + shape.dots.size / 2 : reach;
+		return (
+			// A picture is picked anywhere on it, filled or not.
+			hitInShape(copyPosed, at, reach, {
+				surfaces: shape.picture ? "all" : "filled",
+				points: false,
+			}) !== null ||
+			(shape.dots.enabled &&
+				hitInShape(copyPosed, at, dotReach, { surfaces: "none", points: true })?.kind === "point")
+		);
+	});
+};
+
+/** The topmost shape at a document point that can be picked: not hidden, not locked. */
+export const shapeAt = (scene: IScene, at: TVec, reach: number): IPosedShape | null => {
+	for (let i = scene.shapes.length - 1; i >= 0; i--) {
+		const posed = scene.shapes[i];
+		if (posed.base.isHidden || posed.base.isLocked) {
+			continue;
+		}
+		if (isOnShape(posed, at, reach)) {
+			return posed;
+		}
+	}
+	return null;
+};
+
+/** The box around a shape on the page, all its symmetry's copies included. */
+export const boundsOfShape = (posed: IPosedShape): IBounds => {
+	const local = localBoundsOf(posed.shape);
+	if (isEmptyBounds(local)) {
+		return EMPTY_BOUNDS;
+	}
+	const corners: TVec[] = [
+		[local.minX, local.minY],
+		[local.maxX, local.minY],
+		[local.maxX, local.maxY],
+		[local.minX, local.maxY],
+	];
+	return boundsOf(
+		posed.copies.flatMap((copy) => corners.map((corner) => applyMatrix(copy, corner))),
+	);
+};
+
+export const boundsOfShapes = (shapes: IPosedShape[]): IBounds =>
+	shapes.map(boundsOfShape).reduce(unionBounds, EMPTY_BOUNDS);

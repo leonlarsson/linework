@@ -1,0 +1,49 @@
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.card {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 12px 8px 8px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+}
+
+.card:hover {
+	border-color: var(--border-strong);
+}
+
+.thumb {
+	flex: none;
+	width: 96px;
+	height: 96px;
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+}
+
+.text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.name {
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.description {
+	color: var(--text-muted);
+	line-height: 1.5;
+}

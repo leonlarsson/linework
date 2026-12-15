@@ -1,0 +1,334 @@
+import { type Draft, produce } from "immer";
+import { create } from "zustand";
+
+import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
+import type { TDoc } from "#/doc/schema";
+import { STARTERS } from "#/doc/starters";
+import { keepOnHotReload } from "#/lib/hot";
+import { clamp } from "#/lib/math";
+
+/**
+ * The editor's state: the document with its history, and everything about how it's being
+ * looked at and worked on (the selection, the view, the playhead, the tool), which never goes
+ * into the document.
+ */
+
+export type TToolId =
+	| "select"
+	| "edit"
+	| "pen"
+	| "pencil"
+	| "dot"
+	| "rect"
+	| "ellipse"
+	| "polygon"
+	| "star"
+	| "grid"
+	| "text"
+	| "bucket"
+	| "eyedropper"
+	| "hand"
+	| "zoom";
+
+export interface ISelection {
+	/** The selected shapes. While editing one, it's the only one here. */
+	shapeIds: string[];
+	/** The shape whose points, edges and surfaces are being worked on; null in object mode. */
+	editingId: string | null;
+	pointIds: string[];
+	edgeIds: string[];
+	surfaceKeys: string[];
+}
+
+export const NO_SELECTION: ISelection = {
+	shapeIds: [],
+	editingId: null,
+	pointIds: [],
+	edgeIds: [],
+	surfaceKeys: [],
+};
+
+/** Where the document sits on screen: a document point p shows at p × zoom + (x, y). */
+export interface IView {
+	zoom: number;
+	x: number;
+	y: number;
+}
+
+export interface IToolOptions {
+	polygonCornerCount: number;
+	starCornerCount: number;
+	starInnerRadiusShare: number;
+	/** Polygons and stars get lines from the middle to every corner. */
+	hasSpokes: boolean;
+	gridColumnCount: number;
+	gridRowCount: number;
+	gridHasDiagonals: boolean;
+	/** How much the pencil smooths a drawn line, 0 to 1. */
+	pencilSmoothing: number;
+	/** The dot tool's distance between dots while dragging. */
+	dotSpacing: number;
+	/** What the bucket's light does when it shades facets. */
+	facetLightAngle: number;
+	facetContrast: number;
+}
+
+export interface IPreferences {
+	snapsToGrid: boolean;
+	snapsToPoints: boolean;
+	gridSize: number;
+	showsGrid: boolean;
+	/** Draws the artboard at its own pixel size, enlarged without smoothing. */
+	showsPixels: boolean;
+	showsTimeline: boolean;
+	showsLayers: boolean;
+	showsInspector: boolean;
+	/** Plays at the document's frame rate, as exports will, instead of as smoothly as the screen can. */
+	playsInFrames: boolean;
+}
+
+export type TDialog = "export" | "new" | "keys" | "guide" | "text" | null;
+
+export const MIN_ZOOM = 0.05;
+export const MAX_ZOOM = 64;
+const HISTORY_LIMIT = 200;
+
+interface ICommitOptions {
+	/** Commits in a row with the same key become one undo step (a drag, a slider, typing). */
+	coalesce?: string;
+}
+
+export interface IEditorState {
+	doc: TDoc;
+	past: TDoc[];
+	future: TDoc[];
+	coalesceKey: string | null;
+
+	selection: ISelection;
+	tool: TToolId;
+	view: IView;
+	viewportSize: { width: number; height: number };
+	/** The playhead, in seconds. */
+	time: number;
+	isPlaying: boolean;
+	/** Changing an animatable property sets a keyframe at the playhead. */
+	autoKey: boolean;
+	/** Keyframes selected in the timeline, by id. */
+	selectedKeyIds: string[];
+	brush: IBrush;
+	toolOptions: IToolOptions;
+	preferences: IPreferences;
+	dialog: TDialog;
+	/** One line about what the tool in hand is doing, for the status bar. */
+	status: string | null;
+
+	commit: (recipe: (doc: Draft<TDoc>) => void, options?: ICommitOptions) => void;
+	/** Ends a run of coalesced commits, so the next one starts a new undo step. */
+	endCoalescing: () => void;
+	undo: () => void;
+	redo: () => void;
+	/** Opens another document, forgetting the history. */
+	openDoc: (doc: TDoc) => void;
+
+	select: (selection: Partial<ISelection>) => void;
+	setTool: (tool: TToolId) => void;
+	setView: (view: IView) => void;
+	setViewportSize: (width: number, height: number) => void;
+	setTime: (time: number) => void;
+	/** Moves the playhead between frames: what smooth playback does. Everything else uses `setTime`. */
+	setTimeBetweenFrames: (time: number) => void;
+	setPlaying: (isPlaying: boolean) => void;
+	setAutoKey: (autoKey: boolean) => void;
+	setSelectedKeyIds: (ids: string[]) => void;
+	setBrush: (brush: Partial<IBrush>) => void;
+	setToolOptions: (options: Partial<IToolOptions>) => void;
+	setPreferences: (preferences: Partial<IPreferences>) => void;
+	setDialog: (dialog: TDialog) => void;
+	setStatus: (status: string | null) => void;
+}
+
+/** Drops whatever the selection names that the document no longer has. */
+const selectionIn = (doc: TDoc, selection: ISelection): ISelection => {
+	const shapeIds = selection.shapeIds.filter((id) => doc.shapes.some((shape) => shape.id === id));
+	const editing = doc.shapes.find((shape) => shape.id === selection.editingId);
+	if (!editing) {
+		return shapeIds.length === selection.shapeIds.length && selection.editingId === null
+			? selection
+			: { ...NO_SELECTION, shapeIds };
+	}
+	const pointIds = new Set(editing.points.map((point) => point.id));
+	const edgeIds = new Set(editing.edges.map((edge) => edge.id));
+	return {
+		shapeIds: [editing.id],
+		editingId: editing.id,
+		pointIds: selection.pointIds.filter((id) => pointIds.has(id)),
+		edgeIds: selection.edgeIds.filter((id) => edgeIds.has(id)),
+		// Surfaces are named by their edges, so one whose edges are all still there may still be one.
+		surfaceKeys: selection.surfaceKeys.filter((key) =>
+			key.split("+").every((id) => edgeIds.has(id)),
+		),
+	};
+};
+
+export const useEditor = keepOnHotReload("editor-store", () =>
+	create<IEditorState>()((set, get) => ({
+		doc: STARTERS[0].create(),
+		past: [],
+		future: [],
+		coalesceKey: null,
+
+		selection: NO_SELECTION,
+		tool: "select",
+		view: { zoom: 1, x: 0, y: 0 },
+		viewportSize: { width: 0, height: 0 },
+		time: 0,
+		isPlaying: false,
+		autoKey: false,
+		selectedKeyIds: [],
+		brush: DEFAULT_BRUSH,
+		toolOptions: {
+			polygonCornerCount: 6,
+			starCornerCount: 5,
+			starInnerRadiusShare: 0.45,
+			hasSpokes: false,
+			gridColumnCount: 4,
+			gridRowCount: 4,
+			gridHasDiagonals: false,
+			pencilSmoothing: 0.5,
+			dotSpacing: 16,
+			facetLightAngle: -120,
+			facetContrast: 0.4,
+		},
+		preferences: {
+			snapsToGrid: false,
+			snapsToPoints: true,
+			gridSize: 16,
+			showsGrid: false,
+			showsPixels: false,
+			showsTimeline: true,
+			showsLayers: true,
+			showsInspector: true,
+			playsInFrames: false,
+		},
+		dialog: null,
+		status: null,
+
+		commit: (recipe, options) => {
+			const { doc, past, coalesceKey, selection } = get();
+			const next = produce(doc, recipe);
+			if (next === doc) {
+				return;
+			}
+			const continues = options?.coalesce !== undefined && options.coalesce === coalesceKey;
+			set({
+				doc: next,
+				past: continues ? past : [...past.slice(-HISTORY_LIMIT + 1), doc],
+				future: [],
+				coalesceKey: options?.coalesce ?? null,
+				selection: selectionIn(next, selection),
+			});
+		},
+		endCoalescing: () => set({ coalesceKey: null }),
+		undo: () => {
+			const { doc, past, future, selection } = get();
+			const previous = past[past.length - 1];
+			if (!previous) {
+				return;
+			}
+			set({
+				doc: previous,
+				past: past.slice(0, -1),
+				future: [doc, ...future],
+				coalesceKey: null,
+				selection: selectionIn(previous, selection),
+				selectedKeyIds: [],
+			});
+		},
+		redo: () => {
+			const { doc, past, future, selection } = get();
+			const [next, ...rest] = future;
+			if (!next) {
+				return;
+			}
+			set({
+				doc: next,
+				past: [...past, doc],
+				future: rest,
+				coalesceKey: null,
+				selection: selectionIn(next, selection),
+				selectedKeyIds: [],
+			});
+		},
+		openDoc: (doc) =>
+			set({
+				doc,
+				past: [],
+				future: [],
+				coalesceKey: null,
+				selection: NO_SELECTION,
+				selectedKeyIds: [],
+				time: 0,
+				isPlaying: false,
+			}),
+
+		select: (selection) => set({ selection: { ...get().selection, ...selection } }),
+		setTool: (tool) => set({ tool, status: null }),
+		setView: (view) => set({ view: { ...view, zoom: clamp(view.zoom, MIN_ZOOM, MAX_ZOOM) } }),
+		setViewportSize: (width, height) => set({ viewportSize: { width, height } }),
+		setTime: (time) => {
+			const { duration, framesPerSecond } = get().doc.animation;
+			// The playhead sits on frames, so a keyframe set now can be found again.
+			const frame = Math.round(clamp(time, 0, duration) * framesPerSecond);
+			set({ time: Math.min(frame / framesPerSecond, duration) });
+		},
+		setTimeBetweenFrames: (time) => set({ time: clamp(time, 0, get().doc.animation.duration) }),
+		setPlaying: (isPlaying) => {
+			set({ isPlaying });
+			if (!isPlaying) {
+				// Paused, the playhead is on a frame again.
+				get().setTime(get().time);
+			}
+		},
+		setAutoKey: (autoKey) => set({ autoKey }),
+		setSelectedKeyIds: (selectedKeyIds) => set({ selectedKeyIds }),
+		setBrush: (brush) => set({ brush: { ...get().brush, ...brush } }),
+		setToolOptions: (options) => set({ toolOptions: { ...get().toolOptions, ...options } }),
+		setPreferences: (preferences) => set({ preferences: { ...get().preferences, ...preferences } }),
+		setDialog: (dialog) => set({ dialog }),
+		setStatus: (status) => {
+			if (get().status !== status) {
+				set({ status });
+			}
+		},
+	})),
+);
+
+// For end-to-end tests and poking about in the console: development only.
+if (import.meta.env.DEV) {
+	(globalThis as { __editorStore?: typeof useEditor }).__editorStore = useEditor;
+}
+
+/** The store's state, for code outside React. */
+export const editor = () => useEditor.getState();
+
+export const shapeById = (doc: TDoc, id: string | null) =>
+	id === null ? undefined : doc.shapes.find((shape) => shape.id === id);
+
+/** The selected shapes, bottom first. */
+export const selectedShapes = (state: Pick<IEditorState, "doc" | "selection">) =>
+	state.doc.shapes.filter((shape) => state.selection.shapeIds.includes(shape.id));
+
+/** The shape being edited, or undefined in object mode. */
+export const editedShape = (state: Pick<IEditorState, "doc" | "selection">) =>
+	shapeById(state.doc, state.selection.editingId);
+
+/** A document point on screen, and back. */
+export const toScreen = (view: IView, p: [number, number]): [number, number] => [
+	p[0] * view.zoom + view.x,
+	p[1] * view.zoom + view.y,
+];
+
+export const toDoc = (view: IView, p: [number, number]): [number, number] => [
+	(p[0] - view.x) / view.zoom,
+	(p[1] - view.y) / view.zoom,
+];

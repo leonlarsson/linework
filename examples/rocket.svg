@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path id="Flame" fill="#ffb020" d="M26 44 Q27 54 32 61 Q37 54 38 44 Z"/>
+  <path id="Left fin" fill="#ff5c7a" d="M19 28 L8 46 L19 42 Z"/>
+  <path id="Right fin" fill="#ff5c7a" d="M45 28 L56 46 L45 42 Z"/>
+  <rect id="Nozzle" x="25" y="40" width="14" height="5" rx="1.5" fill="#8b93a7"/>
+  <path id="Body" fill="#f4f6fb" d="M32 4 C42 12 46 24 46 40 L18 40 C18 24 22 12 32 4 Z"/>
+  <circle id="Window" cx="32" cy="24" r="5.5" fill="#2ff0b4"/>
+</svg>

@@ -1,0 +1,158 @@
+.viewport {
+	position: fixed;
+	bottom: 16px;
+	left: 50%;
+	z-index: var(--z-toast);
+	width: min(340px, calc(100vw - 32px));
+	transform: translateX(-50%);
+}
+
+/* Stacked: the newest toast in front, older ones peeking behind; hovering fans them out. */
+.toast {
+	--gap: 8px;
+	--peek: 7px;
+	--scale: calc(max(0, 1 - (var(--toast-index) * 0.06)));
+	--height: var(--toast-frontmost-height, var(--toast-height));
+	--offset-y: calc(
+		var(--toast-offset-y) *
+		-1 +
+		(var(--toast-index) * var(--gap) * -1) +
+		var(--toast-swipe-movement-y)
+	);
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	box-sizing: border-box;
+	width: 100%;
+	height: var(--height);
+	z-index: calc(1000 - var(--toast-index));
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface-raised);
+	color: var(--text);
+	box-shadow: var(--shadow-panel);
+	transform-origin: bottom center;
+	transform: translateX(var(--toast-swipe-movement-x))
+		translateY(
+			calc(
+				var(--toast-swipe-movement-y) -
+				(var(--toast-index) * var(--peek)) -
+				((1 - var(--scale)) * var(--height))
+			)
+		)
+		scale(var(--scale));
+	transition:
+		transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+		opacity 300ms,
+		height 120ms;
+	user-select: none;
+}
+
+.toast[data-expanded] {
+	transform: translateX(var(--toast-swipe-movement-x)) translateY(var(--offset-y));
+	height: var(--toast-height);
+}
+
+.toast[data-starting-style],
+.toast[data-ending-style] {
+	transform: translateY(150%);
+}
+
+.toast[data-limited] {
+	opacity: 0;
+}
+
+.toast[data-ending-style] {
+	opacity: 0;
+}
+
+/* Fills the gap between fanned-out toasts so hovering across them doesn't collapse the stack. */
+.toast::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	left: 0;
+	width: 100%;
+	height: calc(var(--gap) + 1px);
+}
+
+.content {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px 8px 8px 10px;
+	overflow: hidden;
+	transition: opacity 200ms;
+}
+
+.content[data-behind] {
+	opacity: 0;
+}
+
+.content[data-expanded] {
+	opacity: 1;
+}
+
+.kind {
+	display: grid;
+	flex: none;
+	margin-top: 1px;
+	color: var(--text-muted);
+}
+
+.toast[data-type="error"] {
+	border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+}
+
+.toast[data-type="error"] .kind {
+	color: var(--danger);
+}
+
+.toast[data-type="success"] .kind {
+	color: var(--success);
+}
+
+.text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.title {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+.description {
+	margin: 0;
+	font-size: 11px;
+	line-height: 1.4;
+	color: var(--text-muted);
+	overflow-wrap: anywhere;
+}
+
+.close {
+	all: unset;
+	cursor: pointer;
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border-radius: var(--radius-sm);
+	color: var(--text-muted);
+}
+
+.close:hover {
+	background: color-mix(in srgb, var(--text) 8%, transparent);
+	color: var(--text);
+}
+
+.close:focus-visible {
+	outline: 1px solid var(--accent);
+}

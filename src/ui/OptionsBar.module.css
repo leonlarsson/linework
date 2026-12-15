@@ -1,0 +1,52 @@
+.bar {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	height: 36px;
+	min-width: 0;
+	padding: 0 10px;
+	border-bottom: 1px solid var(--border);
+	background: var(--surface);
+}
+
+.tool {
+	flex: none;
+	min-width: 64px;
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.settings {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.snapping {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+}
+
+.toggle {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.hint {
+	overflow: hidden;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

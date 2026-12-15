@@ -1,0 +1,348 @@
+import { copyOfShape } from "#/doc/operations";
+import {
+	boundsOverlap,
+	degToRad,
+	distance,
+	type IBounds,
+	radToDeg,
+	rotate,
+	snapTo,
+	type TVec,
+} from "#/lib/math";
+
+import { valueAt, writeAnimated } from "../animate";
+import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
+import { boundsOfShape, shapeAt } from "../hitTest";
+import { editor, NO_SELECTION, shapeById } from "../store";
+import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
+
+import { pickReach, sceneNow } from "./shared";
+import type { IPointer, ITool } from "./types";
+
+interface IStart {
+	x: number;
+	y: number;
+	rotation: number;
+	scaleX: number;
+	scaleY: number;
+	/** Where the shape's origin is on the page. */
+	originOnPage: TVec;
+}
+
+type TDrag =
+	| { kind: "move"; from: TVec; starts: Map<string, IStart>; hasMoved: boolean; key: string }
+	| {
+			kind: "resize";
+			handle: TGizmoHandle;
+			anchor: TVec;
+			from: TVec;
+			center: TVec;
+			starts: Map<string, IStart>;
+			key: string;
+	  }
+	| { kind: "turn"; center: TVec; fromAngle: number; starts: Map<string, IStart>; key: string }
+	| { kind: "box"; from: TVec; isAdding: boolean; before: string[] };
+
+let drag: TDrag | null = null;
+let gestureCount = 0;
+
+const numberAt = (shapeId: string, property: string) => {
+	const { doc, time } = editor();
+	const shape = shapeById(doc, shapeId);
+	const value = shape ? valueAt(doc, shape, property, time) : null;
+	return typeof value === "number" ? value : 0;
+};
+
+const startsOf = (shapeIds: string[]) => {
+	const starts = new Map<string, IStart>();
+	const { doc } = editor();
+	for (const id of shapeIds) {
+		const shape = shapeById(doc, id);
+		if (!shape || shape.isLocked) {
+			continue;
+		}
+		const x = numberAt(id, "x");
+		const y = numberAt(id, "y");
+		starts.set(id, {
+			x,
+			y,
+			rotation: numberAt(id, "rotation"),
+			scaleX: numberAt(id, "scaleX"),
+			scaleY: numberAt(id, "scaleY"),
+			originOnPage: [shape.origin[0] + x, shape.origin[1] + y],
+		});
+	}
+	return starts;
+};
+
+const OPPOSITE: Record<TGizmoHandle, TGizmoHandle> = {
+	nw: "se",
+	n: "s",
+	ne: "sw",
+	e: "w",
+	se: "nw",
+	s: "n",
+	sw: "ne",
+	w: "e",
+};
+
+/** The gizmo handle under the pointer, or "turn" for the one that turns. */
+const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
+	const state = editor();
+	const gizmo = gizmoOf(state);
+	if (!gizmo) {
+		return null;
+	}
+	const reach = 7 / state.view.zoom;
+	if (distance(gizmo.turnAt, pointer.doc) <= reach * 1.2) {
+		return "turn";
+	}
+	return gizmo.handles.find((handle) => distance(handle.at, pointer.doc) <= reach)?.id ?? null;
+};
+
+const onDown = (pointer: IPointer) => {
+	const state = editor();
+	const gizmo = gizmoOf(state);
+	const handle = handleAt(pointer);
+	gestureCount++;
+	const key = `select-${gestureCount}`;
+
+	if (gizmo && handle === "turn") {
+		drag = {
+			kind: "turn",
+			center: gizmo.center,
+			fromAngle: Math.atan2(pointer.doc[1] - gizmo.center[1], pointer.doc[0] - gizmo.center[0]),
+			starts: startsOf(state.selection.shapeIds),
+			key,
+		};
+		return;
+	}
+	if (gizmo && handle && handle !== "turn") {
+		const anchor = gizmo.handles.find((other) => other.id === OPPOSITE[handle])?.at ?? gizmo.center;
+		drag = {
+			kind: "resize",
+			handle,
+			anchor,
+			center: gizmo.center,
+			from: gizmo.handles.find((other) => other.id === handle)?.at ?? pointer.doc,
+			starts: startsOf(state.selection.shapeIds),
+			key,
+		};
+		return;
+	}
+
+	const hit = shapeAt(sceneNow(), pointer.doc, pickReach());
+	if (!hit) {
+		if (!pointer.shift) {
+			state.select(NO_SELECTION);
+		}
+		drag = {
+			kind: "box",
+			from: pointer.doc,
+			isAdding: pointer.shift,
+			before: pointer.shift ? state.selection.shapeIds : [],
+		};
+		return;
+	}
+	const id = hit.base.id;
+	if (pointer.clickCount >= 2) {
+		// Double click: into the shape, to work on its points.
+		state.select({ ...NO_SELECTION, shapeIds: [id], editingId: id });
+		state.setTool("edit");
+		drag = null;
+		return;
+	}
+	const isSelected = state.selection.shapeIds.includes(id);
+	if (pointer.shift) {
+		state.select({
+			...NO_SELECTION,
+			shapeIds: isSelected
+				? state.selection.shapeIds.filter((other) => other !== id)
+				: [...state.selection.shapeIds, id],
+		});
+		drag = null;
+		return;
+	}
+	if (!isSelected) {
+		state.select({ ...NO_SELECTION, shapeIds: [id] });
+	}
+	let moving = editor().selection.shapeIds;
+	if (pointer.alt) {
+		// Alt + drag leaves the shapes where they are and moves copies of them.
+		const copies = editor()
+			.doc.shapes.filter((shape) => moving.includes(shape.id))
+			.map((shape) => copyOfShape(shape));
+		state.commit((doc) => {
+			doc.shapes.push(...copies);
+		});
+		moving = copies.map((copy) => copy.id);
+		state.select({ ...NO_SELECTION, shapeIds: moving });
+	}
+	drag = { kind: "move", from: pointer.doc, starts: startsOf(moving), hasMoved: false, key };
+};
+
+const hover = (pointer: IPointer) => {
+	const handle = handleAt(pointer);
+	const cursor = handle === "turn" ? "grab" : handle ? HANDLE_CURSORS[handle] : null;
+	const hit = handle ? null : shapeAt(sceneNow(), pointer.doc, pickReach());
+	const overlay = toolOverlay();
+	const hoverId = hit ? hit.base.id : null;
+	const before = overlay.hover && "shapeId" in overlay.hover ? overlay.hover.shapeId : null;
+	if (overlay.cursor !== cursor || before !== hoverId) {
+		setOverlay({ cursor, hover: hoverId ? { shapeId: hoverId } : null });
+	}
+};
+
+const onMove = (pointer: IPointer, isDown: boolean) => {
+	const state = editor();
+	if (!isDown || !drag) {
+		hover(pointer);
+		return;
+	}
+	switch (drag.kind) {
+		case "move": {
+			let dx = pointer.doc[0] - drag.from[0];
+			let dy = pointer.doc[1] - drag.from[1];
+			if (!drag.hasMoved && Math.hypot(dx, dy) * state.view.zoom < 3) {
+				return;
+			}
+			drag.hasMoved = true;
+			if (pointer.shift) {
+				if (Math.abs(dx) > Math.abs(dy)) {
+					dy = 0;
+				} else {
+					dx = 0;
+				}
+			}
+			if (state.preferences.snapsToGrid && !pointer.mod) {
+				dx = snapTo(dx, state.preferences.gridSize);
+				dy = snapTo(dy, state.preferences.gridSize);
+			}
+			const { starts } = drag;
+			state.commit(
+				(doc) => {
+					for (const [id, start] of starts) {
+						writeAnimated(doc, id, "x", start.x + dx);
+						writeAnimated(doc, id, "y", start.y + dy);
+					}
+				},
+				{ coalesce: drag.key },
+			);
+			state.setStatus(`Move  ${dx.toFixed(1)}, ${dy.toFixed(1)}`);
+			break;
+		}
+		case "resize": {
+			const { handle, starts } = drag;
+			const anchor = pointer.alt ? drag.center : drag.anchor;
+			const span: TVec = [drag.from[0] - anchor[0], drag.from[1] - anchor[1]];
+			const now: TVec = [pointer.doc[0] - anchor[0], pointer.doc[1] - anchor[1]];
+			let fx = handle === "n" || handle === "s" || Math.abs(span[0]) < 1e-6 ? 1 : now[0] / span[0];
+			let fy = handle === "e" || handle === "w" || Math.abs(span[1]) < 1e-6 ? 1 : now[1] / span[1];
+			if (pointer.shift) {
+				// The same in both directions.
+				const both =
+					handle.length === 2
+						? Math.max(Math.abs(fx), Math.abs(fy))
+						: handle === "n" || handle === "s"
+							? fy
+							: fx;
+				fx = handle.length === 2 ? Math.sign(fx || 1) * both : both;
+				fy = handle.length === 2 ? Math.sign(fy || 1) * both : both;
+			}
+			state.commit(
+				(doc) => {
+					for (const [id, start] of starts) {
+						// A shape lying on its side is stretched along its own other axis.
+						const onItsSide = Math.abs(Math.sin(degToRad(start.rotation))) > Math.SQRT1_2;
+						writeAnimated(doc, id, "scaleX", start.scaleX * (onItsSide ? fy : fx));
+						writeAnimated(doc, id, "scaleY", start.scaleY * (onItsSide ? fx : fy));
+						const shape = doc.shapes.find((candidate) => candidate.id === id);
+						if (!shape) {
+							continue;
+						}
+						const origin: TVec = [
+							anchor[0] + (start.originOnPage[0] - anchor[0]) * fx,
+							anchor[1] + (start.originOnPage[1] - anchor[1]) * fy,
+						];
+						writeAnimated(doc, id, "x", origin[0] - shape.origin[0]);
+						writeAnimated(doc, id, "y", origin[1] - shape.origin[1]);
+					}
+				},
+				{ coalesce: drag.key },
+			);
+			state.setStatus(`Resize  ${(fx * 100).toFixed(0)}% × ${(fy * 100).toFixed(0)}%`);
+			break;
+		}
+		case "turn": {
+			const { center, starts } = drag;
+			let turned =
+				Math.atan2(pointer.doc[1] - center[1], pointer.doc[0] - center[0]) - drag.fromAngle;
+			if (pointer.shift) {
+				turned = degToRad(snapTo(radToDeg(turned), 15));
+			}
+			state.commit(
+				(doc) => {
+					for (const [id, start] of starts) {
+						const shape = doc.shapes.find((candidate) => candidate.id === id);
+						if (!shape) {
+							continue;
+						}
+						writeAnimated(doc, id, "rotation", start.rotation + radToDeg(turned));
+						const arm = rotate(
+							[start.originOnPage[0] - center[0], start.originOnPage[1] - center[1]],
+							turned,
+						);
+						writeAnimated(doc, id, "x", center[0] + arm[0] - shape.origin[0]);
+						writeAnimated(doc, id, "y", center[1] + arm[1] - shape.origin[1]);
+					}
+				},
+				{ coalesce: drag.key },
+			);
+			state.setStatus(`Turn  ${radToDeg(turned).toFixed(1)}°`);
+			break;
+		}
+		case "box": {
+			const box: IBounds = {
+				minX: Math.min(drag.from[0], pointer.doc[0]),
+				minY: Math.min(drag.from[1], pointer.doc[1]),
+				maxX: Math.max(drag.from[0], pointer.doc[0]),
+				maxY: Math.max(drag.from[1], pointer.doc[1]),
+			};
+			setOverlay({ box, isSelectionBox: true });
+			const inside = sceneNow()
+				.shapes.filter(
+					(posed) =>
+						!posed.base.isHidden &&
+						!posed.base.isLocked &&
+						boundsOverlap(boundsOfShape(posed), box),
+				)
+				.map((posed) => posed.base.id);
+			state.select({ ...NO_SELECTION, shapeIds: [...new Set([...drag.before, ...inside])] });
+			break;
+		}
+	}
+};
+
+const onUp = () => {
+	drag = null;
+	clearOverlay();
+	editor().endCoalescing();
+	editor().setStatus(null);
+};
+
+export const selectTool: ITool = {
+	id: "select",
+	name: "Select",
+	key: "V",
+	hint: "Click a shape to select it, drag to move. Shift adds, Alt drags a copy. Double-click to edit its points.",
+	cursor: "default",
+	onDown,
+	onMove,
+	onUp,
+	onCancel: () => {
+		const had = drag !== null;
+		drag = null;
+		clearOverlay();
+		return had;
+	},
+};

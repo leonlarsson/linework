@@ -1,0 +1,83 @@
+import { Select } from "@base-ui/react/select";
+import { type ReactNode, useId } from "react";
+
+import { Icon } from "../Icon";
+
+import { Field } from "./Field";
+
+import styles from "./Fields.module.css";
+
+interface ISelectFieldProps<TValue extends string> {
+	label: string;
+	value: TValue;
+	/** A disabled option is shown greyed out and can't be picked. */
+	options: { value: TValue; label: string; disabled?: boolean }[];
+	onChange: (value: TValue) => void;
+	action?: ReactNode;
+	disabled?: boolean;
+	hint?: ReactNode;
+}
+
+/** A dropdown of options, styled like the menus. */
+export const SelectField = <TValue extends string>({
+	label,
+	value,
+	options,
+	onChange,
+	action,
+	disabled,
+	hint,
+}: ISelectFieldProps<TValue>) => {
+	const id = useId();
+	return (
+		<Field label={label} htmlFor={id} action={action} hint={hint} disabled={disabled}>
+			<Select.Root
+				items={options}
+				value={value}
+				disabled={disabled}
+				onValueChange={(next) => {
+					if (next !== null) {
+						onChange(next as TValue);
+					}
+				}}
+			>
+				<Select.Trigger id={id} className={styles.selectTrigger}>
+					<Select.Value className={styles.selectValue} />
+
+					<Select.Icon className={styles.selectIcon}>
+						<Icon name="chevronDown" size={12} />
+					</Select.Icon>
+				</Select.Trigger>
+
+				<Select.Portal>
+					<Select.Positioner
+						className={styles.selectPositioner}
+						sideOffset={3}
+						alignItemWithTrigger={false}
+					>
+						<Select.Popup className={styles.selectPopup}>
+							<Select.List>
+								{options.map((option) => (
+									<Select.Item
+										key={option.value}
+										value={option.value}
+										disabled={option.disabled}
+										className={styles.selectItem}
+									>
+										<span className={styles.selectCheck}>
+											<Select.ItemIndicator>
+												<Icon name="check" size={12} />
+											</Select.ItemIndicator>
+										</span>
+
+										<Select.ItemText>{option.label}</Select.ItemText>
+									</Select.Item>
+								))}
+							</Select.List>
+						</Select.Popup>
+					</Select.Positioner>
+				</Select.Portal>
+			</Select.Root>
+		</Field>
+	);
+};

@@ -1,0 +1,68 @@
+import { test as base, expect, type Page } from "@playwright/test";
+
+import type { IEditorState, useEditor } from "#/editor/store";
+
+/**
+ * Shared helpers for the end-to-end tests. Each test gets a fresh browser context, so the app
+ * opens its first starter. The editor store is reached through `globalThis.__editorStore`,
+ * which the dev server keeps there (editor/store.ts): set things up through it where the UI
+ * isn't what's tested, and check results in it rather than in pixels.
+ */
+
+declare global {
+	var __editorStore: typeof useEditor;
+}
+
+/** A test that fails when the page throws an uncaught error or logs one. */
+export const test = base.extend<{ pageErrors: string[] }>({
+	pageErrors: [
+		async ({ page }, use) => {
+			const errors: string[] = [];
+			page.on("pageerror", (error) => errors.push(error.message));
+			page.on("console", (message) => {
+				if (message.type() === "error") {
+					errors.push(message.text());
+				}
+			});
+			await use(errors);
+			expect(errors, "errors in the page").toEqual([]);
+		},
+		{ auto: true },
+	],
+});
+
+export { expect };
+
+/** Open the editor and wait until the canvas is there, sized, and the store with it. */
+export const openEditor = async (page: Page, path = "/") => {
+	await page.goto(path);
+	await page.locator("canvas").first().waitFor();
+	await page.waitForFunction(
+		() => (globalThis.__editorStore?.getState().viewportSize.width ?? 0) > 0,
+	);
+	// The artboard is fitted to the canvas two frames after it mounts.
+	await page.waitForTimeout(300);
+};
+
+/** Read something from the editor's state. */
+export const read = <T>(page: Page, pick: (state: IEditorState) => T) =>
+	page.evaluate(`(${pick.toString()})(globalThis.__editorStore.getState())`) as Promise<T>;
+
+/**
+ * Run code with the editor's state (its actions), with an argument passed in. The function
+ * runs in the page, so it can't use anything from the test's scope.
+ */
+export const act = <A>(page: Page, run: (state: IEditorState, arg: A) => void, arg?: A) =>
+	page.evaluate(
+		`(${run.toString()})(globalThis.__editorStore.getState(), ${JSON.stringify(arg) ?? "undefined"})`,
+	);
+
+/** Where a document point is on the page, for clicking on the canvas. */
+export const onCanvas = async (page: Page, point: [number, number]) => {
+	const box = await page.locator("canvas").first().boundingBox();
+	const view = await read(page, (s) => s.view);
+	return {
+		x: (box?.x ?? 0) + point[0] * view.zoom + view.x,
+		y: (box?.y ?? 0) + point[1] * view.zoom + view.y,
+	};
+};

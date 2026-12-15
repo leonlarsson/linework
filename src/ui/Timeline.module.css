@@ -1,0 +1,311 @@
+.timeline {
+	--labels-width: 200px;
+	--lane-padding: 14px;
+	--row-height: 22px;
+
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	height: 100%;
+	border-top: 1px solid var(--border);
+	background: var(--surface);
+}
+
+/* ------------------------------------------------------------ the bar */
+
+.transport {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	height: 34px;
+	padding: 0 8px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-header);
+}
+
+.gap {
+	flex: none;
+	width: 1px;
+	height: 16px;
+	margin: 0 6px;
+	background: var(--border-strong);
+}
+
+.spacer {
+	flex: 1;
+}
+
+.readout {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 5px;
+	min-width: 132px;
+	margin-left: 8px;
+	font-family: var(--font-mono);
+	font-variant-numeric: tabular-nums;
+}
+
+.readoutFrame {
+	min-width: 3ch;
+	color: var(--amber);
+	font-size: 14px;
+	font-weight: 600;
+	text-align: right;
+}
+
+.readoutTotal {
+	color: var(--text-faint);
+}
+
+.readoutSeconds {
+	margin-left: 4px;
+	color: var(--text-muted);
+}
+
+.easeLabel {
+	margin-right: 6px;
+	color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------ the lanes */
+
+.body {
+	flex: 1;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	background: var(--surface-sunken);
+}
+
+.rows {
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--labels-width) minmax(0, 1fr);
+	align-content: start;
+	min-height: 100%;
+}
+
+.group {
+	display: contents;
+}
+
+.corner,
+.ruler {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	height: 22px;
+	border-bottom: 1px solid var(--border-strong);
+	background: var(--panel-header);
+}
+
+.corner {
+	padding: 0 10px;
+	border-right: 1px solid var(--border);
+	color: var(--text-faint);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	line-height: 22px;
+	text-transform: uppercase;
+}
+
+.ruler {
+	cursor: ew-resize;
+}
+
+.tick {
+	position: absolute;
+	bottom: 0;
+	left: calc(var(--lane-padding) + (100% - var(--lane-padding) * 2) * var(--t));
+	width: 1px;
+	height: 4px;
+	background: var(--text-faint);
+}
+
+.tick[data-labelled] {
+	height: 8px;
+	background: var(--text-muted);
+}
+
+.tickLabel {
+	position: absolute;
+	bottom: 8px;
+	left: 3px;
+	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: 9px;
+	line-height: 1;
+}
+
+/* The last label would run off the end: it sits before its tick instead. */
+.tick[data-last] .tickLabel {
+	right: 3px;
+	left: auto;
+}
+
+.shapeLabel,
+.rowLabel {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	height: var(--row-height);
+	padding: 0 4px 0 10px;
+	border-right: 1px solid var(--border);
+	border-bottom: 1px solid var(--border);
+	background: var(--surface);
+}
+
+.shapeLabel {
+	border-left: 2px solid transparent;
+	background: var(--panel-header);
+}
+
+.shapeLabel[data-selected] {
+	border-left-color: var(--accent);
+}
+
+.shapeName {
+	all: unset;
+	flex: none;
+	max-width: 60%;
+	overflow: hidden;
+	color: var(--text);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: default;
+}
+
+.shapeName:focus-visible {
+	outline: 1px solid var(--accent);
+}
+
+.note {
+	min-width: 0;
+	overflow: hidden;
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 9px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rowLabel {
+	padding-left: 22px;
+}
+
+.rowName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--text-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rowLabel button {
+	visibility: hidden;
+}
+
+.rowLabel:hover button,
+.rowLabel:focus-within button {
+	visibility: visible;
+}
+
+.lane {
+	position: relative;
+	height: var(--row-height);
+	border-bottom: 1px solid var(--border);
+	cursor: ew-resize;
+}
+
+.lane[data-shape] {
+	background: var(--surface);
+}
+
+/* A shape with effects moves the whole loop long: a band says so. */
+.lane[data-loops]::before {
+	position: absolute;
+	top: 9px;
+	right: var(--lane-padding);
+	left: var(--lane-padding);
+	height: 3px;
+	border-radius: var(--radius-sm);
+	background: repeating-linear-gradient(90deg, var(--accent-soft) 0 6px, transparent 6px 10px);
+	content: "";
+}
+
+/* A keyframe: a diamond. Picked ones are filled mint and ringed, not only recoloured. */
+.key {
+	all: unset;
+	position: absolute;
+	top: 50%;
+	left: calc(var(--lane-padding) + (100% - var(--lane-padding) * 2) * var(--t));
+	box-sizing: border-box;
+	width: 9px;
+	height: 9px;
+	border: 1px solid var(--amber);
+	background: var(--amber);
+	transform: translate(-50%, -50%) rotate(45deg);
+	cursor: grab;
+}
+
+.key::after {
+	position: absolute;
+	inset: -6px;
+	content: "";
+}
+
+.key:hover {
+	box-shadow: 0 0 0 2px var(--amber-soft);
+}
+
+.key[data-selected] {
+	width: 11px;
+	height: 11px;
+	border-color: var(--text);
+	background: var(--accent);
+}
+
+.key:focus-visible {
+	outline: 1px solid var(--text);
+	outline-offset: 2px;
+}
+
+.playhead {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(
+		var(--labels-width) +
+		var(--lane-padding) +
+		(100% - var(--labels-width) - var(--lane-padding) * 2) *
+		var(--t)
+	);
+	z-index: 4;
+	width: 1px;
+	background: var(--hot);
+	pointer-events: none;
+}
+
+.playhead::before {
+	position: absolute;
+	top: 0;
+	left: -5px;
+	border-top: 7px solid var(--hot);
+	border-right: 5.5px solid transparent;
+	border-left: 5.5px solid transparent;
+	content: "";
+}
+
+.empty {
+	grid-column: 2;
+	max-width: 620px;
+	margin: 0;
+	padding: 14px 28px;
+	color: var(--text-muted);
+	line-height: 1.6;
+}

@@ -1,0 +1,131 @@
+.shell {
+	display: grid;
+	grid-template-rows: 38px auto minmax(0, 1fr) auto auto;
+	width: 100vw;
+	height: 100dvh;
+	overflow: hidden;
+	background: var(--bg);
+}
+
+/* ------------------------------------------------------------ the top bar */
+
+.top {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	padding: 0 8px 0 10px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-header);
+}
+
+.brand {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 7px;
+	margin-right: 8px;
+}
+
+.mark {
+	width: 18px;
+	height: 18px;
+}
+
+.mark path {
+	fill: var(--accent-soft);
+	stroke: var(--accent);
+	stroke-width: 1.4;
+	stroke-linejoin: round;
+}
+
+.mark circle {
+	fill: var(--accent);
+}
+
+.wordmark {
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 650;
+	letter-spacing: 0.02em;
+}
+
+.docName {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	padding: 0 12px;
+	color: var(--text-muted);
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* ------------------------------------------------------------ the middle */
+
+.main {
+	display: grid;
+	grid-template-columns: var(--tool-rail-width) minmax(0, 1fr) var(--side-panel-width);
+	min-height: 0;
+}
+
+.shell[data-no-side] .main {
+	grid-template-columns: var(--tool-rail-width) minmax(0, 1fr);
+}
+
+.canvas {
+	position: relative;
+	display: grid;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+/* A file held over the canvas. */
+.canvas[data-dropping]::after {
+	position: absolute;
+	inset: 8px;
+	border: 2px dashed var(--accent);
+	border-radius: var(--radius-lg);
+	background: var(--accent-soft);
+	content: "";
+	pointer-events: none;
+}
+
+.side {
+	display: grid;
+	grid-template-rows: minmax(120px, 34%) minmax(0, 1fr);
+	min-height: 0;
+	border-left: 1px solid var(--border);
+	background: var(--surface);
+}
+
+.side[data-only-one] {
+	grid-template-rows: minmax(0, 1fr);
+}
+
+.side > * + * {
+	border-top: 1px solid var(--border-strong);
+}
+
+/* ------------------------------------------------------------ the timeline */
+
+.timeline {
+	position: relative;
+	height: var(--timeline-height);
+	min-height: 0;
+}
+
+.resize {
+	position: absolute;
+	top: -3px;
+	right: 0;
+	left: 0;
+	z-index: 5;
+	height: 6px;
+	cursor: ns-resize;
+}
+
+.resize:hover {
+	background: var(--accent-soft);
+}

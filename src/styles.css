@@ -1,0 +1,109 @@
+/*
+ * Design tokens. Every colour, radius and shadow used by the UI comes from here, so the look
+ * only changes in this file. The app is dark only, and flat: nothing in
+ * the interface glows. Glow is something artwork can have, never the app around it.
+ */
+:root {
+	color-scheme: dark;
+	/* Behind everything, and around the artboard. */
+	--bg: #050608;
+	/* Panels and bars. */
+	--surface: #0b0d11;
+	/* Popups, hovered rows, raised controls. */
+	--surface-raised: #12151b;
+	/* Wells: inputs, the timeline's lanes. */
+	--surface-sunken: #07080b;
+	--panel-header: #0e1116;
+	--tooltip-bg: #1a1e26;
+	--tooltip-text: #e6efec;
+	--tooltip-border: rgb(140 255 225 / 0.16);
+	--border: rgb(140 255 225 / 0.09);
+	--border-strong: rgb(140 255 225 / 0.2);
+	--text: #dbe6e3;
+	--text-muted: #7d8b88;
+	--text-faint: #4d5856;
+	/* Mint: the app's own colour, for what's selected, active or the main action. */
+	--accent: #2ff0b4;
+	--accent-hover: #74f8d0;
+	--accent-contrast: #02140e;
+	--accent-soft: rgb(47 240 180 / 0.12);
+	/* Coral: the second colour, for recording, keyframes that are set, and warnings that matter. */
+	--hot: #ff4d3d;
+	--hot-soft: rgb(255 77 61 / 0.14);
+	/* Amber: keyframes and the playhead. */
+	--amber: #ffb224;
+	--amber-soft: rgb(255 178 36 / 0.14);
+	--danger: #ff5a4f;
+	--warning: #ffb224;
+	--warning-soft: rgb(255 178 36 / 0.14);
+	--success: #2ff0b4;
+
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 10px;
+	--shadow-card: 0 6px 20px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+	--shadow-panel: 0 16px 48px rgb(0 0 0 / 0.6);
+
+	--font-sans:
+		"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	--font-mono:
+		"JetBrains Mono Variable", ui-monospace, "SF Mono", "Cascadia Code", Menlo, monospace;
+
+	--app-row-height: 40px;
+	--tool-rail-width: 44px;
+	--side-panel-width: 288px;
+
+	/* Layers for portalled UI: menus, selects and tooltips sit above dialogs. */
+	--z-dialog: 200;
+	--z-popup: 250;
+	--z-tooltip: 260;
+	--z-toast: 300;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	height: 100%;
+	margin: 0;
+	overflow: hidden;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: 12px;
+	line-height: 1.4;
+	-webkit-font-smoothing: antialiased;
+	/* The editor is an app, not a page: no rubber-band scrolling, no text selection by drag. */
+	overscroll-behavior: none;
+	user-select: none;
+}
+
+input,
+textarea {
+	user-select: text;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+::selection {
+	background: var(--accent-soft);
+}
+
+:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+/* Thin scrollbars that match the panels. */
+* {
+	scrollbar-width: thin;
+	scrollbar-color: rgb(140 255 225 / 0.16) transparent;
+}

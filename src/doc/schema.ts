@@ -1,0 +1,334 @@
+import { z } from "zod";
+
+/**
+ * The document: everything that is drawn, exported or animated. It's plain JSON, checked by
+ * these schemas, and the single source of truth: the editor's own state (what's selected, the
+ * view, the playhead) never goes in here.
+ */
+
+export const DOC_VERSION = 1;
+
+export const VecSchema = z.tuple([z.number(), z.number()]);
+
+/** "#rrggbb", or "#rrggbbaa" for a see-through colour. */
+export const ColorSchema = z.string().regex(/^#([0-9a-f]{6}|[0-9a-f]{8})$/i);
+
+export const GradientStopSchema = z.object({
+	/** Where along the gradient, from 0 (its start) to 1 (its end). */
+	offset: z.number().min(0).max(1),
+	color: ColorSchema,
+});
+export type TGradientStop = z.output<typeof GradientStopSchema>;
+
+/** What a gradient or a pattern is laid out across: each surface by itself, or the whole shape. */
+export const PaintSpanSchema = z.enum(["surface", "shape"]);
+export type TPaintSpan = z.output<typeof PaintSpanSchema>;
+
+const SolidPaintSchema = z.object({
+	kind: z.literal("solid"),
+	color: ColorSchema,
+});
+
+const LinearPaintSchema = z.object({
+	kind: z.literal("linear"),
+	stops: z.array(GradientStopSchema).min(2),
+	/** The direction it runs in, in degrees: 0 is left to right, 90 top to bottom. */
+	gradientAngle: z.number().default(90),
+	span: PaintSpanSchema.default("surface"),
+});
+
+const RadialPaintSchema = z.object({
+	kind: z.literal("radial"),
+	stops: z.array(GradientStopSchema).min(2),
+	/** Its middle, as a share of the box it spans: [0.5, 0.5] is the centre. */
+	gradientCenter: VecSchema.default([0.5, 0.5]),
+	/** Its reach, as a share of the box's longer side. */
+	gradientRadius: z.number().min(0.01).max(4).default(0.6),
+	span: PaintSpanSchema.default("surface"),
+});
+
+const DotsPaintSchema = z.object({
+	kind: z.literal("dots"),
+	color: ColorSchema,
+	/** Painted under the dots; null leaves it empty. */
+	backgroundColor: ColorSchema.nullable().default(null),
+	/** Distance between dot centres. */
+	dotSpacing: z.number().min(1).max(200).default(8),
+	/** A dot's diameter as a share of the spacing, where the dots are largest. */
+	dotSizeShare: z.number().min(0.02).max(1.5).default(0.7),
+	/** The same share where they are smallest: equal to `dotSizeShare` for dots all the same size. */
+	dotSizeShareAtEnd: z.number().min(0).max(1.5).default(0.1),
+	/** The direction the dots shrink in, in degrees. */
+	fadeAngle: z.number().default(90),
+	/** The grid's own turn, in degrees. */
+	gridAngle: z.number().default(45),
+	span: PaintSpanSchema.default("surface"),
+});
+
+const HatchPaintSchema = z.object({
+	kind: z.literal("hatch"),
+	color: ColorSchema,
+	backgroundColor: ColorSchema.nullable().default(null),
+	lineSpacing: z.number().min(1).max(200).default(6),
+	lineWidth: z.number().min(0.1).max(50).default(1),
+	hatchAngle: z.number().default(45),
+	/** A second set of lines across the first. */
+	isCrossed: z.boolean().default(false),
+	span: PaintSpanSchema.default("surface"),
+});
+
+/** What fills a surface or colours a stroke. */
+export const PaintSchema = z.discriminatedUnion("kind", [
+	SolidPaintSchema,
+	LinearPaintSchema,
+	RadialPaintSchema,
+	DotsPaintSchema,
+	HatchPaintSchema,
+]);
+export type TPaint = z.output<typeof PaintSchema>;
+export type TPaintKind = TPaint["kind"];
+
+/** Strokes take colours and gradients, not patterns. */
+export const StrokePaintSchema = z.discriminatedUnion("kind", [
+	SolidPaintSchema,
+	LinearPaintSchema,
+	RadialPaintSchema,
+]);
+export type TStrokePaint = z.output<typeof StrokePaintSchema>;
+
+export const StrokeSchema = z.object({
+	enabled: z.boolean().default(true),
+	paint: StrokePaintSchema.default({ kind: "solid", color: "#2ff0b4" }),
+	width: z.number().min(0).max(200).default(2),
+	cap: z.enum(["butt", "round", "square"]).default("round"),
+	join: z.enum(["miter", "round", "bevel"]).default("round"),
+	/** Length of each dash; 0 draws a solid line. */
+	dashLength: z.number().min(0).max(1000).default(0),
+	/** The space between dashes; 0 uses the dash's own length. */
+	dashGap: z.number().min(0).max(1000).default(0),
+	/** Slides the dashes along the line. Animate it for marching dashes. */
+	dashOffset: z.number().default(0),
+	/** Where the visible part of the line starts and ends, as shares of its whole length. */
+	trimStart: z.number().min(0).max(1).default(0),
+	trimEnd: z.number().min(0).max(1).default(1),
+});
+export type TStroke = z.output<typeof StrokeSchema>;
+
+export const GlowSchema = z.object({
+	enabled: z.boolean().default(false),
+	/** The glow's colour; null glows in the shape's own colours. */
+	color: ColorSchema.nullable().default(null),
+	/** How far it spreads. */
+	radius: z.number().min(0).max(200).default(8),
+	/** How bright: 1 is the shape's own brightness once more, 2 twice. */
+	strength: z.number().min(0).max(3).default(1),
+});
+export type TGlow = z.output<typeof GlowSchema>;
+
+export const DotShapeSchema = z.enum(["circle", "square", "diamond", "ring", "cross"]);
+export type TDotShape = z.output<typeof DotShapeSchema>;
+
+/** Markers drawn on a shape's points. */
+export const DotsSchema = z.object({
+	enabled: z.boolean().default(false),
+	/** Which points get one: every point, only those marked as dots, or only where a line ends. */
+	placement: z.enum(["everyPoint", "markedPoints", "lineEnds"]).default("everyPoint"),
+	shape: DotShapeSchema.default("circle"),
+	/** A dot's diameter. */
+	size: z.number().min(0.5).max(200).default(6),
+	/** The dots' colour; null uses the stroke's. */
+	color: ColorSchema.nullable().default(null),
+});
+export type TDots = z.output<typeof DotsSchema>;
+
+export const PointSchema = z.object({
+	id: z.string(),
+	x: z.number(),
+	y: z.number(),
+	/** Marked to get a dot when the shape's dots are placed on marked points. */
+	isDot: z.boolean().default(false),
+});
+export type TPoint = z.output<typeof PointSchema>;
+
+export const EdgeSchema = z.object({
+	id: z.string(),
+	/** The ids of the points it joins. */
+	a: z.string(),
+	b: z.string(),
+	/** A curve's handle at each end, as an offset from that end's point; null is a straight end. */
+	handleA: VecSchema.nullable().default(null),
+	handleB: VecSchema.nullable().default(null),
+	/** This edge's own colour and width; null uses the shape's stroke. */
+	color: ColorSchema.nullable().default(null),
+	width: z.number().min(0).max(200).nullable().default(null),
+	/** Not drawn, but it still bounds surfaces. */
+	isHidden: z.boolean().default(false),
+});
+export type TEdge = z.output<typeof EdgeSchema>;
+
+export const TransformSchema = z.object({
+	x: z.number().default(0),
+	y: z.number().default(0),
+	/** In degrees, clockwise. */
+	rotation: z.number().default(0),
+	scaleX: z.number().default(1),
+	scaleY: z.number().default(1),
+});
+export type TTransform = z.output<typeof TransformSchema>;
+
+export const SymmetrySchema = z.object({
+	/** Copies of the shape drawn around its origin: mirrored, or turned. */
+	kind: z.enum(["none", "mirrorX", "mirrorY", "mirrorBoth", "radial"]).default("none"),
+	/** How many times it shows around the origin, the shape itself included. */
+	copyCount: z.number().int().min(2).max(64).default(6),
+	/** Every other copy around the origin is mirrored, like a kaleidoscope. */
+	isMirrored: z.boolean().default(false),
+});
+export type TSymmetry = z.output<typeof SymmetrySchema>;
+
+export const EffectKindSchema = z.enum([
+	"pulse",
+	"breathe",
+	"spin",
+	"sway",
+	"float",
+	"wiggle",
+	"wave",
+	"flow",
+	"draw",
+	"travel",
+	"blink",
+	"fade",
+	"hue",
+]);
+export type TEffectKind = z.output<typeof EffectKindSchema>;
+
+/** A looping motion a shape makes by itself, a whole number of times per loop. */
+export const EffectSchema = z.object({
+	id: z.string(),
+	kind: EffectKindSchema,
+	enabled: z.boolean().default(true),
+	/** How strong, in the effect's own unit (see `EFFECTS`). */
+	amount: z.number().default(1),
+	/** How many times it happens during one loop of the animation. */
+	cycleCount: z.number().int().min(1).max(64).default(1),
+	/** Where in its cycle it starts, from 0 to 1. */
+	phase: z.number().default(0),
+	/** A direction in degrees, for the effects that have one. */
+	angle: z.number().default(90),
+	/** The distance from one crest to the next, for a wave. */
+	waveLength: z.number().min(1).max(4000).default(120),
+});
+export type TEffect = z.output<typeof EffectSchema>;
+
+export const BlendSchema = z.enum(["normal", "add", "screen", "multiply", "overlay"]);
+export type TBlend = z.output<typeof BlendSchema>;
+
+export const PictureSchema = z.object({
+	/** The picture itself as a data URL, so the document carries it wherever it goes. */
+	source: z.string(),
+	/** Its own size, in pixels. */
+	width: z.number().positive(),
+	height: z.number().positive(),
+});
+export type TPicture = z.output<typeof PictureSchema>;
+
+export const ShapeSchema = z.object({
+	id: z.string(),
+	name: z.string().default("Shape"),
+	isHidden: z.boolean().default(false),
+	isLocked: z.boolean().default(false),
+	points: z.array(PointSchema).default([]),
+	edges: z.array(EdgeSchema).default([]),
+	/** Each surface's own fill, by its key (the edges around it, see `surfaceKeyOf`). */
+	surfaces: z.record(z.string(), PaintSchema).default({}),
+	/** What fills the surfaces that have no fill of their own; null leaves them empty. */
+	fill: PaintSchema.nullable().default(null),
+	/** An imported picture, drawn across the box around the shape's points, under its fills and lines. */
+	picture: PictureSchema.nullable().default(null),
+	stroke: StrokeSchema.prefault({}),
+	glow: GlowSchema.prefault({}),
+	dots: DotsSchema.prefault({}),
+	opacity: z.number().min(0).max(1).default(1),
+	blend: BlendSchema.default("normal"),
+	/** Turns every colour's hue by this many degrees. */
+	hueShift: z.number().default(0),
+	transform: TransformSchema.prefault({}),
+	/** The point, in the shape's own space, that it turns, resizes and mirrors around. */
+	origin: VecSchema.default([0, 0]),
+	symmetry: SymmetrySchema.prefault({}),
+	effects: z.array(EffectSchema).default([]),
+});
+export type TShape = z.output<typeof ShapeSchema>;
+
+export const EaseSchema = z.enum([
+	"linear",
+	"easeIn",
+	"easeOut",
+	"easeInOut",
+	"backOut",
+	"elasticOut",
+	"bounceOut",
+	"hold",
+]);
+export type TEase = z.output<typeof EaseSchema>;
+
+export const KeyValueSchema = z.union([z.number(), VecSchema, ColorSchema]);
+export type TKeyValue = z.output<typeof KeyValueSchema>;
+
+export const KeyframeSchema = z.object({
+	id: z.string(),
+	/** In seconds from the start of the loop. */
+	time: z.number().min(0),
+	value: KeyValueSchema,
+	/** How the value gets from this keyframe to the next. */
+	ease: EaseSchema.default("easeInOut"),
+});
+export type TKeyframe = z.output<typeof KeyframeSchema>;
+
+export const TrackSchema = z.object({
+	id: z.string(),
+	shapeId: z.string(),
+	/** Which property it moves: an id from `ANIMATABLE`, or `pt:<point id>` for a point's position. */
+	property: z.string(),
+	/** Sorted by time. */
+	keys: z.array(KeyframeSchema).default([]),
+});
+export type TTrack = z.output<typeof TrackSchema>;
+
+export const AnimationSchema = z.object({
+	/** Length of one loop, in seconds. */
+	duration: z.number().min(0.1).max(120).default(2),
+	framesPerSecond: z.number().int().min(1).max(60).default(24),
+	tracks: z.array(TrackSchema).default([]),
+});
+export type TAnimation = z.output<typeof AnimationSchema>;
+
+export const BackgroundSchema = z.object({
+	color: ColorSchema.default("#07080b"),
+	/** No background at all: exports keep it see-through. */
+	isTransparent: z.boolean().default(false),
+	/** A pattern drawn over the colour, as part of the picture. */
+	pattern: z.enum(["none", "grid", "dots", "hexagons", "triangles"]).default("none"),
+	patternColor: ColorSchema.default("#2ff0b422"),
+	/** The size of one cell. */
+	patternSize: z.number().min(2).max(500).default(24),
+	patternLineWidth: z.number().min(0.1).max(20).default(1),
+});
+export type TBackground = z.output<typeof BackgroundSchema>;
+
+export const DocSchema = z.object({
+	version: z.literal(DOC_VERSION).default(DOC_VERSION),
+	id: z.string(),
+	name: z.string().default("Untitled"),
+	/** The artboard: what exports show. */
+	width: z.number().min(1).max(8192).default(512),
+	height: z.number().min(1).max(8192).default(512),
+	background: BackgroundSchema.prefault({}),
+	/** Bottom first: later shapes are drawn on top. */
+	shapes: z.array(ShapeSchema).default([]),
+	animation: AnimationSchema.prefault({}),
+	/** Colours kept with the document, offered wherever a colour is picked. */
+	palette: z.array(ColorSchema).default([]),
+});
+export type TDoc = z.output<typeof DocSchema>;

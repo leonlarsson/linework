@@ -1,0 +1,250 @@
+import { splitAlpha } from "#/lib/color";
+import { isIdentity, multiply, round, type TMatrix } from "#/lib/math";
+
+import type { IDisplayList, IDrawGroup, IDrawItem } from "./displayList";
+import type { TResolvedPaint } from "./paint";
+import { pathToSvg } from "./path";
+import type { TBlend } from "./schema";
+
+/**
+ * A display list written out as SVG. Nothing here needs a browser, and nothing here decides
+ * how anything looks: it only says in SVG what the list already says.
+ */
+
+const n = (value: number) => String(round(value, 3));
+
+const escapeText = (text: string) =>
+	text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const BLEND_CSS: Record<TBlend, string> = {
+	normal: "normal",
+	add: "plus-lighter",
+	screen: "screen",
+	multiply: "multiply",
+	overlay: "overlay",
+};
+
+/** Gathers the gradients, clips and filters the drawing refers to, each written once. */
+class Definitions {
+	private readonly byText = new Map<string, string>();
+	private readonly prefix: string;
+
+	constructor(prefix: string) {
+		this.prefix = prefix;
+	}
+
+	/** The id of a definition whose inside is `body`, written as `<tag id=… attributes>body</tag>`. */
+	add(tag: string, attributes: string, body: string) {
+		const text = `${tag}|${attributes}|${body}`;
+		const known = this.byText.get(text);
+		if (known) {
+			return known;
+		}
+		const id = `${this.prefix}${this.byText.size + 1}`;
+		this.byText.set(text, id);
+		this.written.push(`<${tag} id="${id}"${attributes ? ` ${attributes}` : ""}>${body}</${tag}>`);
+		return id;
+	}
+
+	readonly written: string[] = [];
+}
+
+const paintAttribute = (
+	paint: TResolvedPaint,
+	which: "fill" | "stroke",
+	definitions: Definitions,
+) => {
+	if (paint.kind === "solid") {
+		const { color, alpha } = splitAlpha(paint.color);
+		return `${which}="${color}"${alpha < 1 ? ` ${which}-opacity="${n(alpha)}"` : ""}`;
+	}
+	const stops = [...paint.stops]
+		.sort((a, b) => a.offset - b.offset)
+		.map((stop) => {
+			const { color, alpha } = splitAlpha(stop.color);
+			return `<stop offset="${n(stop.offset)}" stop-color="${color}"${alpha < 1 ? ` stop-opacity="${n(alpha)}"` : ""}/>`;
+		})
+		.join("");
+	const id =
+		paint.kind === "linear"
+			? definitions.add(
+					"linearGradient",
+					`gradientUnits="userSpaceOnUse" x1="${n(paint.x1)}" y1="${n(paint.y1)}" x2="${n(paint.x2)}" y2="${n(paint.y2)}"`,
+					stops,
+				)
+			: definitions.add(
+					"radialGradient",
+					`gradientUnits="userSpaceOnUse" cx="${n(paint.cx)}" cy="${n(paint.cy)}" r="${n(paint.r)}"`,
+					stops,
+				);
+	return `${which}="url(#${id})"`;
+};
+
+const matrixAttribute = (matrix: TMatrix) =>
+	isIdentity(matrix) ? "" : ` transform="matrix(${matrix.map(n).join(" ")})"`;
+
+const itemToSvg = (item: IDrawItem, definitions: Definitions) => {
+	const attributes: string[] = [`d="${pathToSvg(item.path)}"`];
+	if (item.fill) {
+		attributes.push(paintAttribute(item.fill.paint, "fill", definitions), 'fill-rule="evenodd"');
+	} else {
+		attributes.push('fill="none"');
+	}
+	if (item.stroke) {
+		const { paint, width, cap, join, dash, dashOffset } = item.stroke;
+		attributes.push(
+			paintAttribute(paint, "stroke", definitions),
+			`stroke-width="${n(width)}"`,
+			`stroke-linecap="${cap}"`,
+			`stroke-linejoin="${join}"`,
+		);
+		if (dash) {
+			attributes.push(`stroke-dasharray="${n(dash[0])} ${n(dash[1])}"`);
+			if (dashOffset !== 0) {
+				attributes.push(`stroke-dashoffset="${n(dashOffset)}"`);
+			}
+		}
+	} else if (item.fill?.hasSeam && item.fill.paint.kind === "solid") {
+		// A hairline of the fill's own colour closes the gaps between surfaces that share an edge.
+		const { color, alpha } = splitAlpha(item.fill.paint.color);
+		if (alpha === 1) {
+			attributes.push(`stroke="${color}"`, 'stroke-width="0.4"', 'stroke-linejoin="round"');
+		}
+	}
+	if (item.clip) {
+		const id = definitions.add(
+			"clipPath",
+			"",
+			`<path d="${pathToSvg(item.clip)}" clip-rule="evenodd"/>`,
+		);
+		attributes.push(`clip-path="url(#${id})"`);
+	}
+	const drawn = `<path ${attributes.join(" ")}${matrixAttribute(item.matrix)}/>`;
+	if (!item.picture) {
+		return drawn;
+	}
+	// The picture itself is written once, however many frames or copies show it; each use
+	// stretches that one over its box.
+	const { source, x, y, width, height } = item.picture;
+	const id = definitions.add(
+		"image",
+		`href="${escapeText(source)}" width="1" height="1" preserveAspectRatio="none"`,
+		"",
+	);
+	const placed = multiply(item.matrix, [width, 0, 0, height, x, y]);
+	const picture = `<use href="#${id}"${matrixAttribute(placed)}/>`;
+	return item.fill || item.stroke ? picture + drawn : picture;
+};
+
+const groupToSvg = (group: IDrawGroup, list: IDisplayList, definitions: Definitions) => {
+	const attributes: string[] = [];
+	if (group.opacity < 1) {
+		attributes.push(`opacity="${n(group.opacity)}"`);
+	}
+	if (group.blend !== "normal") {
+		attributes.push(`style="mix-blend-mode:${BLEND_CSS[group.blend]}"`);
+	}
+	if (group.glow) {
+		const { color, radius, strength } = group.glow;
+		const reach = radius * 3;
+		const blur = `<feGaussianBlur in="SourceGraphic" stdDeviation="${n(radius / 2)}" result="blur"/>`;
+		const tinted = color
+			? (() => {
+					const { color: flood, alpha } = splitAlpha(color);
+					return `<feFlood flood-color="${flood}" flood-opacity="${n(alpha)}"/><feComposite in2="blur" operator="in" result="blur"/>`;
+				})()
+			: "";
+		const strong = `<feComponentTransfer in="blur" result="glow"><feFuncA type="linear" slope="${n(strength)}"/></feComponentTransfer>`;
+		const id = definitions.add(
+			"filter",
+			`filterUnits="userSpaceOnUse" x="${n(-reach)}" y="${n(-reach)}" width="${n(list.width + reach * 2)}" height="${n(list.height + reach * 2)}" color-interpolation-filters="sRGB"`,
+			`${blur}${tinted}${strong}<feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>`,
+		);
+		attributes.push(`filter="url(#${id})"`);
+	}
+	const items = group.items.map((item) => itemToSvg(item, definitions)).join("");
+	return `<g${attributes.length > 0 ? ` ${attributes.join(" ")}` : ""}>${items}</g>`;
+};
+
+const frameToSvg = (list: IDisplayList, definitions: Definitions) =>
+	[
+		...list.backdrop.map((item) => itemToSvg(item, definitions)),
+		...list.groups.map((group) => groupToSvg(group, list, definitions)),
+	].join("");
+
+interface ISvgOptions {
+	/** The picture's size in pixels is the document's times this. */
+	scale?: number;
+	title?: string;
+}
+
+const wrap = (
+	list: IDisplayList,
+	definitions: Definitions,
+	body: string,
+	{ scale = 1, title }: ISvgOptions,
+	style = "",
+) =>
+	[
+		`<svg xmlns="http://www.w3.org/2000/svg" width="${n(list.width * scale)}" height="${n(list.height * scale)}" viewBox="0 0 ${n(list.width)} ${n(list.height)}">`,
+		title ? `<title>${escapeText(title)}</title>` : "",
+		style ? `<style>${style}</style>` : "",
+		definitions.written.length > 0 ? `<defs>${definitions.written.join("")}</defs>` : "",
+		// What reaches past the artboard is cut off, as in every other export.
+		`<svg width="${n(list.width)}" height="${n(list.height)}" overflow="hidden">${body}</svg>`,
+		"</svg>",
+	].join("");
+
+/** One moment of a document as an SVG picture. */
+export const displayListToSvg = (list: IDisplayList, options: ISvgOptions = {}) => {
+	const definitions = new Definitions("d");
+	const body = frameToSvg(list, definitions);
+	return wrap(list, definitions, body, options);
+};
+
+/**
+ * An animation as one SVG that plays by itself, in a browser or an `<img>`: every frame is
+ * drawn once and CSS shows them one at a time. It plays exactly what the editor shows,
+ * whatever moves, at the cost of a file that grows with the number of frames.
+ */
+export const framesToAnimatedSvg = (
+	frames: IDisplayList[],
+	duration: number,
+	options: ISvgOptions = {},
+) => {
+	const definitions = new Definitions("d");
+	const count = frames.length;
+	if (count === 0) {
+		return "";
+	}
+	// Each frame as its parts, in drawing order: the backdrop's, then one per shape.
+	const parts = frames.map((frame) => [
+		...frame.backdrop.map((item) => itemToSvg(item, definitions)),
+		...frame.groups.map((group) => groupToSvg(group, frame, definitions)),
+	]);
+	// A part that looks the same in several frames (a shape that isn't moving) is written
+	// once and referred to, which is most of what keeps a long loop's file small.
+	const uses = new Map<string, number>();
+	for (const part of parts.flat()) {
+		uses.set(part, (uses.get(part) ?? 0) + 1);
+	}
+	const shared = new Definitions("s");
+	const body = parts
+		.map((frame, i) => {
+			const inside = frame
+				.map((part) =>
+					(uses.get(part) ?? 0) > 1 && part.length > 40
+						? `<use href="#${shared.add("g", "", part)}"/>`
+						: part,
+				)
+				.join("");
+			return `<g class="f" style="animation-delay:${n((i * duration) / count)}s">${inside}</g>`;
+		})
+		.join("");
+	definitions.written.push(...shared.written);
+	const style = [
+		`.f{visibility:hidden;animation:f ${n(duration)}s step-end infinite}`,
+		`@keyframes f{0%{visibility:visible}${n(100 / count)}%{visibility:hidden}}`,
+	].join("");
+	return wrap(frames[0], definitions, body, options, style);
+};

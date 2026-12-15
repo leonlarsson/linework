@@ -1,0 +1,102 @@
+import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
+import { Slider } from "@base-ui/react/slider";
+import { type CSSProperties, type ReactNode, useId } from "react";
+
+import { clamp } from "#/lib/math";
+
+import { FieldLayout } from "./FieldLayout";
+import { NUMBER_FORMAT, NUMBER_LOCALE, NumberBox, ScrubCursor } from "./NumberBox";
+
+import styles from "./Fields.module.css";
+
+interface ISliderFieldProps {
+	label: string;
+	value: number;
+	onChange: (value: number) => void;
+	min: number;
+	max: number;
+	step: number;
+	/** A unit shown inside the number box: "px", "°", "%". */
+	suffix?: string;
+	action?: ReactNode;
+	disabled?: boolean;
+	hint?: ReactNode;
+}
+
+/** A slider with a small number box: drag the slider or the label, or type an exact value. */
+export const SliderField = ({
+	label,
+	value,
+	onChange,
+	min,
+	max,
+	step,
+	suffix,
+	action,
+	disabled,
+	hint,
+}: ISliderFieldProps) => {
+	const id = useId();
+	return (
+		<BaseNumberField.Root
+			id={id}
+			className={styles.field}
+			value={value}
+			min={min}
+			max={max}
+			step={step}
+			format={NUMBER_FORMAT}
+			locale={NUMBER_LOCALE}
+			disabled={disabled}
+			onValueChange={(next) => {
+				if (next !== null) {
+					onChange(next);
+				}
+			}}
+		>
+			<FieldLayout
+				action={action}
+				hint={hint}
+				labelCell={
+					<BaseNumberField.ScrubArea className={styles.labelCell} data-scrubs="">
+						<label htmlFor={id} className={styles.label}>
+							{label}
+						</label>
+
+						<ScrubCursor />
+					</BaseNumberField.ScrubArea>
+				}
+			>
+				<div
+					className={styles.sliderRow}
+					// The box widens by its unit, so the number keeps its room ("°", "px", "ms").
+					style={{ "--suffix-chars": suffix?.length ?? 0 } as CSSProperties}
+				>
+					<Slider.Root
+						className={styles.slider}
+						// The thumb stops at the track's ends instead of overhanging them by half its width.
+						thumbAlignment="edge"
+						disabled={disabled}
+						value={clamp(value, min, max)}
+						min={min}
+						max={max}
+						step={step}
+						onValueChange={(next) => onChange(next)}
+					>
+						<Slider.Control className={styles.sliderControl}>
+							<Slider.Track className={styles.sliderTrack}>
+								<Slider.Indicator className={styles.sliderIndicator} />
+
+								<Slider.Thumb className={styles.sliderThumb} aria-label={label} />
+							</Slider.Track>
+						</Slider.Control>
+					</Slider.Root>
+
+					<div className={styles.sliderNumber}>
+						<NumberBox suffix={suffix} />
+					</div>
+				</div>
+			</FieldLayout>
+		</BaseNumberField.Root>
+	);
+};

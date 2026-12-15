@@ -1,0 +1,139 @@
+.panel {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	background: var(--surface);
+}
+
+.header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 2px;
+	height: 30px;
+	padding: 0 6px 0 10px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-header);
+}
+
+.title {
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.count {
+	margin-left: 6px;
+	color: var(--text-faint);
+	font-family: var(--font-mono);
+	font-size: 10px;
+}
+
+.spacer {
+	flex: 1;
+}
+
+.list {
+	flex: 1;
+	min-height: 0;
+	padding: 4px 0;
+	overflow-y: auto;
+}
+
+.empty {
+	margin: 0;
+	padding: 10px;
+	color: var(--text-muted);
+}
+
+.row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 26px;
+	padding: 0 6px 0 10px;
+	border-left: 2px solid transparent;
+}
+
+.row:hover {
+	background: var(--surface-raised);
+}
+
+.row[data-selected] {
+	border-left-color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.row[data-drop="above"]::before,
+.row[data-drop="below"]::after {
+	position: absolute;
+	right: 0;
+	left: 0;
+	height: 2px;
+	background: var(--accent);
+	content: "";
+}
+
+.row[data-drop="above"]::before {
+	top: -1px;
+}
+
+.row[data-drop="below"]::after {
+	bottom: -1px;
+}
+
+.chip {
+	flex: none;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.chip[data-none] {
+	box-shadow: 0 0 0 1px var(--text-faint);
+}
+
+.name {
+	all: unset;
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	overflow: hidden;
+	color: var(--text);
+	line-height: 26px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: default;
+}
+
+.row[data-hidden] .name {
+	color: var(--text-faint);
+}
+
+.name:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.tag {
+	flex: none;
+	padding: 0 4px;
+	border-radius: var(--radius-sm);
+	background: var(--amber-soft);
+	color: var(--amber);
+	font-family: var(--font-mono);
+	font-size: 9px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.animated {
+	display: grid;
+	flex: none;
+	place-items: center;
+	color: var(--amber);
+}

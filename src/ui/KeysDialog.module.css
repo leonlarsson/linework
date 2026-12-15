@@ -1,0 +1,38 @@
+.columns {
+	columns: 2;
+	column-gap: 28px;
+}
+
+.group {
+	margin-bottom: 14px;
+	break-inside: avoid;
+}
+
+.heading {
+	margin: 0 0 4px;
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	font-weight: 500;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 24px;
+	border-bottom: 1px solid var(--border);
+}
+
+.name {
+	color: var(--text);
+}
+
+.keys {
+	display: inline-flex;
+	flex: none;
+	gap: 4px;
+}

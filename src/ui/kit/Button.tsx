@@ -1,0 +1,128 @@
+import { Button as BaseButton } from "@base-ui/react/button";
+import type { ComponentPropsWithRef, MouseEvent, ReactNode } from "react";
+
+import { releaseFocusAfterPointerClick } from "./focus";
+import { Icon, type TIconName } from "./Icon";
+import { Tooltip } from "./Tooltip";
+
+import styles from "./Button.module.css";
+
+/**
+ * What a part that wraps a button hands down to it: a ref, event handlers and ARIA state.
+ * A button given as a tooltip's child, a popover's `trigger` or a menu's trigger gets these
+ * as props, so both buttons pass them on to the element.
+ */
+type TPassedDownProps = Omit<
+	ComponentPropsWithRef<"button">,
+	"children" | "className" | "disabled" | "onClick" | "style" | "type"
+>;
+
+interface IButtonProps extends TPassedDownProps {
+	children: ReactNode;
+	onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+	/**
+	 * `primary` for the one main action in a place, `secondary` for the rest, `ghost` for quiet
+	 * actions in rows and bars, `danger` for confirming a delete.
+	 */
+	variant?: "primary" | "secondary" | "ghost" | "danger";
+	/** `md` in dialogs and bars, `sm` inside panels. */
+	size?: "sm" | "md";
+	icon?: TIconName;
+	disabled?: boolean;
+	/** Stretch to the container's width. */
+	block?: boolean;
+	type?: "button" | "submit";
+}
+
+/** The app's button. Use it instead of styling a `<button>` by hand. */
+export const Button = ({
+	children,
+	onClick,
+	variant = "secondary",
+	size = "md",
+	icon,
+	disabled,
+	block,
+	type = "button",
+	...passedDown
+}: IButtonProps) => {
+	return (
+		<BaseButton
+			{...passedDown}
+			className={styles.button}
+			data-variant={variant}
+			data-size={size}
+			data-block={block || undefined}
+			type={type}
+			disabled={disabled}
+			onClick={(event) => {
+				onClick?.(event);
+				releaseFocusAfterPointerClick(event);
+			}}
+		>
+			{icon && <Icon name={icon} size={size === "sm" ? 12 : 14} />}
+
+			<span className={styles.text}>{children}</span>
+		</BaseButton>
+	);
+};
+
+const ICON_SIZES = { sm: 14, md: 16, lg: 18 } as const;
+
+interface IIconButtonProps extends TPassedDownProps {
+	icon: TIconName;
+	/** The accessible name, also shown as the tooltip. */
+	label: string;
+	onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+	/** For on/off buttons and the chosen tool: the lit look, and `aria-pressed`. */
+	isActive?: boolean;
+	/** Squares of 22, 28 and 34px: `sm` in rows and panel headers, `md` in bars, `lg` in the tool rail. */
+	size?: "sm" | "md" | "lg";
+	disabled?: boolean;
+	/** The key that does the same, shown in the tooltip, e.g. "V". */
+	shortcut?: string;
+	tooltipSide?: "top" | "bottom" | "left" | "right";
+	/** Its colour while active: mint, or coral (recording) or amber (a keyframe). */
+	tone?: "default" | "hot" | "amber";
+}
+
+/** A square button with just an icon. Its label is the accessible name and the tooltip. */
+export const IconButton = ({
+	icon,
+	label,
+	onClick,
+	isActive,
+	size = "md",
+	disabled,
+	shortcut,
+	tooltipSide,
+	tone = "default",
+	...passedDown
+}: IIconButtonProps) => {
+	return (
+		<Tooltip label={label} shortcut={shortcut} side={tooltipSide}>
+			<BaseButton
+				{...passedDown}
+				className={styles.iconButton}
+				data-size={size}
+				data-tone={tone}
+				aria-label={label}
+				aria-pressed={isActive}
+				disabled={disabled}
+				// Still reachable, so its tooltip can say what it would do.
+				focusableWhenDisabled
+				onClick={(event) => {
+					onClick?.(event);
+					releaseFocusAfterPointerClick(event);
+				}}
+			>
+				<Icon name={icon} size={ICON_SIZES[size]} />
+			</BaseButton>
+		</Tooltip>
+	);
+};
+
+/** Icon buttons joined into one segmented strip, e.g. the align buttons. */
+export const IconButtonGroup = ({ children }: { children: ReactNode }) => {
+	return <div className={styles.group}>{children}</div>;
+};

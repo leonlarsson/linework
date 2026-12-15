@@ -1,0 +1,355 @@
+import { Menu as BaseMenu } from "@base-ui/react/menu";
+import { type ReactNode, useState } from "react";
+
+import { Icon, type TIconName } from "./Icon";
+import { Tooltip } from "./Tooltip";
+
+import styles from "./Menu.module.css";
+
+/*
+ * Dropdown menus. The menu library handles focus, arrow keys, type-ahead, submenus and ARIA;
+ * this file adds the app's look. Every item keeps a 16px slot before its label (an icon, a
+ * tick or nothing), so labels line up down the menu.
+ */
+
+type TSide = "top" | "bottom" | "left" | "right";
+
+interface IMenuProps {
+	/** A MenuTrigger and a MenuPopup. */
+	children: ReactNode;
+	/** Give both to control it from outside; leave out and it opens from its trigger. */
+	open?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}
+
+export const Menu = ({ children, open, onOpenChange }: IMenuProps) => {
+	return (
+		<BaseMenu.Root open={open} onOpenChange={onOpenChange}>
+			{children}
+		</BaseMenu.Root>
+	);
+};
+
+interface IMenuTriggerProps {
+	children: ReactNode;
+	/** The accessible name, for a trigger that is just an icon. */
+	label?: string;
+	/** False leaves out the down arrow. */
+	chevron?: boolean;
+	/** Just an icon (the children), as a square the size of a medium IconButton. */
+	iconOnly?: boolean;
+	/** A tooltip on hover, for a trigger that is just an icon. */
+	tooltip?: string;
+}
+
+export const MenuTrigger = ({
+	children,
+	label,
+	chevron = true,
+	iconOnly = false,
+	tooltip,
+}: IMenuTriggerProps) => {
+	const trigger = (
+		<BaseMenu.Trigger
+			className={styles.trigger}
+			aria-label={label}
+			data-icon-only={iconOnly || undefined}
+		>
+			{children}
+
+			{chevron && !iconOnly && (
+				<span className={styles.chevron}>
+					<Icon name="chevronDown" size={12} />
+				</span>
+			)}
+		</BaseMenu.Trigger>
+	);
+	return tooltip ? <Tooltip label={tooltip}>{trigger}</Tooltip> : trigger;
+};
+
+interface IMenuPopupProps {
+	/** MenuItem, MenuCheckboxItem, MenuRadioGroup, SubMenu, MenuSeparator and MenuGroupLabel. */
+	children: ReactNode;
+	align?: "start" | "end";
+	side?: TSide;
+	/** The gap to the trigger, in px. */
+	sideOffset?: number;
+}
+
+export const MenuPopup = ({
+	children,
+	align = "start",
+	side = "bottom",
+	sideOffset = 4,
+}: IMenuPopupProps) => {
+	return (
+		<BaseMenu.Portal>
+			<BaseMenu.Positioner
+				className={styles.positioner}
+				side={side}
+				align={align}
+				sideOffset={sideOffset}
+			>
+				<BaseMenu.Popup
+					className={styles.popup}
+					// Closed with the mouse, a menu leaves the keyboard free for the editor's single-key
+					// shortcuts; closed from the keyboard, focus goes back to what opened it.
+					finalFocus={(closeType) => closeType === "keyboard"}
+				>
+					{children}
+				</BaseMenu.Popup>
+			</BaseMenu.Positioner>
+		</BaseMenu.Portal>
+	);
+};
+
+/** The slot before every label: the item's icon, or empty so labels stay in line. */
+const Lead = ({ icon }: { icon?: TIconName }) => {
+	return <span className={styles.lead}>{icon && <Icon name={icon} size={14} />}</span>;
+};
+
+interface IMenuItemProps {
+	label: string;
+	icon?: TIconName;
+	/** Keyboard shortcut shown on the right, e.g. "Ctrl+O". */
+	shortcut?: string;
+	/** A second, muted line under the label. */
+	description?: string;
+	/** Shown greyed out: the command can't apply right now. */
+	disabled?: boolean;
+	onClick: () => void;
+	/** "danger" for a command that deletes. */
+	tone?: "danger";
+}
+
+export const MenuItem = ({
+	label,
+	icon,
+	shortcut,
+	description,
+	disabled,
+	onClick,
+	tone,
+}: IMenuItemProps) => {
+	return (
+		<BaseMenu.Item
+			className={styles.item}
+			data-tone={tone}
+			disabled={disabled}
+			onClick={() => onClick()}
+		>
+			<Lead icon={icon} />
+
+			<span className={styles.text}>
+				{label}
+
+				{description && <span className={styles.description}>{description}</span>}
+			</span>
+
+			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+		</BaseMenu.Item>
+	);
+};
+
+interface IMenuCheckboxItemProps {
+	label: string;
+	icon?: TIconName;
+	checked: boolean;
+	onCheckedChange: (checked: boolean) => void;
+	shortcut?: string;
+	/** Leave the menu open after picking it, for menus of several switches to flip in a row. */
+	keepOpen?: boolean;
+	disabled?: boolean;
+}
+
+/**
+ * A setting that is on or off. While on it's ticked: in the slot before the label, or after
+ * the label when an icon has that slot.
+ */
+export const MenuCheckboxItem = ({
+	label,
+	icon,
+	checked,
+	onCheckedChange,
+	shortcut,
+	keepOpen = false,
+	disabled,
+}: IMenuCheckboxItemProps) => {
+	const tick = (
+		<BaseMenu.CheckboxItemIndicator className={styles.indicator}>
+			<Icon name="check" size={14} />
+		</BaseMenu.CheckboxItemIndicator>
+	);
+	return (
+		<BaseMenu.CheckboxItem
+			className={styles.item}
+			checked={checked}
+			disabled={disabled}
+			onCheckedChange={(next) => onCheckedChange(next)}
+			closeOnClick={!keepOpen}
+		>
+			{icon ? <Lead icon={icon} /> : <span className={styles.lead}>{tick}</span>}
+
+			<span className={styles.text}>{label}</span>
+
+			{icon && tick}
+
+			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+		</BaseMenu.CheckboxItem>
+	);
+};
+
+interface IMenuRadioGroupProps<TValue extends string> {
+	value: TValue;
+	onValueChange: (value: TValue) => void;
+	/** MenuRadioItems. */
+	children: ReactNode;
+}
+
+/** A choice of one among its MenuRadioItems. */
+export const MenuRadioGroup = <TValue extends string>({
+	value,
+	onValueChange,
+	children,
+}: IMenuRadioGroupProps<TValue>) => {
+	return (
+		<BaseMenu.RadioGroup value={value} onValueChange={(next) => onValueChange(next as TValue)}>
+			{children}
+		</BaseMenu.RadioGroup>
+	);
+};
+
+interface IMenuRadioItemProps {
+	value: string;
+	label: string;
+	shortcut?: string;
+	disabled?: boolean;
+	/** Leave the menu open after picking it. */
+	keepOpen?: boolean;
+}
+
+/** One option of a MenuRadioGroup, marked with a dot while it's the chosen one. */
+export const MenuRadioItem = ({
+	value,
+	label,
+	shortcut,
+	disabled,
+	keepOpen = false,
+}: IMenuRadioItemProps) => {
+	return (
+		<BaseMenu.RadioItem
+			className={styles.item}
+			value={value}
+			disabled={disabled}
+			closeOnClick={!keepOpen}
+		>
+			<span className={styles.lead}>
+				<BaseMenu.RadioItemIndicator className={styles.indicator}>
+					<span className={styles.radioDot} />
+				</BaseMenu.RadioItemIndicator>
+			</span>
+
+			<span className={styles.text}>{label}</span>
+
+			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+		</BaseMenu.RadioItem>
+	);
+};
+
+export const MenuSeparator = () => {
+	return <BaseMenu.Separator className={styles.separator} />;
+};
+
+/** A small heading over the items that follow it. */
+export const MenuGroupLabel = ({ children }: { children: ReactNode }) => {
+	return (
+		<div className={styles.groupLabel} role="presentation">
+			{children}
+		</div>
+	);
+};
+
+interface ISubMenuProps {
+	label: string;
+	icon?: TIconName;
+	/** The submenu's items. */
+	children: ReactNode;
+	disabled?: boolean;
+}
+
+/** An item that opens another menu beside it. */
+export const SubMenu = ({ label, icon, children, disabled }: ISubMenuProps) => {
+	return (
+		<BaseMenu.SubmenuRoot disabled={disabled}>
+			<BaseMenu.SubmenuTrigger className={styles.item}>
+				<Lead icon={icon} />
+
+				<span className={styles.text}>{label}</span>
+
+				<span className={styles.submenuArrow}>
+					<Icon name="chevronRight" size={12} />
+				</span>
+			</BaseMenu.SubmenuTrigger>
+
+			<BaseMenu.Portal>
+				<BaseMenu.Positioner className={styles.positioner} sideOffset={2} alignOffset={-5}>
+					<BaseMenu.Popup
+						className={styles.popup}
+						// Closed with the mouse, a menu leaves the keyboard free for the editor's single-key
+						// shortcuts; closed from the keyboard, focus goes back to what opened it.
+						finalFocus={(closeType) => closeType === "keyboard"}
+					>
+						{children}
+					</BaseMenu.Popup>
+				</BaseMenu.Positioner>
+			</BaseMenu.Portal>
+		</BaseMenu.SubmenuRoot>
+	);
+};
+
+interface IContextMenuProps {
+	/** Where it opens, in screen px (usually where the right-click was); null while it's closed. */
+	at: { x: number; y: number } | null;
+	/** Called when it closes: an item was picked, Escape, or a press outside. Set `at` to null. */
+	onClose: () => void;
+	/** MenuItems and the other menu parts. */
+	children: ReactNode;
+}
+
+/** A menu that opens at a point instead of under a trigger, for right-clicks. */
+export const ContextMenu = ({ at, onClose, children }: IContextMenuProps) => {
+	// The last place it was opened, so it stays put while it fades out after `at` turns null.
+	const [shownAt, setShownAt] = useState(at ?? { x: 0, y: 0 });
+	if (at && (at.x !== shownAt.x || at.y !== shownAt.y)) {
+		setShownAt(at);
+	}
+	const point = at ?? shownAt;
+	const anchor = {
+		getBoundingClientRect: () => DOMRect.fromRect({ x: point.x, y: point.y, width: 0, height: 0 }),
+	};
+	return (
+		<BaseMenu.Root
+			open={at !== null}
+			onOpenChange={(open) => {
+				if (!open) {
+					onClose();
+				}
+			}}
+		>
+			<BaseMenu.Portal>
+				<BaseMenu.Positioner
+					className={styles.positioner}
+					anchor={anchor}
+					side="bottom"
+					align="start"
+					sideOffset={2}
+				>
+					{/* No trigger to give focus back to; an action may open something that takes it. */}
+					<BaseMenu.Popup className={styles.popup} finalFocus={false}>
+						{children}
+					</BaseMenu.Popup>
+				</BaseMenu.Positioner>
+			</BaseMenu.Portal>
+		</BaseMenu.Root>
+	);
+};

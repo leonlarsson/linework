@@ -1,0 +1,61 @@
+import type { ReactNode } from "react";
+
+import { FieldLayout } from "./FieldLayout";
+
+import styles from "./Fields.module.css";
+
+interface IFieldProps {
+	label: string;
+	/** The control. */
+	children: ReactNode;
+	/** A small control at the far right of the row (a 20px square), e.g. a keyframe button. */
+	action?: ReactNode;
+	/** A small muted line under the row. */
+	hint?: ReactNode;
+	/** The id of the control the label is for, so clicking the label focuses it. */
+	htmlFor?: string;
+	/** An id for the label itself, for a control named with `aria-labelledby` (a group of buttons). */
+	labelId?: string;
+	/** Greyed out; the control inside must be disabled by the caller. */
+	disabled?: boolean;
+	/** The label takes the room and the control only what it needs, at the right end (a switch). */
+	hugsControl?: boolean;
+}
+
+/**
+ * The bare field row, for custom controls: the label in a fixed column on the left, the
+ * control filling the rest, an optional action at the far right, and an optional hint below.
+ * Every field in the kit is laid out this way, so rows line up down a panel.
+ */
+export const Field = ({
+	label,
+	children,
+	action,
+	hint,
+	htmlFor,
+	labelId,
+	disabled,
+	hugsControl,
+}: IFieldProps) => {
+	return (
+		<div
+			className={styles.field}
+			data-disabled={disabled || undefined}
+			data-hugs-control={hugsControl || undefined}
+		>
+			<FieldLayout
+				action={action}
+				hint={hint}
+				labelCell={
+					<div className={styles.labelCell}>
+						<label className={styles.label} htmlFor={htmlFor} id={labelId}>
+							{label}
+						</label>
+					</div>
+				}
+			>
+				{children}
+			</FieldLayout>
+		</div>
+	);
+};

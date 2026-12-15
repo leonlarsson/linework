@@ -1,0 +1,29 @@
+.effect {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 6px 6px 8px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+}
+
+.effect[data-off] {
+	opacity: 0.6;
+}
+
+.header {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.name {
+	flex: 1;
+	min-width: 0;
+	color: var(--accent);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
