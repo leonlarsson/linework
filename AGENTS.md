@@ -39,7 +39,7 @@ src/
   editor/     Zustand store (history/undo, selection, view), commands, tools, hit testing, snapping, keyframe writing (animate.ts, change.ts), persistence, importing (SVGs, pictures), shortcuts, toasts, questions (ask.ts)
   render/     the canvas: draws the display list, the editor's overlay (handles, guides), the Viewport component, decoded pictures, exports (PNG, GIF, video, SVG, sprite sheet)
   ui/         DOM UI: the kit in `ui/kit/` (Button, fields, Menu, Dialog, Tooltip, ColorPicker, toasts) and the app's own panels (AppShell, AppMenuBar, OptionsBar, ToolRail, LayersPanel, Inspector, Timeline, StatusBar, the dialogs, the guide)
-  routes/     TanStack Start file routes (index = the editor, ssr: false; kit = dev-only UI kit page)
+  routes/     TanStack Start file routes (index = the editor, ssr: false; template.$id = a link to a starter; kit = dev-only UI kit page)
   styles.css  design tokens + base styles
 scripts/      repo tooling (jsx-spacing check, bake-lettering)
 e2e/          end-to-end tests (Playwright) and their shared helpers (editor.ts)
@@ -85,7 +85,7 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add an animatable property:** list it in `ANIMATABLE` (`doc/animatable.ts`) with how to read and write it on a shape. The inspector's keyframe button, the timeline and playback pick it up.
 
-**Add a starter:** a `create…Doc()` in `src/doc/starters/`, listed in `STARTERS` (`doc/starters/index.ts`). The schema test validates every starter. A starter is plain data made without a browser, so it can't load a font: signs in one are spelled with the letter outlines in `starters/lettering.ts`, which `node scripts/bake-lettering.mjs` writes from two of the app's fonts (run `pnpm check:fix` after). `starters/streetKit.ts` holds what Neon Street is drawn with: a street in one-point perspective measured in metres, flat patches, neon tubes, lettering, katakana as single strokes.
+**Add a starter:** a `create…Doc()` in `src/doc/starters/`, listed in `STARTERS` (`doc/starters/index.ts`). The schema test validates every starter. Each has a link, `/template/<id>` (`routes/template.$id.tsx`), which opens it without asking and lands on `/`; an unknown id just lands on `/`. A starter is plain data made without a browser, so it can't load a font: signs in one are spelled with the letter outlines in `starters/lettering.ts`, which `node scripts/bake-lettering.mjs` writes from two of the app's fonts (run `pnpm check:fix` after). `starters/streetKit.ts` holds what Neon Street is drawn with: a street in one-point perspective measured in metres, flat patches, neon tubes, lettering, katakana as single strokes.
 
 **Importing (`editor/importing.ts`):** File → Import and files dropped on the canvas go through `importFiles()`. An SVG is read by `shapesFromSvg()` (`editor/importSvg.ts`, which walks the file's elements on an inert document: styles, groups, transforms, `<use>`, gradients) on top of the pure geometry in `doc/svgPath.ts` (path data, arcs, transform lists, subpaths → points and edges; unit-tested, no DOM). A picture becomes a rectangle shape with `picture` set (`PictureSchema`): the display list puts it over the box around the shape's points, `render/pictures.ts` decodes and caches it, and exports wait for `loadPictures()`.
 

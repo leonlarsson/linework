@@ -65,15 +65,29 @@ const write = (key: string, value: string) => {
 	}
 };
 
+/** A document a link asked for, waiting for the editor to start. */
+const arrival: { doc: TDoc | null } = { doc: null };
+
+/** Has the editor open this document when it starts, instead of what was last worked on. */
+export const openOnArrival = (doc: TDoc) => {
+	arrival.doc = doc;
+};
+
 /**
  * Opens what this browser was last working on. A stored document that can't be read is never
  * thrown away: it's kept under a backup key and the user is told.
  */
 export const openStored = () => {
+	const asked = arrival.doc;
+	arrival.doc = null;
 	const stored = read(DOC_KEY);
 	// The starter a new browser opens with needs no saving.
 	saved.onFile = stored === null ? editor().doc : null;
-	if (stored !== null) {
+	if (asked) {
+		// A link to a starter opens it without asking: whoever follows one wants what it shows.
+		editor().openDoc(asked);
+		saved.onFile = asked;
+	} else if (stored !== null) {
 		let doc: TDoc | null = null;
 		try {
 			doc = repairDoc(JSON.parse(stored));

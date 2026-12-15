@@ -189,3 +189,15 @@ test("cropping to the artboard leaves out what's off it", async ({ page }) => {
 	expect(await read(page, (s) => s.preferences.cropsToArtboard)).toBe(true);
 	expect(await cornerColor()).not.toEqual([255, 0, 0]);
 });
+
+test("a link to a template opens it, and a wrong one opens the editor as usual", async ({
+	page,
+}) => {
+	await openEditor(page, "/template/neon-street");
+	expect(new URL(page.url()).pathname).toBe("/");
+	expect(await read(page, (s) => s.doc.name)).toBe("Neon Street");
+	await page.evaluate(() => localStorage.clear());
+	await openEditor(page, "/template/no-such-thing");
+	expect(new URL(page.url()).pathname).toBe("/");
+	expect(await read(page, (s) => s.doc.name)).toBe("Prism");
+});

@@ -27,7 +27,7 @@ export const STARTERS: IStarter[] = [
 		create: createKaleidoscopeDoc,
 	},
 	{
-		id: "street",
+		id: "neon-street",
 		name: "Neon Street",
 		description:
 			"A wet street at night: neon that flickers, rain, a noodle stall, a passing train.",
