@@ -531,6 +531,14 @@ const ViewMenu = () => {
 			/>
 
 			<MenuCheckboxItem
+				label="Crop to the artboard"
+				icon="crop"
+				shortcut={keys("Mod+Shift+H")}
+				checked={preferences.cropsToArtboard}
+				onCheckedChange={(cropsToArtboard) => set({ cropsToArtboard })}
+			/>
+
+			<MenuCheckboxItem
 				label="Pixel preview"
 				icon="pixel"
 				checked={preferences.showsPixels}

@@ -73,6 +73,8 @@ body {
 	color: var(--text);
 	font-family: var(--font-sans);
 	font-size: 12px;
+	/* Every digit is as wide as the next, so a number that changes (the zoom, a field) doesn't jitter. */
+	font-variant-numeric: tabular-nums;
 	line-height: 1.4;
 	-webkit-font-smoothing: antialiased;
 	/* The editor is an app, not a page: no rubber-band scrolling, no text selection by drag. */

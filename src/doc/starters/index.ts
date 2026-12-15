@@ -3,6 +3,7 @@ import type { TDoc } from "../schema";
 
 import { createKaleidoscopeDoc } from "./kaleidoscope";
 import { createPrismDoc } from "./prism";
+import { createStreetDoc } from "./street";
 
 export interface IStarter {
 	id: string;
@@ -24,6 +25,13 @@ export const STARTERS: IStarter[] = [
 		name: "Kaleidoscope",
 		description: "Three small shapes turned and mirrored around the middle.",
 		create: createKaleidoscopeDoc,
+	},
+	{
+		id: "street",
+		name: "Neon Street",
+		description:
+			"A wet street at night: neon that flickers, rain, a noodle stall, a passing train.",
+		create: createStreetDoc,
 	},
 	{
 		id: "blank",

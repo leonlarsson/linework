@@ -112,13 +112,80 @@ test("exports a picture and a loop", async ({ page }) => {
 			doc.animation.framesPerSecond = 8;
 		}),
 	);
-	for (const format of ["PNG", "GIF", "Animated SVG"]) {
+	for (const format of ["PNG", "GIF", "Video", "Animated SVG"]) {
 		await page.getByRole("button", { name: "Export" }).first().click();
 		await page.getByText(format, { exact: true }).first().click();
 		const download = page.waitForEvent("download");
 		await page.getByRole("button", { name: `Export ${format}` }).click();
 		const file = await download;
-		expect(file.suggestedFilename()).toMatch(/^Prism\.(png|gif|svg)$/);
+		expect(file.suggestedFilename()).toMatch(/^Prism\.(png|gif|svg|mp4|webm)$/);
 		await expect(page.getByRole("button", { name: `Export ${format}` })).toHaveCount(0);
 	}
+});
+
+test("a GIF and a video are made at the frame rate picked for them", async ({ page }) => {
+	await openEditor(page);
+	const sizes = await page.evaluate(async () => {
+		const { exportDoc } = await import("/src/render/exports.ts" as string);
+		const state = globalThis.__editorStore.getState();
+		const doc = { ...state.doc, animation: { ...state.doc.animation, duration: 0.5 } };
+		const sizeOf = async (format: string, framesPerSecond: number) =>
+			(await exportDoc(doc, { format, scale: 0.25, time: 0, framesPerSecond })).size;
+		return {
+			slowGif: await sizeOf("gif", 10),
+			fastGif: await sizeOf("gif", 50),
+			video: await sizeOf("video", 60),
+			videoType: (await exportDoc(doc, { format: "video", scale: 0.25, time: 0 })).type,
+		};
+	});
+	expect(sizes.slowGif).toBeGreaterThan(0);
+	expect(sizes.fastGif).toBeGreaterThan(sizes.slowGif * 2);
+	expect(sizes.video).toBeGreaterThan(0);
+	expect(sizes.videoType).toMatch(/^video\/(mp4|webm)$/);
+});
+
+test("cropping to the artboard leaves out what's off it", async ({ page }) => {
+	await openEditor(page);
+	// A big square that hangs off the artboard on every side.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			const shape = JSON.parse(JSON.stringify(doc.shapes[0]));
+			const spots = [
+				[-4000, -4000],
+				[4000, -4000],
+				[4000, 4000],
+				[-4000, 4000],
+			];
+			shape.id = "spill";
+			shape.points = spots.map(([x, y], i) => ({ id: `p${i}`, x, y, isDot: false }));
+			shape.edges = spots.map((_, i) => ({
+				id: `e${i}`,
+				a: `p${i}`,
+				b: `p${(i + 1) % 4}`,
+				handleA: null,
+				handleB: null,
+				color: null,
+				width: null,
+				isHidden: false,
+			}));
+			shape.surfaces = {};
+			shape.fill = { kind: "solid", color: "#ff0000" };
+			shape.effects = [];
+			shape.transform = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+			doc.shapes.push(shape);
+			doc.animation.tracks = [];
+		}),
+	);
+	const cornerColor = () =>
+		page.evaluate(() => {
+			const canvas = document.querySelector("canvas");
+			const pixel = canvas?.getContext("2d")?.getImageData(6, 6, 1, 1).data;
+			return pixel ? [pixel[0], pixel[1], pixel[2]] : null;
+		});
+	await page.waitForTimeout(200);
+	expect(await cornerColor()).toEqual([255, 0, 0]);
+	await page.getByRole("button", { name: /Crop to the artboard/ }).click();
+	await page.waitForTimeout(200);
+	expect(await read(page, (s) => s.preferences.cropsToArtboard)).toBe(true);
+	expect(await cornerColor()).not.toEqual([255, 0, 0]);
 });

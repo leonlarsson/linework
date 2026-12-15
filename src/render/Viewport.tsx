@@ -112,7 +112,7 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 				}
 			} else {
 				drawDisplayList(ctx, list, [zoom * ratio, 0, 0, zoom * ratio, x * ratio, y * ratio], {
-					clipsToArtboard: false,
+					clipsToArtboard: state.preferences.cropsToArtboard,
 				});
 			}
 			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);

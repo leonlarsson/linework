@@ -410,6 +410,13 @@ export const OptionsBar = () => {
 				/>
 
 				<IconButton
+					icon="crop"
+					label="Crop to the artboard: only what an export shows"
+					isActive={preferences.cropsToArtboard}
+					onClick={() => setPreferences({ cropsToArtboard: !preferences.cropsToArtboard })}
+				/>
+
+				<IconButton
 					icon="pixel"
 					label="Pixel preview: the artboard at its own pixel size"
 					isActive={preferences.showsPixels}

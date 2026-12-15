@@ -299,6 +299,14 @@ export const useShortcuts = () => {
 				options: { meta: { name: "Show or hide the grid", group: "View" } },
 			},
 			{
+				hotkey: "Mod+Shift+H",
+				callback: () => {
+					const { preferences, setPreferences } = editor();
+					setPreferences({ cropsToArtboard: !preferences.cropsToArtboard });
+				},
+				options: { meta: { name: "Crop to the artboard, as an export does", group: "View" } },
+			},
+			{
 				hotkey: "Mod+S",
 				callback: saveDocToFile,
 				options: { meta: { name: "Save to file", group: "File" } },

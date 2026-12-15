@@ -153,23 +153,54 @@ const reachOf = (group: IDrawGroup, view: TMatrix, width: number, height: number
 	return right > x && bottom > y ? { x, y, width: right - x, height: bottom - y } : null;
 };
 
-/** Spare canvases to draw a group on by itself before it's blended in. Kept and reused. */
-const layers: { canvas: HTMLCanvasElement; ctx: TContext }[] = [];
+interface ILayer {
+	canvas: HTMLCanvasElement;
+	ctx: TContext;
+}
 
-const layerOf = (index: number, width: number, height: number) => {
-	let layer = layers[index];
-	if (!layer) {
+/**
+ * Spare canvases to draw a group on by itself before it's blended in. Drawing from a canvas
+ * costs by the canvas's whole size, not by the part that's used, so they come in sizes and a
+ * small group gets a small one. Kept and reused; the least recently used are let go.
+ */
+const layers = new Map<string, ILayer>();
+const LAYER_LIMIT = 36;
+
+const layerSizeFor = (size: number) => {
+	let fitting = 64;
+	while (fitting < size) {
+		fitting *= 2;
+	}
+	return fitting;
+};
+
+const layerOf = (use: number, width: number, height: number): ILayer | null => {
+	const fittingWidth = layerSizeFor(width);
+	const fittingHeight = layerSizeFor(height);
+	const key = `${use}:${fittingWidth}:${fittingHeight}`;
+	let layer = layers.get(key);
+	if (layer) {
+		// Asked for again: it goes to the back of the queue to be let go.
+		layers.delete(key);
+	} else {
 		const canvas = document.createElement("canvas");
+		canvas.width = fittingWidth;
+		canvas.height = fittingHeight;
 		const ctx = canvas.getContext("2d");
 		if (!ctx) {
 			return null;
 		}
 		layer = { canvas, ctx };
-		layers[index] = layer;
 	}
-	if (layer.canvas.width < width || layer.canvas.height < height) {
-		layer.canvas.width = Math.max(layer.canvas.width, width);
-		layer.canvas.height = Math.max(layer.canvas.height, height);
+	layers.set(key, layer);
+	if (layers.size > LAYER_LIMIT) {
+		for (const [oldestKey, oldest] of layers) {
+			// A canvas of no size gives its memory back at once.
+			oldest.canvas.width = 0;
+			oldest.canvas.height = 0;
+			layers.delete(oldestKey);
+			break;
+		}
 	}
 	return layer;
 };
@@ -186,53 +217,45 @@ const drawGroup = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
 	}
 	const { width, height } = ctx.canvas;
 	const rect = reachOf(group, view, width, height);
-	const layer = rect && layerOf(0, width, height);
+	const layer = rect && layerOf(0, rect.width, rect.height);
 	if (!rect || !layer) {
 		return;
 	}
-	// The group by itself on a spare canvas, so it fades, blends and glows as one thing.
+	// The group by itself on a spare canvas, so it fades, blends and glows as one thing. The
+	// canvas holds only the part the group reaches, with that part's corner at its own corner.
+	const ontoLayer = multiply([1, 0, 0, 1, -rect.x, -rect.y], view);
 	layer.ctx.setTransform(1, 0, 0, 1, 0, 0);
-	layer.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+	layer.ctx.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
 	for (const item of group.items) {
-		drawItem(layer.ctx, item, view);
+		drawItem(layer.ctx, item, ontoLayer);
 	}
 	const stamp = (source: HTMLCanvasElement) =>
-		ctx.drawImage(
-			source,
-			rect.x,
-			rect.y,
-			rect.width,
-			rect.height,
-			rect.x,
-			rect.y,
-			rect.width,
-			rect.height,
-		);
+		ctx.drawImage(source, 0, 0, rect.width, rect.height, rect.x, rect.y, rect.width, rect.height);
 	ctx.save();
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.globalCompositeOperation = BLEND_OPERATION[group.blend];
 	if (group.glow) {
 		let source = layer.canvas;
-		const tinted = group.glow.color ? layerOf(1, width, height) : null;
+		const tinted = group.glow.color ? layerOf(1, rect.width, rect.height) : null;
 		if (tinted && group.glow.color) {
 			// The group's silhouette in the glow's colour.
 			tinted.ctx.setTransform(1, 0, 0, 1, 0, 0);
 			tinted.ctx.globalCompositeOperation = "source-over";
-			tinted.ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+			tinted.ctx.clearRect(0, 0, rect.width, rect.height);
 			tinted.ctx.drawImage(
 				layer.canvas,
-				rect.x,
-				rect.y,
+				0,
+				0,
 				rect.width,
 				rect.height,
-				rect.x,
-				rect.y,
+				0,
+				0,
 				rect.width,
 				rect.height,
 			);
 			tinted.ctx.globalCompositeOperation = "source-in";
 			tinted.ctx.fillStyle = group.glow.color;
-			tinted.ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
+			tinted.ctx.fillRect(0, 0, rect.width, rect.height);
 			tinted.ctx.globalCompositeOperation = "source-over";
 			source = tinted.canvas;
 		}
@@ -254,8 +277,8 @@ const drawGroup = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
 			small.filter = `blur(${(blur / shrink).toFixed(2)}px)`;
 			small.drawImage(
 				source,
-				rect.x,
-				rect.y,
+				0,
+				0,
 				rect.width,
 				rect.height,
 				0,

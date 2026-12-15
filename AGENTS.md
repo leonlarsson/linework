@@ -4,7 +4,7 @@ Guide for AI agents (and humans) working in this repo.
 
 ## What this is
 
-**Linework** is a 2D editor for line, spline and dot art, in the browser. You draw lines and curves between points; where lines close a loop, the **surface** between them can be selected and filled (a colour, a gradient, halftone dots, a hatch). Shapes glow, mirror and repeat, move by keyframes and by looping effects, and export as PNG, GIF, SVG, animated SVG or a sprite sheet. It's a full editor, not a toy: a menu bar, a tool rail, object and edit modes, a layer list, an inspector and a timeline.
+**Linework** is a 2D editor for line, spline and dot art, in the browser. You draw lines and curves between points; where lines close a loop, the **surface** between them can be selected and filled (a colour, a gradient, halftone dots, a hatch). Shapes glow, mirror and repeat, move by keyframes and by looping effects, and export as PNG, GIF, video, SVG, animated SVG or a sprite sheet. It's a full editor, not a toy: a menu bar, a tool rail, object and edit modes, a layer list, an inspector and a timeline.
 
 ## Read first
 
@@ -37,11 +37,11 @@ src/
   lib/        the app's name, vectors and matrices, colours, file downloads (no React)
   doc/        the document: Zod schema, bezier maths, surfaces between lines, animation (keyframes, effects), the display list, SVG, shape makers, starters (no React, no DOM)
   editor/     Zustand store (history/undo, selection, view), commands, tools, hit testing, snapping, keyframe writing (animate.ts, change.ts), persistence, importing (SVGs, pictures), shortcuts, toasts, questions (ask.ts)
-  render/     the canvas: draws the display list, the editor's overlay (handles, guides), the Viewport component, decoded pictures, exports (PNG, GIF, SVG, sprite sheet)
+  render/     the canvas: draws the display list, the editor's overlay (handles, guides), the Viewport component, decoded pictures, exports (PNG, GIF, video, SVG, sprite sheet)
   ui/         DOM UI: the kit in `ui/kit/` (Button, fields, Menu, Dialog, Tooltip, ColorPicker, toasts) and the app's own panels (AppShell, AppMenuBar, OptionsBar, ToolRail, LayersPanel, Inspector, Timeline, StatusBar, the dialogs, the guide)
   routes/     TanStack Start file routes (index = the editor, ssr: false; kit = dev-only UI kit page)
   styles.css  design tokens + base styles
-scripts/      repo tooling (jsx-spacing check)
+scripts/      repo tooling (jsx-spacing check, bake-lettering)
 e2e/          end-to-end tests (Playwright) and their shared helpers (editor.ts)
 ```
 
@@ -69,6 +69,7 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 - Never store runtime/UI state (selection, the view, the playhead, the tool) in the document.
 - **Playback:** in the editor the playhead runs between frames (`setTimeBetweenFrames`), so motion is as smooth as the screen; pausing, scrubbing and exports are on whole frames (`setTime`). The `playsInFrames` preference plays frame by frame instead, to preview what a GIF or sprite sheet will look like.
 - Module-level runtime state that mounted components fill is made with `keepOnHotReload(key, create)` from `lib/hot.ts`, so it survives a hot reload in development.
+- **A shape that glows, fades or blends is drawn on a spare canvas first** (`render/drawCanvas.ts`), one no larger than the shape reaches: drawing from a canvas costs by its whole size, so never give a group a canvas the size of the view.
 - **Everything drawn goes through the display list** (`doc/displayList.ts`). A new look (a paint, a stroke option, an effect) is built there from paths, so the canvas, PNG, GIF and SVG all get it. Never draw artwork straight to the canvas; only the editor's own overlay (handles, guides, the grid) is drawn directly (`render/overlay.ts`).
 - **Changing the document format:** edit `schema.ts` with defaults for new fields, so every document ever saved keeps opening. Rename by converting on load (`doc/repair.ts`), never by dropping. Untrusted JSON (files, storage, paste) goes through `repairDoc()` before anything reads it.
 - Never discard user work. A stored document that fails to load is kept as a backup and the user is told. New, Open and starters go through `replaceDoc()` (`editor/persistence.ts`), which asks before replacing a document with changes no file has.
@@ -84,11 +85,13 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add an animatable property:** list it in `ANIMATABLE` (`doc/animatable.ts`) with how to read and write it on a shape. The inspector's keyframe button, the timeline and playback pick it up.
 
-**Add a starter:** a `create…Doc()` in `src/doc/starters/`, listed in `STARTERS` (`doc/starters/index.ts`). The schema test validates every starter.
+**Add a starter:** a `create…Doc()` in `src/doc/starters/`, listed in `STARTERS` (`doc/starters/index.ts`). The schema test validates every starter. A starter is plain data made without a browser, so it can't load a font: signs in one are spelled with the letter outlines in `starters/lettering.ts`, which `node scripts/bake-lettering.mjs` writes from two of the app's fonts (run `pnpm check:fix` after). `starters/streetKit.ts` holds what Neon Street is drawn with: a street in one-point perspective measured in metres, flat patches, neon tubes, lettering, katakana as single strokes.
 
 **Importing (`editor/importing.ts`):** File → Import and files dropped on the canvas go through `importFiles()`. An SVG is read by `shapesFromSvg()` (`editor/importSvg.ts`, which walks the file's elements on an inert document: styles, groups, transforms, `<use>`, gradients) on top of the pure geometry in `doc/svgPath.ts` (path data, arcs, transform lists, subpaths → points and edges; unit-tested, no DOM). A picture becomes a rectangle shape with `picture` set (`PictureSchema`): the display list puts it over the box around the shape's points, `render/pictures.ts` decodes and caches it, and exports wait for `loadPictures()`.
 
 **Text (`editor/text.ts`, `ui/TextDialog.tsx`):** the Text tool asks for words, a font and a size, and `placeText()` puts each letter in the document as a filled shape made from the font's outline (`filledShapeFromPathData` in `doc/svgPath.ts`, the same path reader and fill rule as SVG import). Fonts are read with `opentype.js`, fetched only when text is first used; the built-in ones are the `.woff` files of the `@fontsource/*` packages listed in `BUILT_IN`.
+
+**Exports (`render/exports.ts`):** every format draws the display list, cropped to the artboard. GIF and video are made at a frame rate picked in the export dialog (`frameRatesOf`), not the document's: frames are spread evenly over the loop, a GIF's on whole hundredths of a second (50 a second at most). Video is encoded by the browser's own `VideoEncoder` and wrapped by `mediabunny`, loaded only when a video is made: MP4 (H.264) where the browser can, WebM otherwise. In the editor, the `cropsToArtboard` preference draws the canvas as an export would.
 
 **Add a menu command:** a function in `editor/commands.ts` that works on the store, a line in the menu it belongs to (`ui/AppMenuBar.tsx`), and its key in `editor/useShortcuts.ts` if it has one. A command that can't apply right now is shown disabled.
 
@@ -105,6 +108,8 @@ On a bare WSL/Ubuntu machine Chromium may miss `libnspr4`, `libnss3` and `libaso
 Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trailer, no "Generated with Claude Code" line in commit messages or PR descriptions. Commit as the configured git user only. Don't hard-wrap commit message bodies; use one line per bullet. Never commit or push without the owner's explicit go-ahead, every time.
 
 ## Known gaps / next steps
+
+`TODO.md` holds what's planned next, in order.
 
 - Text is placed as outlines (`editor/text.ts`): it can't be retyped afterwards, and `<text>` in an imported SVG is left out. WOFF2 font files can't be read.
 - Boolean operations between shapes.

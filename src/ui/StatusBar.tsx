@@ -3,7 +3,7 @@ import { editedShape, useEditor } from "#/editor/store";
 import { toolOf } from "#/editor/tools";
 import { fitArtboard, zoomAt, zoomToActualSize } from "#/editor/view";
 
-import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "./kit";
+import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Tooltip } from "./kit";
 
 import styles from "./StatusBar.module.css";
 
@@ -84,9 +84,15 @@ export const StatusBar = () => {
 
 			<span className={styles.hint}>{status ?? toolOf(tool).hint}</span>
 
-			<span className={styles.size}>
-				{width} × {height}
-			</span>
+			<Tooltip label="The artboard's size: what an export measures at 1×">
+				<span className={styles.size}>
+					<span className={styles.sizeLabel}>Artboard</span>
+
+					<span>
+						{width} × {height}
+					</span>
+				</span>
+			</Tooltip>
 
 			<ZoomMenu />
 		</footer>

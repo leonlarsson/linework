@@ -25,6 +25,7 @@ import {
 	Clock,
 	Copy,
 	CopyPlus,
+	Crop,
 	Diamond,
 	Download,
 	Ellipse,
@@ -172,6 +173,7 @@ const ICONS = {
 	// The view and its helpers.
 	grid: Grid3x3,
 	pixel: Grid2x2,
+	crop: Crop,
 	magnet: Magnet,
 	target: Target,
 	symmetry: SquareAxisDashedVertical,

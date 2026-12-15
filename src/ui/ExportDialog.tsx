@@ -7,9 +7,13 @@ import { notify } from "#/editor/toasts";
 import { downloadBlob, fileNameOf } from "#/lib/download";
 import { renderToCanvas } from "#/render/drawCanvas";
 import {
+	canExportVideo,
+	defaultFrameRateOf,
 	EXPORT_FORMATS,
 	exportDoc,
+	fileExtensionOf,
 	frameCountOf,
+	frameRatesOf,
 	sheetLayoutOf,
 	type TExportFormat,
 } from "#/render/exports";
@@ -21,6 +25,9 @@ import styles from "./ExportDialog.module.css";
 const SCALES = ["0.5", "1", "2", "3", "4", "8", "16"] as const;
 type TScale = (typeof SCALES)[number];
 
+/** A frame rate as it's shown: a GIF's 33⅓ is "33.3". */
+const rateLabel = (rate: number) => String(Math.round(rate * 10) / 10);
+
 /** The longest side of the preview, in px. */
 const PREVIEW_SIZE = 260;
 
@@ -29,10 +36,12 @@ interface IPreviewProps {
 	/** Plays the loop; else shows the frame at `time`. */
 	isAnimated: boolean;
 	time: number;
+	/** How many frames a second the loop plays at. */
+	framesPerSecond: number;
 }
 
 /** What will be exported, small: the frame, or the loop playing. */
-const Preview = ({ doc, isAnimated, time }: IPreviewProps) => {
+const Preview = ({ doc, isAnimated, time, framesPerSecond }: IPreviewProps) => {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const scale = Math.min(PREVIEW_SIZE / doc.width, PREVIEW_SIZE / doc.height);
 	const width = Math.max(Math.round(doc.width * scale), 1);
@@ -55,7 +64,7 @@ const Preview = ({ doc, isAnimated, time }: IPreviewProps) => {
 		const started = performance.now();
 		let request = 0;
 		const tick = () => {
-			const { duration, framesPerSecond } = doc.animation;
+			const { duration } = doc.animation;
 			const elapsed = ((performance.now() - started) / 1000) % duration;
 			// Frame by frame, as the export will be.
 			draw(Math.floor(elapsed * framesPerSecond) / framesPerSecond);
@@ -63,7 +72,7 @@ const Preview = ({ doc, isAnimated, time }: IPreviewProps) => {
 		};
 		request = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(request);
-	}, [doc, isAnimated, time, scale]);
+	}, [doc, isAnimated, time, scale, framesPerSecond]);
 	const ratio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
 	return (
 		<div className={styles.preview} data-see-through={doc.background.isTransparent || undefined}>
@@ -82,10 +91,15 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	const time = useEditor((s) => s.time);
 	const [formatId, setFormatId] = useState<TExportFormat>("png");
 	const [scaleText, setScaleText] = useState<TScale>(doc.width <= 128 ? "8" : "1");
+	// The rate picked for each format; a format not picked for yet starts on its own best.
+	const [pickedRates, setPickedRates] = useState<Partial<Record<TExportFormat, number>>>({});
 	const [progress, setProgress] = useState<number | null>(null);
 	const format = EXPORT_FORMATS.find((candidate) => candidate.id === formatId) ?? EXPORT_FORMATS[0];
 	const scale = Number.parseFloat(scaleText);
-	const frameCount = frameCountOf(doc);
+	const rates = frameRatesOf(format.id, doc);
+	const rate = pickedRates[format.id] ?? defaultFrameRateOf(format.id, doc);
+	const frameCount = frameCountOf(doc, rate);
+	const isUnavailable = format.id === "video" && !canExportVideo();
 	const width = Math.max(Math.round(doc.width * scale), 1);
 	const height = Math.max(Math.round(doc.height * scale), 1);
 	const sheet = sheetLayoutOf(doc);
@@ -103,14 +117,16 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 		facts.push(`${doc.width} × ${doc.height}, sharp at any size`);
 	}
 	if (format.isAnimated && format.id !== "spriteSheet") {
-		facts.push(
-			`${frameCount} frames at ${doc.animation.framesPerSecond} a second, ${doc.animation.duration} s`,
-		);
+		facts.push(`${frameCount} frames at ${rateLabel(rate)} a second, ${doc.animation.duration} s`);
 	}
 	if (!format.isAnimated) {
 		facts.push(`the frame at the playhead (${Math.round(time * doc.animation.framesPerSecond)})`);
 	}
-	const isHeavy = format.hasScale && format.isAnimated && width * height * frameCount > 60_000_000;
+	const isHeavy =
+		format.hasScale &&
+		format.isAnimated &&
+		format.id !== "video" &&
+		width * height * frameCount > 60_000_000;
 
 	const run = async () => {
 		setProgress(0);
@@ -119,9 +135,10 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 				format: format.id,
 				scale,
 				time,
+				framesPerSecond: rates.length > 0 ? rate : undefined,
 				onProgress: setProgress,
 			});
-			const name = `${fileNameOf(doc.name)}${format.id === "spriteSheet" ? "-sheet" : ""}.${format.extension}`;
+			const name = `${fileNameOf(doc.name)}${format.id === "spriteSheet" ? "-sheet" : ""}.${fileExtensionOf(format, blob)}`;
 			downloadBlob(blob, name);
 			notify(
 				`Exported ${name}`,
@@ -148,7 +165,7 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 			confirm={{
 				label: isBusy ? "Exporting…" : `Export ${format.label}`,
 				onConfirm: run,
-				disabled: isBusy,
+				disabled: isBusy || isUnavailable,
 				keepOpen: true,
 			}}
 		>
@@ -166,7 +183,7 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 			</div>
 
 			<div className={styles.layout}>
-				<Preview doc={doc} isAnimated={format.isAnimated} time={time} />
+				<Preview doc={doc} isAnimated={format.isAnimated} time={time} framesPerSecond={rate} />
 
 				<div className={styles.fields}>
 					<SelectField
@@ -178,6 +195,26 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 						hint={format.hasScale ? undefined : "Vectors have no pixels to scale."}
 					/>
 
+					<SelectField
+						label="Frame rate"
+						value={String(rate)}
+						disabled={rates.length === 0}
+						options={(rates.length > 0 ? rates : [rate]).map((value) => ({
+							value: String(value),
+							label: `${rateLabel(value)} a second`,
+						}))}
+						onChange={(value) =>
+							setPickedRates({ ...pickedRates, [format.id]: Number.parseFloat(value) })
+						}
+						hint={
+							rates.length > 0
+								? undefined
+								: format.isAnimated
+									? "Made at the document's own frame rate."
+									: "One frame has no frame rate."
+						}
+					/>
+
 					<ul className={styles.facts}>
 						{facts.map((fact) => (
 							<li key={fact}>{fact}</li>
@@ -186,6 +223,15 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 
 					{isHeavy && (
 						<Hint>That's a lot of pixels: this may take a while, and make a large file.</Hint>
+					)}
+
+					{isUnavailable && <Hint>This browser can't make video. A GIF plays anywhere.</Hint>}
+
+					{format.id === "video" && !isUnavailable && (
+						<Hint>
+							One pass of the loop, as MP4 or, where the browser can't make that, WebM.
+							{doc.background.isTransparent && " Film has no see-through: the colour is filled in."}
+						</Hint>
 					)}
 
 					{doc.background.isTransparent && format.id === "gif" && (

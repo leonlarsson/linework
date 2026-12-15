@@ -256,7 +256,7 @@ const AnimateChapter = () => (
 				Every document is one loop. Its <b>Length</b> and <b>FPS</b> (frames a second) are at the
 				right end of the timeline's bar. <Kbd>Space</Kbd> plays it. In the editor it plays as
 				smoothly as your screen allows; the film button plays it frame by frame instead, which is
-				what a GIF or a sprite sheet will look like. Raise FPS for smoother exports.
+				what a sprite sheet will look like. GIF and video exports choose their own frame rate.
 			</p>
 		</Topic>
 
@@ -382,7 +382,12 @@ const ExportChapter = () => (
 				</li>
 
 				<li>
-					<b>GIF</b>: the whole loop, plays anywhere.
+					<b>GIF</b>: the whole loop, plays anywhere. At most 50 frames a second, and large.
+				</li>
+
+				<li>
+					<b>Video</b>: the whole loop as a film, up to 60 frames a second. The smoothest, and far
+					smaller than a GIF.
 				</li>
 
 				<li>
@@ -396,7 +401,13 @@ const ExportChapter = () => (
 
 			<p>
 				<b>Scale</b> multiplies the artboard's size for the formats made of pixels: a 64 × 64 sprite
-				at 8× is 512 × 512.
+				at 8× is 512 × 512. <b>Frame rate</b> is how many frames a second a GIF or a video gets,
+				whatever the document's own FPS.
+			</p>
+
+			<p>
+				Only what's on the artboard is exported. <b>View → Crop to the artboard</b> shows the canvas
+				that way too.
 			</p>
 		</Topic>
 
@@ -410,7 +421,8 @@ const ExportChapter = () => (
 		<Topic title="Smaller, smoother files">
 			<p>
 				GIFs and sprite sheets grow with the artboard's size, the scale, the loop's length and the
-				FPS. A short loop at a higher FPS usually looks better than a long one at a low FPS.
+				frame rate. A short loop at a higher rate usually looks better than a long one at a low
+				rate. For a long or busy loop, video is the one to pick.
 			</p>
 		</Topic>
 	</>

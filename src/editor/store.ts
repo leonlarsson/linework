@@ -80,6 +80,8 @@ export interface IPreferences {
 	showsGrid: boolean;
 	/** Draws the artboard at its own pixel size, enlarged without smoothing. */
 	showsPixels: boolean;
+	/** Leaves out whatever is off the artboard, as an export does. */
+	cropsToArtboard: boolean;
 	showsTimeline: boolean;
 	showsLayers: boolean;
 	showsInspector: boolean;
@@ -205,6 +207,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			gridSize: 16,
 			showsGrid: false,
 			showsPixels: false,
+			cropsToArtboard: false,
 			showsTimeline: true,
 			showsLayers: true,
 			showsInspector: true,

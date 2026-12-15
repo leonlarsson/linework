@@ -16,3 +16,6 @@ e2e/debug.spec.ts
 # Artwork that isn't ours to publish.
 examples/Tile*
 examples/tile-source.svg
+
+# The street as a GIF is 10 MB and worse than the video beside it.
+examples/Neon-Street.gif
