@@ -82,3 +82,8 @@
 	gap: 8px;
 	padding: 2px 10px 12px;
 }
+
+/* Its panel is searched and nothing in it is what's searched for. */
+.section[data-filtering]:not(:has([data-filter-match])) {
+	display: none;
+}

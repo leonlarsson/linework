@@ -822,3 +822,59 @@
 .textArea::placeholder {
 	color: var(--text-faint);
 }
+
+/* ------------------------------------------------------------ search */
+
+.well[data-search] {
+	flex: 1;
+	gap: 0;
+}
+
+.searchIcon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 24px;
+	color: var(--text-faint);
+}
+
+.well[data-search] .wellInput {
+	padding-left: 0;
+}
+
+.well[data-search] .wellInput::placeholder {
+	color: var(--text-faint);
+}
+
+.searchNote {
+	flex: none;
+	padding: 0 4px;
+	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.searchClear {
+	all: unset;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 22px;
+	height: 100%;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.searchClear:hover {
+	color: var(--text);
+}
+
+.searchClear:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -2px;
+}
+
+.field[hidden] {
+	display: none;
+}

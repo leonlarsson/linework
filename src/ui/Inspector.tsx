@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { isPointSmooth } from "#/doc/network";
@@ -40,6 +42,8 @@ import {
 	IconButton,
 	IconButtonGroup,
 	NumberField,
+	PanelFilter,
+	SearchField,
 	Section,
 	SelectField,
 	SliderField,
@@ -832,9 +836,21 @@ export const Inspector = () => {
 	const selection = useEditor((s) => s.selection);
 	const brush = useEditor((s) => s.brush);
 	const setBrush = useEditor((s) => s.setBrush);
+	const [query, setQuery] = useState("");
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
 	const first = shapes[0];
+	const search = (
+		<div className={styles.search}>
+			<SearchField
+				label="Search the settings"
+				placeholder="Search the settings"
+				value={query}
+				onChange={setQuery}
+			/>
+		</div>
+	);
+	const nothingFound = <p className={styles.nothingFound}>No setting is called that.</p>;
 
 	if (!first) {
 		const brushTarget: ILookTarget = {
@@ -861,21 +877,27 @@ export const Inspector = () => {
 					<span className={styles.title}>{doc.name}</span>
 				</header>
 
-				<DocumentSections doc={doc} />
+				{search}
 
-				<header className={styles.header}>
-					<span className={styles.kind}>Brush</span>
+				<PanelFilter query={query}>
+					<DocumentSections doc={doc} />
 
-					<span className={styles.title}>What new shapes look like</span>
-				</header>
+					<header className={styles.subheader}>
+						<span className={styles.kind}>Brush</span>
 
-				<StrokeSection target={brushTarget} />
+						<span className={styles.title}>What new shapes look like</span>
+					</header>
 
-				<FillSection target={brushTarget} />
+					<StrokeSection target={brushTarget} />
 
-				<GlowSection target={brushTarget} />
+					<FillSection target={brushTarget} />
 
-				<DotsSection target={brushTarget} />
+					<GlowSection target={brushTarget} />
+
+					<DotsSection target={brushTarget} />
+				</PanelFilter>
+
+				{nothingFound}
 			</div>
 		);
 	}
@@ -894,37 +916,43 @@ export const Inspector = () => {
 				</span>
 			</header>
 
-			{editing && (
-				<SelectionSection shape={editing} shown={shown} selection={selection} doc={doc} />
-			)}
+			{search}
 
-			{shown.picture && (
-				<Section title="Picture" icon="image" id="shape-picture">
-					<Hint>
-						{shown.picture.width} × {shown.picture.height} px. It fills the box around the shape's
-						points: move and resize the shape to place it. To trace over it, lower its opacity and
-						lock it in the layers.
-					</Hint>
-				</Section>
-			)}
+			<PanelFilter query={query}>
+				{editing && (
+					<SelectionSection shape={editing} shown={shown} selection={selection} doc={doc} />
+				)}
 
-			<TransformSection {...props} />
+				{shown.picture && (
+					<Section title="Picture" icon="image" id="shape-picture">
+						<Hint>
+							{shown.picture.width} × {shown.picture.height} px. It fills the box around the shape's
+							points: move and resize the shape to place it. To trace over it, lower its opacity and
+							lock it in the layers.
+						</Hint>
+					</Section>
+				)}
 
-			<AppearanceSection {...props} />
+				<TransformSection {...props} />
 
-			<StrokeSection target={target} />
+				<AppearanceSection {...props} />
 
-			<FillSection target={target} />
+				<StrokeSection target={target} />
 
-			<FacetsSection {...props} />
+				<FillSection target={target} />
 
-			<GlowSection target={target} />
+				<FacetsSection {...props} />
 
-			<DotsSection target={target} />
+				<GlowSection target={target} />
 
-			<SymmetrySection {...props} />
+				<DotsSection target={target} />
 
-			<EffectsSection shape={first} shapeIds={shapeIds} />
+				<SymmetrySection {...props} />
+
+				<EffectsSection shape={first} shapeIds={shapeIds} />
+			</PanelFilter>
+
+			{nothingFound}
 		</div>
 	);
 };

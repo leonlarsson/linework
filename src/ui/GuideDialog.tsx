@@ -38,6 +38,20 @@ const StartChapter = () => (
 			</p>
 		</Topic>
 
+		<Topic title="Finding things">
+			<p>
+				<Kbd>Ctrl</Kbd> <Kbd>K</Kbd> searches everything that has a name: commands, switches of the
+				view, starters and layers. Type a few letters and press <Kbd>Enter</Kbd>. The layers list
+				and the inspector each have a search box of their own (<Kbd>Ctrl</Kbd> <Kbd>F</Kbd> for the
+				layers): the list keeps the layers of that name, the inspector the settings.
+			</p>
+
+			<p>
+				Drag a panel's edge to resize it, and double-click the edge to put it back. The layers and
+				the timeline fold to their top bars with the arrow at the end of each.
+			</p>
+		</Topic>
+
 		<Topic title="The screen">
 			<ul>
 				<li>

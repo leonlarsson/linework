@@ -65,7 +65,8 @@
 
 .main {
 	display: grid;
-	grid-template-columns: var(--tool-rail-width) minmax(0, 1fr) var(--side-panel-width);
+	/* The side panel never takes more than half the window, however wide it was dragged. */
+	grid-template-columns: var(--tool-rail-width) minmax(0, 1fr) min(var(--side-panel-width), 50vw);
 	min-height: 0;
 }
 
@@ -93,18 +94,42 @@
 }
 
 .side {
+	position: relative;
 	display: grid;
-	grid-template-rows: minmax(120px, 34%) minmax(0, 1fr);
+	/* The column is the panel's width and no more: left to itself it grows to its widest row. */
+	grid-template-columns: minmax(0, 1fr);
+	/* The layers keep the height they were dragged to, short of squeezing the inspector out. */
+	grid-template-rows: min(var(--layers-height), calc(100% - 160px)) minmax(0, 1fr);
+	min-width: 0;
 	min-height: 0;
 	border-left: 1px solid var(--border);
 	background: var(--surface);
+}
+
+.side[data-layers-folded] {
+	grid-template-rows: auto minmax(0, 1fr);
 }
 
 .side[data-only-one] {
 	grid-template-rows: minmax(0, 1fr);
 }
 
-.side > * + * {
+.side[data-only-one][data-layers-folded] {
+	grid-template-rows: auto;
+	align-content: start;
+}
+
+/* The layers and the edge that resizes them. */
+.layers {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	min-height: 0;
+}
+
+/* Between the layers and the inspector only: the resize edge is a child here too. */
+.side > .layers + * {
 	border-top: 1px solid var(--border-strong);
 }
 
@@ -112,20 +137,16 @@
 
 .timeline {
 	position: relative;
-	height: var(--timeline-height);
+	/* Never more than the window can give and still leave a canvas. */
+	height: min(var(--timeline-height), 60dvh);
 	min-height: 0;
 }
 
-.resize {
-	position: absolute;
-	top: -3px;
-	right: 0;
-	left: 0;
-	z-index: 5;
-	height: 6px;
-	cursor: ns-resize;
+.timeline[data-folded] {
+	height: auto;
 }
 
-.resize:hover {
-	background: var(--accent-soft);
+/* The word on the button that opens the command palette, clear of its key. */
+.searchLabel {
+	margin-right: 6px;
 }

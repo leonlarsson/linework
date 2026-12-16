@@ -1,6 +1,8 @@
 import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
 import { type ReactNode, useId } from "react";
 
+import { useFieldFilter } from "../PanelFilter";
+
 import { FieldLayout } from "./FieldLayout";
 import { NUMBER_FORMAT, NUMBER_LOCALE, NumberBox, ScrubCursor } from "./NumberBox";
 
@@ -38,10 +40,12 @@ export const NumberField = ({
 	hint,
 }: INumberFieldProps) => {
 	const id = useId();
+	const filter = useFieldFilter(label);
 	return (
 		<BaseNumberField.Root
 			id={id}
 			className={styles.field}
+			{...filter}
 			value={value}
 			min={min}
 			max={max}

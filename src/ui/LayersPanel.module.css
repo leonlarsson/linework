@@ -11,7 +11,7 @@
 	align-items: center;
 	gap: 2px;
 	height: 30px;
-	padding: 0 6px 0 10px;
+	padding: 0 6px 0 4px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
 }
@@ -35,11 +35,43 @@
 	flex: 1;
 }
 
+.panel[data-folded] .header {
+	border-bottom: 0;
+}
+
+.search {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 6px 6px 8px;
+	border-bottom: 1px solid var(--border);
+}
+
 .list {
 	flex: 1;
 	min-height: 0;
-	padding: 4px 0;
+	overflow-x: hidden;
 	overflow-y: auto;
+}
+
+/* As tall as every row together; only the rows in view are in it. */
+.rows {
+	position: relative;
+}
+
+/* Lock and hide: there when the pointer is on the row, or when one of them is set. */
+.switches {
+	display: flex;
+	flex: none;
+	gap: 2px;
+	opacity: 0;
+}
+
+.row:hover .switches,
+.row:focus-within .switches,
+.switches[data-set] {
+	opacity: 1;
 }
 
 .empty {
@@ -49,7 +81,9 @@
 }
 
 .row {
-	position: relative;
+	position: absolute;
+	right: 0;
+	left: 0;
 	display: flex;
 	align-items: center;
 	gap: 4px;

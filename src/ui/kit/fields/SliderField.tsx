@@ -4,6 +4,8 @@ import { type CSSProperties, type ReactNode, useId } from "react";
 
 import { clamp } from "#/lib/math";
 
+import { useFieldFilter } from "../PanelFilter";
+
 import { FieldLayout } from "./FieldLayout";
 import { NUMBER_FORMAT, NUMBER_LOCALE, NumberBox, ScrubCursor } from "./NumberBox";
 
@@ -37,10 +39,12 @@ export const SliderField = ({
 	hint,
 }: ISliderFieldProps) => {
 	const id = useId();
+	const filter = useFieldFilter(label);
 	return (
 		<BaseNumberField.Root
 			id={id}
 			className={styles.field}
+			{...filter}
 			value={value}
 			min={min}
 			max={max}

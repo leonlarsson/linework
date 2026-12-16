@@ -276,6 +276,7 @@ const Transport = () => {
 	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	const playsInFrames = useEditor((s) => s.preferences.playsInFrames);
 	const setPreferences = useEditor((s) => s.setPreferences);
+	const isFolded = useEditor((s) => s.preferences.isTimelineFolded);
 	const duration = useEditor((s) => s.doc.animation.duration);
 	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
 	const commit = useEditor((s) => s.commit);
@@ -392,6 +393,12 @@ const Transport = () => {
 					state.setTime(state.time);
 				}}
 			/>
+
+			<IconButton
+				icon={isFolded ? "chevronUp" : "chevronDown"}
+				label={isFolded ? "Unfold the timeline" : "Fold the timeline to this bar"}
+				onClick={() => setPreferences({ isTimelineFolded: !isFolded })}
+			/>
 		</div>
 	);
 };
@@ -410,6 +417,7 @@ export const Timeline = () => {
 	const tracks = useEditor((s) => s.doc.animation.tracks);
 	const duration = useEditor((s) => s.doc.animation.duration);
 	const selectedIds = useEditor((s) => s.selection.shapeIds);
+	const isFolded = useEditor((s) => s.preferences.isTimelineFolded);
 	const ruler = useRef<HTMLDivElement>(null);
 
 	const shown = shapes
@@ -452,7 +460,7 @@ export const Timeline = () => {
 	};
 
 	return (
-		<section className={styles.timeline} aria-label="Timeline">
+		<section className={styles.timeline} aria-label="Timeline" data-folded={isFolded || undefined}>
 			<Transport />
 
 			<div className={styles.body}>

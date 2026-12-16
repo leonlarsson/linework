@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { APP_NAME } from "#/lib/app";
 
 import { Icon, type TIconName } from "./Icon";
+import { matchesFilter, PanelFilter, usePanelFilter } from "./PanelFilter";
 
 import styles from "./Section.module.css";
 
@@ -66,12 +67,20 @@ export const Section = ({
 		isOpen = readIsOpen(id) ?? defaultOpen;
 		setFold({ id, isOpen });
 	}
+	// While its panel is searched, a section is open whatever its fold, and the fold is left alone.
+	const query = usePanelFilter();
+	const isTitleFound = query !== "" && matchesFilter(title, query);
 	return (
 		<Collapsible.Root
 			render={<section />}
 			className={styles.section}
-			open={isOpen}
+			open={isOpen || query !== ""}
+			data-filtering={(query !== "" && !isTitleFound) || undefined}
+			data-filter-match={isTitleFound || undefined}
 			onOpenChange={(next) => {
+				if (query !== "") {
+					return;
+				}
 				setFold({ id, isOpen: next });
 				if (id) {
 					rememberIsOpen(id, next);
@@ -96,7 +105,9 @@ export const Section = ({
 				{action && <div className={styles.action}>{action}</div>}
 			</header>
 
-			<Collapsible.Panel className={styles.body}>{children}</Collapsible.Panel>
+			<Collapsible.Panel className={styles.body}>
+				{isTitleFound ? <PanelFilter query="">{children}</PanelFilter> : children}
+			</Collapsible.Panel>
 		</Collapsible.Root>
 	);
 };

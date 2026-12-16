@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { useFieldFilter } from "../PanelFilter";
+
 import { FieldLayout } from "./FieldLayout";
 
 import styles from "./Fields.module.css";
@@ -37,9 +39,11 @@ export const Field = ({
 	disabled,
 	hugsControl,
 }: IFieldProps) => {
+	const filter = useFieldFilter(label);
 	return (
 		<div
 			className={styles.field}
+			{...filter}
 			data-disabled={disabled || undefined}
 			data-hugs-control={hugsControl || undefined}
 		>

@@ -1,0 +1,88 @@
+import { STARTERS } from "#/doc/starters";
+
+import { pickFilesToImport } from "./importing";
+import { replaceDoc } from "./persistence";
+import { editor, type IPreferences, NO_SELECTION } from "./store";
+import { type ICommand, shortcutCommands } from "./useShortcuts";
+
+/**
+ * Everything the command palette can run: the shortcuts, and what has no key of its own
+ * (switches of the view, the dialogs, the starters).
+ */
+
+/** A switch among the preferences, as a command that flips it. */
+const flip = (name: string, key: keyof IPreferences): ICommand => ({
+	name,
+	group: "View",
+	run: () => {
+		const { preferences, setPreferences } = editor();
+		setPreferences({ [key]: !preferences[key] });
+	},
+});
+
+const withoutKeys = (): ICommand[] => [
+	{ name: "Export…", group: "File", run: () => editor().setDialog("export") },
+	{ name: "New…", group: "File", run: () => editor().setDialog("new") },
+	{ name: "Import SVGs or pictures…", group: "File", run: pickFilesToImport },
+	{ name: "Guide", group: "Help", run: () => editor().setDialog("guide") },
+	flip("Show or hide the layers", "showsLayers"),
+	flip("Show or hide the inspector", "showsInspector"),
+	flip("Show or hide the timeline", "showsTimeline"),
+	flip("Fold or unfold the layers", "isLayersFolded"),
+	flip("Fold or unfold the timeline", "isTimelineFolded"),
+	flip("Pixel preview", "showsPixels"),
+	flip("Snap to the grid", "snapsToGrid"),
+	flip("Snap to points and lines", "snapsToPoints"),
+	flip("Play frame by frame", "playsInFrames"),
+	...STARTERS.map(
+		(starter): ICommand => ({
+			name: `New from ${starter.name}`,
+			group: "Starter",
+			run: () => replaceDoc(starter.create()),
+		}),
+	),
+];
+
+/** Every word typed is somewhere in the text. */
+const matches = (text: string, words: string[]) => {
+	const lowered = text.toLowerCase();
+	return words.every((word) => lowered.includes(word));
+};
+
+/** How many layers a search lists at most: enough to find one, not the whole document. */
+const LAYER_LIMIT = 40;
+
+/** What the palette offers for what's typed: commands first, then the layers of that name. */
+export const paletteCommands = (query: string): (ICommand & { id: string })[] => {
+	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	const names = new Set<string>();
+	const commands = [...shortcutCommands(), ...withoutKeys()]
+		.filter((command) => {
+			if (names.has(command.name)) {
+				return false;
+			}
+			names.add(command.name);
+			return matches(`${command.name} ${command.group}`, words);
+		})
+		.map((command) => ({ ...command, id: `command:${command.name}` }));
+	if (words.length > 0) {
+		// A name that starts with what's typed is likelier meant than one that only holds it.
+		const first = words[0];
+		const rank = (name: string) => (name.toLowerCase().startsWith(first) ? 0 : 1);
+		commands.sort((a, b) => rank(a.name) - rank(b.name));
+	}
+	if (words.length === 0) {
+		return commands;
+	}
+	const layers = editor()
+		.doc.shapes.filter((shape) => matches(shape.name, words))
+		.reverse()
+		.slice(0, LAYER_LIMIT)
+		.map((shape) => ({
+			id: `layer:${shape.id}`,
+			name: shape.name,
+			group: "Layer",
+			run: () => editor().select({ ...NO_SELECTION, shapeIds: [shape.id] }),
+		}));
+	return [...commands, ...layers];
+};

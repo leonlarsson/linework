@@ -15,8 +15,8 @@ test("opens with the starter drawn and its panels", async ({ page }) => {
 	await openEditor(page);
 	expect(await read(page, (s) => s.doc.shapes.length)).toBeGreaterThan(0);
 	await expect(page.getByRole("menuitem", { name: "File" })).toBeVisible();
-	await expect(page.getByLabel("Layers")).toBeVisible();
-	await expect(page.getByLabel("Timeline")).toBeVisible();
+	await expect(page.getByLabel("Layers", { exact: true })).toBeVisible();
+	await expect(page.getByLabel("Timeline", { exact: true })).toBeVisible();
 });
 
 test("the pen draws lines, a closed loop is a surface, and the bucket fills it", async ({

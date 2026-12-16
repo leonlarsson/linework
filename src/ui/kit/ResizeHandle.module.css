@@ -1,0 +1,92 @@
+/* A strip wider than the hairline it shows, so it's easy to catch. It lies inside its panel,
+   along the edge, because panels clip what hangs over. */
+.handle {
+	position: absolute;
+	z-index: 6;
+	touch-action: none;
+}
+
+.handle[data-edge="left"],
+.handle[data-edge="right"] {
+	top: 0;
+	bottom: 0;
+	width: 7px;
+	cursor: col-resize;
+}
+
+.handle[data-edge="left"] {
+	left: 0;
+}
+
+.handle[data-edge="right"] {
+	right: 0;
+}
+
+.handle[data-edge="top"],
+.handle[data-edge="bottom"] {
+	right: 0;
+	left: 0;
+	height: 7px;
+	cursor: row-resize;
+}
+
+.handle[data-edge="top"] {
+	top: 0;
+}
+
+.handle[data-edge="bottom"] {
+	bottom: 0;
+}
+
+/* The line itself: nothing until the pointer is on it. */
+.handle::after {
+	position: absolute;
+	background: var(--accent);
+	content: "";
+	opacity: 0;
+	transition: opacity 100ms ease 60ms;
+}
+
+.handle[data-edge="left"]::after,
+.handle[data-edge="right"]::after {
+	top: 0;
+	bottom: 0;
+	width: 2px;
+}
+
+.handle[data-edge="left"]::after {
+	left: 0;
+}
+
+.handle[data-edge="right"]::after {
+	right: 0;
+}
+
+.handle[data-edge="top"]::after,
+.handle[data-edge="bottom"]::after {
+	right: 0;
+	left: 0;
+	height: 2px;
+}
+
+.handle[data-edge="top"]::after {
+	top: 0;
+}
+
+.handle[data-edge="bottom"]::after {
+	bottom: 0;
+}
+
+.handle:hover::after,
+.handle:focus-visible::after {
+	opacity: 0.55;
+}
+
+.handle[data-dragging]::after {
+	opacity: 1;
+	transition: none;
+}
+
+.handle:focus-visible {
+	outline: none;
+}

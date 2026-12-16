@@ -1,0 +1,130 @@
+.backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-dialog);
+	background: color-mix(in srgb, var(--bg) 55%, transparent);
+	transition: opacity 100ms;
+}
+
+.backdrop[data-starting-style],
+.backdrop[data-ending-style] {
+	opacity: 0;
+}
+
+/* Near the top of the window, so the list grows down without the box moving. */
+.popup {
+	position: fixed;
+	top: 14vh;
+	left: 50%;
+	z-index: calc(var(--z-dialog) + 1);
+	display: flex;
+	flex-direction: column;
+	width: 560px;
+	max-width: calc(100vw - 32px);
+	max-height: min(460px, 70vh);
+	overflow: hidden;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-lg);
+	background: var(--surface-raised);
+	color: var(--text);
+	box-shadow: var(--shadow-panel);
+	outline: 0;
+	transform: translateX(-50%);
+	transition:
+		transform 100ms ease-out,
+		opacity 100ms ease-out;
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+	opacity: 0;
+	transform: translateX(-50%) translateY(-6px);
+}
+
+.box {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	height: 44px;
+	padding: 0 12px;
+	border-bottom: 1px solid var(--border);
+}
+
+.boxIcon {
+	display: grid;
+	flex: none;
+	color: var(--text-muted);
+}
+
+.input {
+	all: unset;
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	color: var(--text);
+	font-size: 14px;
+	cursor: text;
+	user-select: text;
+}
+
+.input::placeholder {
+	color: var(--text-faint);
+}
+
+.list {
+	flex: 1;
+	min-height: 0;
+	padding: 6px;
+	overflow-y: auto;
+}
+
+.empty {
+	margin: 0;
+	padding: 18px 8px;
+	color: var(--text-muted);
+	text-align: center;
+}
+
+.item {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 30px;
+	padding: 0 8px;
+	border-radius: var(--radius-sm);
+	cursor: default;
+}
+
+.item[data-active] {
+	background: var(--accent-soft);
+}
+
+.itemIcon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	color: var(--text-muted);
+}
+
+.item[data-active] .itemIcon {
+	color: var(--accent);
+}
+
+.itemLabel {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.itemGroup {
+	flex: none;
+	color: var(--text-faint);
+	font-family: var(--font-mono);
+	font-size: 10px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}

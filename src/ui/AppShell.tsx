@@ -1,3 +1,4 @@
+import { formatForDisplay } from "@tanstack/react-hotkeys";
 import { type CSSProperties, useEffect, useState } from "react";
 
 import { useQuestion } from "#/editor/ask";
@@ -24,15 +25,15 @@ import {
 } from "#/editor/commands";
 import { importFiles } from "#/editor/importing";
 import { openStored, startAutosave } from "#/editor/persistence";
-import { useEditor } from "#/editor/store";
+import { PANEL_SIZES, useEditor } from "#/editor/store";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
 import { fitArtboard } from "#/editor/view";
 import { APP_NAME } from "#/lib/app";
-import { clamp } from "#/lib/math";
 import { Viewport } from "#/render/Viewport";
 
 import { AppMenuBar } from "./AppMenuBar";
+import { Commands } from "./Commands";
 import { ExportDialog } from "./ExportDialog";
 import { GuideDialog } from "./GuideDialog";
 import { Inspector } from "./Inspector";
@@ -42,8 +43,10 @@ import {
 	ConfirmDialog,
 	ContextMenu,
 	IconButton,
+	Kbd,
 	MenuItem,
 	MenuSeparator,
+	ResizeHandle,
 	Toaster,
 	TooltipProvider,
 } from "./kit";
@@ -256,6 +259,11 @@ const Question = () => {
 	);
 };
 
+/** How far each panel's edge can be dragged, in px. The window's own size limits them further. */
+const SIDE_WIDTHS = { min: 240, max: 560 };
+const LAYERS_HEIGHTS = { min: 96, max: 900 };
+const TIMELINE_HEIGHTS = { min: 96, max: 700 };
+
 const TopBar = () => {
 	const name = useEditor((s) => s.doc.name);
 	const canUndo = useEditor((s) => s.past.length > 0);
@@ -275,6 +283,12 @@ const TopBar = () => {
 
 			<span className={styles.docName}>{name}</span>
 
+			<Button size="sm" variant="ghost" icon="search" onClick={() => setDialog("commands")}>
+				<span className={styles.searchLabel}>Search</span>
+
+				<Kbd>{formatForDisplay("Mod+K")}</Kbd>
+			</Button>
+
 			<IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
 
 			<IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
@@ -290,7 +304,7 @@ const TopBar = () => {
 export const AppShell = () => {
 	const preferences = useEditor((s) => s.preferences);
 	const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
-	const [timelineHeight, setTimelineHeight] = useState(200);
+	const setPreferences = useEditor((s) => s.setPreferences);
 	// A file held over the canvas: it says it can be let go there.
 	const [isDropping, setDropping] = useState(false);
 	useShortcuts();
@@ -312,7 +326,13 @@ export const AppShell = () => {
 		<TooltipProvider>
 			<div
 				className={styles.shell}
-				style={{ "--timeline-height": `${timelineHeight}px` } as CSSProperties}
+				style={
+					{
+						"--timeline-height": `${preferences.timelineHeight}px`,
+						"--side-panel-width": `${preferences.sidePanelWidth}px`,
+						"--layers-height": `${preferences.layersHeight}px`,
+					} as CSSProperties
+				}
 				data-no-side={!hasSide || undefined}
 			>
 				<TopBar />
@@ -356,8 +376,35 @@ export const AppShell = () => {
 						<aside
 							className={styles.side}
 							data-only-one={!(preferences.showsLayers && preferences.showsInspector) || undefined}
+							data-layers-folded={preferences.isLayersFolded || undefined}
 						>
-							{preferences.showsLayers && <LayersPanel />}
+							<ResizeHandle
+								label="Resize the side panel"
+								edge="left"
+								value={preferences.sidePanelWidth}
+								min={SIDE_WIDTHS.min}
+								max={SIDE_WIDTHS.max}
+								onChange={(sidePanelWidth) => setPreferences({ sidePanelWidth })}
+								onReset={() => setPreferences({ sidePanelWidth: PANEL_SIZES.sidePanelWidth })}
+							/>
+
+							{preferences.showsLayers && (
+								<div className={styles.layers}>
+									<LayersPanel />
+
+									{preferences.showsInspector && !preferences.isLayersFolded && (
+										<ResizeHandle
+											label="Resize the layers"
+											edge="bottom"
+											value={preferences.layersHeight}
+											min={LAYERS_HEIGHTS.min}
+											max={LAYERS_HEIGHTS.max}
+											onChange={(layersHeight) => setPreferences({ layersHeight })}
+											onReset={() => setPreferences({ layersHeight: PANEL_SIZES.layersHeight })}
+										/>
+									)}
+								</div>
+							)}
 
 							{preferences.showsInspector && <Inspector />}
 						</aside>
@@ -365,21 +412,18 @@ export const AppShell = () => {
 				</div>
 
 				{preferences.showsTimeline && (
-					<div className={styles.timeline}>
-						<div
-							className={styles.resize}
-							aria-hidden="true"
-							onPointerDown={(event) => {
-								event.currentTarget.setPointerCapture(event.pointerId);
-							}}
-							onPointerMove={(event) => {
-								if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-									setTimelineHeight((height) =>
-										clamp(height - event.movementY, 96, window.innerHeight * 0.6),
-									);
-								}
-							}}
-						/>
+					<div className={styles.timeline} data-folded={preferences.isTimelineFolded || undefined}>
+						{!preferences.isTimelineFolded && (
+							<ResizeHandle
+								label="Resize the timeline"
+								edge="top"
+								value={preferences.timelineHeight}
+								min={TIMELINE_HEIGHTS.min}
+								max={TIMELINE_HEIGHTS.max}
+								onChange={(timelineHeight) => setPreferences({ timelineHeight })}
+								onReset={() => setPreferences({ timelineHeight: PANEL_SIZES.timelineHeight })}
+							/>
+						)}
 
 						<Timeline />
 					</div>
@@ -389,6 +433,8 @@ export const AppShell = () => {
 			</div>
 
 			<CanvasMenu at={menuAt} onClose={() => setMenuAt(null)} />
+
+			<Commands />
 
 			<ExportDialog />
 

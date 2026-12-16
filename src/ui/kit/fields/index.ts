@@ -14,6 +14,7 @@ export { FieldRow } from "./FieldRow";
 export { Hint } from "./Hint";
 export { InlineNumber, InlineText } from "./Inline";
 export { NumberField } from "./NumberField";
+export { SearchField } from "./SearchField";
 export { SegmentedField } from "./SegmentedField";
 export { SelectField } from "./SelectField";
 export { SliderField } from "./SliderField";

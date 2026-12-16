@@ -309,3 +309,16 @@
 	color: var(--text-muted);
 	line-height: 1.6;
 }
+
+/* Folded to its bar: playing and scrubbing by frame still work from there. */
+.timeline[data-folded] {
+	height: auto;
+}
+
+.timeline[data-folded] .body {
+	display: none;
+}
+
+.timeline[data-folded] .transport {
+	border-bottom: 0;
+}

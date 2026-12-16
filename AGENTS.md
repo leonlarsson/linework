@@ -95,6 +95,10 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add a menu command:** a function in `editor/commands.ts` that works on the store, a line in the menu it belongs to (`ui/AppMenuBar.tsx`), and its key in `editor/useShortcuts.ts` if it has one. A command that can't apply right now is shown disabled.
 
+**The command palette (`editor/palette.ts`, `ui/Commands.tsx`):** Ctrl+K lists every shortcut in `useShortcuts.ts` (they are one list, `shortcuts()`, read by both the keys and the palette), the commands without a key listed in `palette.ts`, and the layers whose names match. A new shortcut shows up there by itself; a command with no key is added to `withoutKeys()`.
+
+**Panels:** their sizes and folds are preferences (`sidePanelWidth`, `layersHeight`, `timelineHeight`, `isLayersFolded`, `isTimelineFolded`), dragged by a kit `ResizeHandle` on the panel's edge (double-click resets it). A panel is searched by wrapping it in the kit's `PanelFilter`: every `Section` and `Field` inside hides itself unless its title or label matches, so new settings are searchable without doing anything. The layers list draws only the rows in view (`ROW_HEIGHT` in `ui/LayersPanel.tsx` must match the row's height in its stylesheet).
+
 ## Verifying visually
 
 Unit tests don't cover drawing. UI changes are checked in a real browser with Playwright's headless Chromium (`pnpm e2e`). It uses the dev server on http://localhost:3100 if one answers, else starts one. The dev server keeps the store on `globalThis.__editorStore`, so tests set things up and check results through it rather than in pixels (`e2e/editor.ts`: `openEditor`, `act`, `read`).

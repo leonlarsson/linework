@@ -4,6 +4,7 @@
  */
 
 export { Button, IconButton, IconButtonGroup } from "./Button";
+export { CommandPalette, type IPaletteItem } from "./CommandPalette";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { Dialog } from "./Dialog";
 export {
@@ -17,6 +18,7 @@ export {
 	InlineNumber,
 	InlineText,
 	NumberField,
+	SearchField,
 	SegmentedField,
 	SelectField,
 	SliderField,
@@ -42,7 +44,9 @@ export {
 	SubMenu,
 } from "./Menu";
 export { MenuBar, MenuBarMenu } from "./MenuBar";
+export { PanelFilter } from "./PanelFilter";
 export { Popover } from "./Popover";
+export { ResizeHandle } from "./ResizeHandle";
 export { Section } from "./Section";
 export { TabPanel, Tabs } from "./Tabs";
 export { Toaster } from "./Toaster";

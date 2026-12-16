@@ -15,9 +15,49 @@
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
+	flex: none;
+	height: 34px;
 	padding: 9px 10px 8px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
+}
+
+/* The second heading in the panel (the brush, under the document): it scrolls with its sections. */
+.subheader {
+	display: flex;
+	flex: none;
+	align-items: baseline;
+	gap: 8px;
+	padding: 9px 10px 8px;
+	border-bottom: 1px solid var(--border);
+	background: var(--panel-header);
+}
+
+.search {
+	position: sticky;
+	top: 34px;
+	z-index: 2;
+	display: flex;
+	flex: none;
+	padding: 6px 8px;
+	border-bottom: 1px solid var(--border);
+	background: var(--surface);
+}
+
+/* Said only while a search finds no section and no field. */
+.nothingFound {
+	display: none;
+	margin: 0;
+	padding: 10px;
+	color: var(--text-muted);
+}
+
+.inspector:has([data-filtering]):not(:has([data-filter-match])) .nothingFound {
+	display: block;
+}
+
+.inspector:has([data-filtering]):not(:has([data-filter-match])) .subheader {
+	display: none;
 }
 
 .kind {

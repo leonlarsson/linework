@@ -87,9 +87,19 @@ export interface IPreferences {
 	showsInspector: boolean;
 	/** Plays at the document's frame rate, as exports will, instead of as smoothly as the screen can. */
 	playsInFrames: boolean;
+	/** The panels' sizes, in px, as they were last dragged to. */
+	sidePanelWidth: number;
+	layersHeight: number;
+	timelineHeight: number;
+	/** Folded to its header: still there, taking a row. */
+	isLayersFolded: boolean;
+	isTimelineFolded: boolean;
 }
 
-export type TDialog = "export" | "new" | "keys" | "guide" | "text" | null;
+/** The panels' sizes before anyone drags them, and what a double-click on an edge goes back to. */
+export const PANEL_SIZES = { sidePanelWidth: 288, layersHeight: 300, timelineHeight: 200 };
+
+export type TDialog = "export" | "new" | "keys" | "guide" | "text" | "commands" | null;
 
 export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 64;
@@ -212,6 +222,9 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			showsLayers: true,
 			showsInspector: true,
 			playsInFrames: false,
+			...PANEL_SIZES,
+			isLayersFolded: false,
+			isTimelineFolded: false,
 		},
 		dialog: null,
 		status: null,
