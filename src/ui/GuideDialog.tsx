@@ -351,6 +351,13 @@ const ImportChapter = () => (
 			<p>
 				<b>File → Import SVGs or pictures…</b>, or drop the files on the canvas.
 			</p>
+
+			<p>
+				Or paste: copy an SVG file, a picture, a screenshot, or SVG code (from a file, or out of a
+				web page's HTML) and press <Kbd>Ctrl</Kbd> <Kbd>V</Kbd> on the canvas.{" "}
+				<b>File → Paste SVG code…</b> is a box for the same code. Copying shapes here puts them on
+				the clipboard as SVG too, to paste into anything else that draws.
+			</p>
 		</Topic>
 
 		<Topic title="SVG">

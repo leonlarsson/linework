@@ -100,7 +100,7 @@ export interface IPreferences {
 /** The panels' sizes before anyone drags them, and what a double-click on an edge goes back to. */
 export const PANEL_SIZES = { sidePanelWidth: 288, layersHeight: 300, timelineHeight: 200 };
 
-export type TDialog = "export" | "new" | "keys" | "guide" | "text" | "commands" | null;
+export type TDialog = "export" | "new" | "keys" | "guide" | "text" | "commands" | "pasteSvg" | null;
 
 export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 64;

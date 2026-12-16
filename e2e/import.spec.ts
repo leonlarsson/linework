@@ -295,3 +295,80 @@ test("typed text becomes a shape for every letter, holes and all", async ({ page
 	await page.keyboard.press("Control+z");
 	expect(await read(page, (s) => s.doc.shapes.length)).toBe(0);
 });
+
+/** A paste as the browser delivers it: text on the clipboard, or a file. */
+const paste = (page: Parameters<typeof openEditor>[0], text: string, fileName?: string) =>
+	page.evaluate(
+		([content, name]) => {
+			const data = new DataTransfer();
+			if (name) {
+				data.items.add(new File([content], name, { type: "image/svg+xml" }));
+			} else {
+				data.setData("text/plain", content);
+			}
+			window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, cancelable: true }));
+		},
+		[text, fileName ?? ""] as const,
+	);
+
+test("SVG code pasted on the canvas comes in, from HTML, as a file, or typed into the box", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) => s.openDoc({ ...s.doc, shapes: [], groups: [] }));
+	const names = () => read(page, (s) => s.doc.shapes.map((shape) => shape.name).length);
+
+	// Copied out of a page: no namespace, HTML around it.
+	await paste(
+		page,
+		'<div><svg viewBox="0 0 10 10"><rect width="4" height="4"/><circle cx="7" cy="7" r="2"/></svg></div>',
+	);
+	await expect.poll(names).toBe(2);
+	expect(await read(page, (s) => s.doc.groups.map((group) => group.name))).toEqual(["Pasted SVG"]);
+
+	await paste(page, '<path d="M0 0 L10 10"/>');
+	await expect.poll(names).toBe(3);
+
+	await paste(
+		page,
+		'<svg xmlns="http://www.w3.org/2000/svg"><rect width="2" height="2"/></svg>',
+		"tile.svg",
+	);
+	await expect.poll(names).toBe(4);
+
+	// Text that isn't an SVG changes nothing.
+	await paste(page, "just some words");
+	await page.waitForTimeout(200);
+	expect(await names()).toBe(4);
+
+	await page.getByRole("menuitem", { name: "File" }).click();
+	await page.getByRole("menuitem", { name: /Paste SVG code/ }).click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("button", { name: "Import" })).toBeDisabled();
+	await dialog.getByLabel("SVG code").fill('<svg><polygon points="0,0 8,0 4,6"/></svg>');
+	await dialog.getByRole("button", { name: "Import" }).click();
+	await expect.poll(names).toBe(5);
+});
+
+test("copied shapes go to the clipboard as SVG, and paste back as themselves", async ({
+	page,
+	context,
+}) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await openEditor(page);
+	const count = await read(page, (s) => s.doc.shapes.length);
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] }));
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+c");
+	const copied = await page.evaluate(() => navigator.clipboard.readText());
+	expect(copied.startsWith("<svg")).toBe(true);
+
+	// The real key: the browser's paste carries that SVG, and it's known as our own.
+	await page.keyboard.press("Control+v");
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(count + 1);
+	await page.waitForTimeout(300);
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(count + 1);
+	expect(await read(page, (s) => s.doc.groups.some((group) => group.name === "Pasted SVG"))).toBe(
+		false,
+	);
+});

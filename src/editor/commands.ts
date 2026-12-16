@@ -1,6 +1,6 @@
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
-import { matrixOfShape, sceneOf } from "#/doc/displayList";
+import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
 import { groupsForCopies, membersOf, nextGroupName } from "#/doc/groups";
 import { newId } from "#/doc/ids";
 import {
@@ -25,6 +25,7 @@ import {
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
+import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds } from "#/lib/math";
 
@@ -245,6 +246,32 @@ export const duplicateSelection = () => {
 /** What Copy took: shapes and their keyframes. Kept in memory, for this tab. */
 let clipboard: { shapes: TShape[]; tracks: TTrack[]; from: TDoc } | null = null;
 
+/** The SVG that Copy last put on the system's clipboard. */
+let ownCopy: string | null = null;
+
+/** Whether text from the system's clipboard is what Copy here put there. */
+export const isOwnCopy = (text: string) => ownCopy !== null && text.trim() === ownCopy.trim();
+
+/** A paste from outside took the key press: the shapes copied here aren't pasted as well. */
+let isPasteTaken = false;
+
+export const takePaste = () => {
+	isPasteTaken = true;
+};
+
+/**
+ * Ctrl+V: pastes the shapes copied here, unless the system's clipboard holds something from
+ * outside (an SVG, a picture), which the page's paste event brings in right after the key.
+ */
+export const pasteSoon = () => {
+	isPasteTaken = false;
+	setTimeout(() => {
+		if (!isPasteTaken) {
+			pasteClipboard();
+		}
+	}, 0);
+};
+
 export const hasClipboard = () => clipboard !== null && clipboard.shapes.length > 0;
 
 export const copySelection = () => {
@@ -259,6 +286,12 @@ export const copySelection = () => {
 		tracks: state.doc.animation.tracks.filter((track) => ids.has(track.shapeId)),
 		from: state.doc,
 	};
+	// On the system's clipboard too, as SVG: for pasting into anything else that draws.
+	const svg = displayListToSvg(buildDisplayList({ ...state.doc, shapes, groups: [] }, state.time));
+	ownCopy = svg;
+	navigator.clipboard?.writeText(svg).catch(() => {
+		// No access to the clipboard: Paste here still works from memory.
+	});
 	notify(shapes.length === 1 ? `Copied ${shapes[0].name}` : `Copied ${shapes.length} shapes`);
 };
 

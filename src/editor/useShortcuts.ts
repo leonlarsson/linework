@@ -16,7 +16,7 @@ import {
 	joinShapes,
 	keySelection,
 	nudge,
-	pasteClipboard,
+	pasteSoon,
 	selectAll,
 	selectConnected,
 	selectUnderPointer,
@@ -42,7 +42,7 @@ const step = (dx: number, dy: number) => () => {
 interface IShortcut {
 	hotkey: Hotkey;
 	callback: () => void;
-	options: { meta: { name: string; group: string } };
+	options: { preventDefault?: boolean; meta: { name: string; group: string } };
 }
 
 /** Every shortcut that is a command: a key, what it does, and its name and group for people. */
@@ -83,8 +83,9 @@ const shortcuts = (): IShortcut[] => [
 	},
 	{
 		hotkey: "Mod+V",
-		callback: pasteClipboard,
-		options: { meta: { name: "Paste", group: "Edit" } },
+		callback: pasteSoon,
+		// The browser's own paste must still happen: it's what hands over an SVG or a picture.
+		options: { preventDefault: false, meta: { name: "Paste", group: "Edit" } },
 	},
 	{
 		hotkey: "Mod+D",

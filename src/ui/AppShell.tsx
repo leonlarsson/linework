@@ -22,9 +22,10 @@ import {
 	shadeSelectionAsFacets,
 	shapesUnderPointer,
 	subdivideSelection,
+	takePaste,
 	toggleEditing,
 } from "#/editor/commands";
-import { importFiles } from "#/editor/importing";
+import { importFiles, importFromPaste } from "#/editor/importing";
 import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { usePlayback } from "#/editor/usePlayback";
@@ -57,6 +58,7 @@ import {
 import { LayersPanel } from "./LayersPanel";
 import { NewDialog } from "./NewDialog";
 import { OptionsBar } from "./OptionsBar";
+import { PasteSvgDialog } from "./PasteSvgDialog";
 import { StatusBar } from "./StatusBar";
 import { TextDialog } from "./TextDialog";
 import { Timeline } from "./Timeline";
@@ -378,10 +380,27 @@ export const AppShell = () => {
 			useEditor.getState().setDialog("new");
 		}
 		const stop = startAutosave();
+		// A paste anywhere but in a text box: an SVG or a picture from outside comes in.
+		const onPaste = (event: ClipboardEvent) => {
+			const target = event.target;
+			const isTyping =
+				target instanceof HTMLElement &&
+				(target.isContentEditable || target.matches("input, textarea, select"));
+			if (
+				!isTyping &&
+				useEditor.getState().dialog === null &&
+				importFromPaste(event.clipboardData)
+			) {
+				takePaste();
+				event.preventDefault();
+			}
+		};
+		window.addEventListener("paste", onPaste);
 		// The canvas knows its size a frame after it mounts.
 		const request = requestAnimationFrame(() => requestAnimationFrame(fitArtboard));
 		return () => {
 			cancelAnimationFrame(request);
+			window.removeEventListener("paste", onPaste);
 			stop();
 		};
 	}, []);
@@ -510,6 +529,8 @@ export const AppShell = () => {
 			<GuideDialog />
 
 			<TextDialog />
+
+			<PasteSvgDialog />
 
 			<Question />
 

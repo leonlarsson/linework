@@ -143,7 +143,7 @@ export const NewDialog = () => {
 						<WayIn
 							icon="upload"
 							name="An SVG or a picture"
-							description="An SVG becomes shapes with points to edit and everything to animate. A picture comes in to trace over."
+							description="An SVG becomes shapes with points to edit and everything to animate. A picture comes in to trace over. Or copy one anywhere and paste it on the canvas."
 							onPick={() => {
 								close();
 								// Onto a clean artboard, unless there's work here that no file has.

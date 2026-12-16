@@ -24,6 +24,7 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Export…", group: "File", run: () => editor().setDialog("export") },
 	{ name: "New…", group: "File", run: () => editor().setDialog("new") },
 	{ name: "Import SVGs or pictures…", group: "File", run: pickFilesToImport },
+	{ name: "Paste SVG code…", group: "File", run: () => editor().setDialog("pasteSvg") },
 	{ name: "Guide", group: "Help", run: () => editor().setDialog("guide") },
 	flip("Show or hide the layers", "showsLayers"),
 	flip("Show or hide the inspector", "showsInspector"),

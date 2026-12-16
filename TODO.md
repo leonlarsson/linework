@@ -15,7 +15,7 @@ Planned work that has been discussed but not built yet, roughly in order within 
 ## Starting and saving
 
 - [ ] **The first screen, next.** A browser that has never been here is asked what to make, and File → New asks the same: a blank artboard in four sizes, an SVG or picture to bring in, a document file, or a drawing to take apart. Still to do: the description for AI to draw from (shown, greyed), what was open lately once several documents are kept, and a custom size.
-- [ ] **Bring in an SVG and animate it, as a way in of its own (owner's idea, 2026-12-16):** importing an SVG and giving it motion works well and is unlike what other tools offer. Give it a place on the first screen and a guided path: drop the file, see its parts as layers, pick effects or let AI propose the motion.
+- [ ] **Bring in an SVG and animate it, as a way in of its own (owner's idea, 2026-12-16):** importing an SVG and giving it motion works well and is unlike what other tools offer. Pasting is in: Ctrl+V on the canvas takes SVG code (alone or inside HTML), a copied SVG file, a picture or a screenshot, and File → Paste SVG code is a box for it. Still to do: a guided path (see its parts as layers, pick effects or let AI propose the motion), an address to fetch an SVG from, the file's own `<g>` groups and ids as layer names, and `<text>`.
 - [ ] **The saving flow, next.** A status by the document's name says where its latest changes are (no changes, kept in this browser, not saved) and saves to a file when clicked. Still to do: several documents kept in the browser with a way to pick between them, naming on first save, saving back to the same file where the browser allows it, and renaming from the top bar.
 
 ## AI

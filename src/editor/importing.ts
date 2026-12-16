@@ -3,7 +3,9 @@ import { rectShape } from "#/doc/makers";
 import { mainColorOf } from "#/doc/paint";
 import { repairDoc } from "#/doc/repair";
 import type { TShape } from "#/doc/schema";
+import { svgInText } from "#/doc/svgText";
 
+import { isOwnCopy } from "./commands";
 import { shapesFromSvg } from "./importSvg";
 import { FILE_ENDING, replaceDoc } from "./persistence";
 import { editor, NO_SELECTION } from "./store";
@@ -38,16 +40,24 @@ const addShapes = (shapes: TShape[], groupName?: string) => {
 
 const nameOfFile = (file: File) => file.name.replace(/\.[^.]+$/, "") || "Picture";
 
-const importSvg = async (file: File) => {
+/**
+ * Brings SVG code in as shapes. `from` is what to call where it came from: a file's name, or
+ * "the pasted SVG". Returns whether anything was added.
+ */
+export const importSvgText = (text: string, from: string, groupName: string) => {
 	const state = editor();
-	const imported = shapesFromSvg(await file.text(), {
-		width: state.doc.width,
-		height: state.doc.height,
-		currentColor: mainColorOf(state.brush.stroke.paint),
-	});
+	const svg = svgInText(text);
+	const imported =
+		svg === null
+			? null
+			: shapesFromSvg(svg, {
+					width: state.doc.width,
+					height: state.doc.height,
+					currentColor: mainColorOf(state.brush.stroke.paint),
+				});
 	if (!imported) {
-		notify(`${file.name} couldn't be read as an SVG`, "Nothing was changed.", "error");
-		return;
+		notify(`${from} couldn't be read as an SVG`, "Nothing was changed.", "error");
+		return false;
 	}
 	const left =
 		imported.skippedCount === 1
@@ -56,16 +66,48 @@ const importSvg = async (file: File) => {
 				? ` ${imported.skippedCount} elements that aren't made of lines (text, pictures) were left out.`
 				: "";
 	if (imported.shapes.length === 0) {
-		notify(`Nothing to draw in ${file.name}`, `It has no paths or shapes.${left}`, "error");
-		return;
+		notify(`Nothing to draw in ${from}`, `It has no paths or shapes.${left}`, "error");
+		return false;
 	}
-	addShapes(imported.shapes, nameOfFile(file));
+	addShapes(imported.shapes, groupName);
 	const count = imported.shapes.length;
 	notify(
-		`Imported ${count} shape${count === 1 ? "" : "s"} from ${file.name}`,
+		`Imported ${count} shape${count === 1 ? "" : "s"} from ${from}`,
 		`Each is a shape of its own, with points to edit and everything to animate${count > 1 ? ", kept together in a group" : ""}.${left}`,
 		"success",
 	);
+	return true;
+};
+
+const importSvg = async (file: File) =>
+	importSvgText(await file.text(), file.name, nameOfFile(file));
+
+/**
+ * Takes what a paste brought from outside: copied files (SVGs, pictures, a screenshot) or SVG
+ * code as text, alone or inside HTML. Returns whether there was anything of that kind, so the
+ * caller knows not to paste the editor's own copied shapes as well.
+ */
+export const importFromPaste = (data: DataTransfer | null) => {
+	if (!data) {
+		return false;
+	}
+	const files = [...data.files];
+	if (files.length > 0) {
+		void importFiles(files);
+		return true;
+	}
+	const text = data.getData("text/plain");
+	if (text !== "" && isOwnCopy(text)) {
+		// What Copy here put on the clipboard: pasted as the shapes themselves, keyframes and all.
+		return false;
+	}
+	for (const candidate of [text, data.getData("text/html")]) {
+		if (svgInText(candidate) !== null) {
+			importSvgText(candidate, "the pasted SVG", "Pasted SVG");
+			return true;
+		}
+	}
+	return false;
 };
 
 const readAsDataUrl = (file: Blob) =>

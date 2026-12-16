@@ -72,6 +72,13 @@ const FileMenu = () => {
 				onClick={pickFilesToImport}
 			/>
 
+			<MenuItem
+				label="Paste SVG code…"
+				icon="code"
+				description="SVG as text, from a file or a web page. Ctrl+V on the canvas does the same."
+				onClick={() => setDialog("pasteSvg")}
+			/>
+
 			<MenuSeparator />
 
 			<MenuItem label="Save to file" icon="save" shortcut={keys("Mod+S")} onClick={saveDocToFile} />
