@@ -4,7 +4,7 @@ Planned work that has been discussed but not built yet, roughly in order within 
 
 ## Interface
 
-- [ ] **Groups in the layers list.** Fold shapes together (a sign's board, tubes and halo), name the group, hide, lock and move it as one. The flat list doesn't scale.
+- [ ] **Groups, next.** Groups are in: Ctrl+G and Ctrl+Shift+G, a row to fold, name, hide, lock and drag, a click on the canvas takes the whole group (Ctrl+click one shape), copies of a whole group are a new group, an imported SVG comes in as one, and Neon Street is grouped. Still to do: groups inside groups; an SVG's own `<g>` groups kept on import; a group's opacity, blend and effects applied to it as one; folding a group's tracks together in the timeline; finding a group from the command palette.
 - [ ] **Jump from the palette to a setting.** The command palette (Ctrl+K) runs commands and selects layers; it doesn't yet find an inspector setting and scroll to it (the inspector's own search does that for the shape in hand).
 - [ ] **Panels that move (owner's idea, 2026-12-16):** the layers sit over the inspector in one fixed column today. Let panels be dragged apart and docked where they're wanted (left, right, under each other, as tabs in one place), each folding to its title, with the arrangement remembered and a way back to the default. Resizing and folding the layers and the timeline are done.
 - [ ] **Fold the side panel away entirely**, to a strip at the window's edge, and the same for the tool rail on a small window.

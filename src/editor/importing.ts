@@ -1,3 +1,4 @@
+import { newId } from "#/doc/ids";
 import { rectShape } from "#/doc/makers";
 import { mainColorOf } from "#/doc/paint";
 import { repairDoc } from "#/doc/repair";
@@ -20,11 +21,16 @@ const LONGEST_PICTURE_SIDE = 1600;
 /** Pictures within this many bytes are kept as they are; others are packed again. */
 const LIGHT_PICTURE_BYTES = 400_000;
 
-const addShapes = (shapes: TShape[]) => {
+/** Adds shapes on top; with a name, and more than one of them, as a group of that name. */
+const addShapes = (shapes: TShape[], groupName?: string) => {
 	const state = editor();
 	toolOf(state.tool).onCancel?.();
+	const group = groupName && shapes.length > 1 ? { id: newId(), name: groupName } : null;
 	state.commit((doc) => {
-		doc.shapes.push(...shapes);
+		if (group) {
+			doc.groups.push(group);
+		}
+		doc.shapes.push(...shapes.map((shape) => ({ ...shape, groupId: group?.id ?? null })));
 	});
 	state.setTool("select");
 	state.select({ ...NO_SELECTION, shapeIds: shapes.map((shape) => shape.id) });
@@ -53,11 +59,11 @@ const importSvg = async (file: File) => {
 		notify(`Nothing to draw in ${file.name}`, `It has no paths or shapes.${left}`, "error");
 		return;
 	}
-	addShapes(imported.shapes);
+	addShapes(imported.shapes, nameOfFile(file));
 	const count = imported.shapes.length;
 	notify(
 		`Imported ${count} shape${count === 1 ? "" : "s"} from ${file.name}`,
-		`Each is a shape of its own, with points to edit and everything to animate.${left}`,
+		`Each is a shape of its own, with points to edit and everything to animate${count > 1 ? ", kept together in a group" : ""}.${left}`,
 		"success",
 	);
 };

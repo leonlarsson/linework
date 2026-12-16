@@ -47,6 +47,13 @@ const StartChapter = () => (
 			</p>
 
 			<p>
+				<Kbd>Ctrl</Kbd> <Kbd>G</Kbd> makes a <b>group</b> of the selected shapes: one row in the
+				layers that folds, and hides, locks and drags everything in it. A click on the canvas takes
+				the whole group; hold <Kbd>Ctrl</Kbd> to take one shape. <Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd>{" "}
+				<Kbd>G</Kbd> takes the group apart.
+			</p>
+
+			<p>
 				Drag a panel's edge to resize it, and double-click the edge to put it back. The layers and
 				the timeline fold to their top bars with the arrow at the end of each.
 			</p>

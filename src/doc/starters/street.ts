@@ -2,8 +2,9 @@ import { mixColors, withAlpha } from "#/lib/color";
 import { seededRandom, type TVec } from "#/lib/math";
 
 import { newEffect } from "../effects";
+import { newId } from "../ids";
 import { newDoc } from "../makers";
-import type { TDoc, TEffect, TEffectKind, TShape, TTrack } from "../schema";
+import type { TDoc, TEffect, TEffectKind, TGroup, TShape, TTrack } from "../schema";
 
 import {
 	box,
@@ -60,6 +61,30 @@ const effect = (kind: TEffectKind, rest: Partial<TEffect> = {}): TEffect => ({
  * at the far end. Everything is ordinary shapes, so every tube, window and raindrop can be
  * picked and changed.
  */
+/**
+ * The thing a shape is part of, going by its name: "Left 1 wall" and "Left 1 pipes" are both
+ * of "Left 1", "Karaoke tubes" and "Karaoke halo" of "Karaoke", "Drop 3" is one of the "Drops".
+ */
+const thingOf = (name: string) => {
+	const words = name.replace(/,|'s\b/g, "").split(" ");
+	const isNumbered = /^\d+$/.test(words[1] ?? "");
+	if (isNumbered) {
+		return words.length === 2 ? `${words[0]}s` : `${words[0]} ${words[1]}`;
+	}
+	return THINGS[words[0]] ?? words[0];
+};
+
+/** Things whose first word alone doesn't say what they are. */
+const THINGS: Record<string, string> = {
+	A: "A couple",
+	Air: "Air conditioners",
+	All: "All night",
+	Standing: "Standing sign",
+	Tail: "Tail lights",
+	Tower: "Tower screen",
+	Vending: "Vending machines",
+};
+
 export const createStreetDoc = (): TDoc => {
 	const random = seededRandom(7);
 	const between = (from: number, to: number) => from + (to - from) * random();
@@ -2182,6 +2207,23 @@ export const createStreetDoc = (): TDoc => {
 	);
 
 	scene.sort((a, b) => b.depth - a.depth);
+	// Neighbours in the drawing order that are parts of one thing make a group.
+	const groups: TGroup[] = [];
+	for (let from = 0; from < scene.length; ) {
+		const thing = thingOf(scene[from].shape.name);
+		let to = from + 1;
+		while (to < scene.length && thingOf(scene[to].shape.name) === thing) {
+			to += 1;
+		}
+		if (to - from > 1) {
+			const group = { id: newId(), name: thing };
+			groups.push(group);
+			for (const entry of scene.slice(from, to)) {
+				entry.shape.groupId = group.id;
+			}
+		}
+		from = to;
+	}
 	return newDoc({
 		name: "Neon Street",
 		width: PAGE_WIDTH,
@@ -2195,6 +2237,7 @@ export const createStreetDoc = (): TDoc => {
 			patternLineWidth: 1,
 		},
 		shapes: scene.map((entry) => entry.shape),
+		groups,
 		animation: { duration: DURATION, framesPerSecond: 24, tracks },
 		palette: [PINK, CYAN, AMBER, RED, VIOLET, GREEN, WARM, PAPER, "#141732", INK],
 	});

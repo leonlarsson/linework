@@ -11,6 +11,7 @@ import {
 	deselectAll,
 	dissolveSelection,
 	duplicateSelection,
+	groupSelection,
 	invertSelection,
 	joinShapes,
 	keySelection,
@@ -23,6 +24,7 @@ import {
 	subdivideSelection,
 	toggleEditing,
 	togglePlaying,
+	ungroupSelection,
 	weldSelection,
 } from "./commands";
 import { openDocFromFile, saveDocToFile } from "./persistence";
@@ -194,6 +196,16 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Shift+ArrowDown",
 		callback: step(0, 10),
 		options: { meta: { name: "Nudge down, ten times as far", group: "Move" } },
+	},
+	{
+		hotkey: "Mod+G",
+		callback: groupSelection,
+		options: { meta: { name: "Group", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Shift+G",
+		callback: ungroupSelection,
+		options: { meta: { name: "Ungroup", group: "Arrange" } },
 	},
 	{
 		hotkey: "Mod+]",

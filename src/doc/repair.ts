@@ -1,3 +1,4 @@
+import { tidyGroups } from "./groups";
 import { newId } from "./ids";
 import { DocSchema, type TDoc } from "./schema";
 
@@ -31,5 +32,6 @@ export const repairDoc = (input: unknown): TDoc | null => {
 			(edge) => pointIds.has(edge.a) && pointIds.has(edge.b) && edge.a !== edge.b,
 		);
 	}
+	tidyGroups(doc);
 	return doc;
 };

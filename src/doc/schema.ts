@@ -238,6 +238,8 @@ export const ShapeSchema = z.object({
 	name: z.string().default("Shape"),
 	isHidden: z.boolean().default(false),
 	isLocked: z.boolean().default(false),
+	/** The group it's in (`doc.groups`), or null. A group's shapes lie together in the order. */
+	groupId: z.string().nullable().default(null),
 	points: z.array(PointSchema).default([]),
 	edges: z.array(EdgeSchema).default([]),
 	/** Each surface's own fill, by its key (the edges around it, see `surfaceKeyOf`). */
@@ -317,6 +319,13 @@ export const BackgroundSchema = z.object({
 });
 export type TBackground = z.output<typeof BackgroundSchema>;
 
+/** Shapes kept together in the layer list: see `doc/groups.ts`. */
+export const GroupSchema = z.object({
+	id: z.string(),
+	name: z.string().default("Group"),
+});
+export type TGroup = z.output<typeof GroupSchema>;
+
 export const DocSchema = z.object({
 	version: z.literal(DOC_VERSION).default(DOC_VERSION),
 	id: z.string(),
@@ -327,6 +336,8 @@ export const DocSchema = z.object({
 	background: BackgroundSchema.prefault({}),
 	/** Bottom first: later shapes are drawn on top. */
 	shapes: z.array(ShapeSchema).default([]),
+	/** The groups shapes name with `groupId`. */
+	groups: z.array(GroupSchema).default([]),
 	animation: AnimationSchema.prefault({}),
 	/** Colours kept with the document, offered wherever a colour is picked. */
 	palette: z.array(ColorSchema).default([]),

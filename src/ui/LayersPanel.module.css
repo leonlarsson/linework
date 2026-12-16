@@ -171,3 +171,52 @@
 	place-items: center;
 	color: var(--amber);
 }
+
+/* ------------------------------------------------------------ groups */
+
+/* A shape in a group, a step in under the group's row. */
+.row[data-in-group] {
+	padding-left: 28px;
+}
+
+.row[data-group-row] {
+	gap: 2px;
+	padding-left: 2px;
+}
+
+/* Some of its shapes are selected, not all. */
+.row[data-partly-selected] {
+	border-left-color: var(--accent);
+}
+
+.fold {
+	all: unset;
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 100%;
+	color: var(--text-muted);
+	cursor: pointer;
+}
+
+.fold:hover {
+	color: var(--text);
+}
+
+.fold:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -2px;
+}
+
+.groupIcon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 16px;
+	color: var(--text-muted);
+}
+
+.name[data-group-name] {
+	font-weight: 600;
+}

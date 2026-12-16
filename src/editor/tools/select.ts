@@ -1,3 +1,4 @@
+import { groupsForCopies, membersOf } from "#/doc/groups";
 import { copyOfShape } from "#/doc/operations";
 import {
 	boundsOverlap,
@@ -154,25 +155,35 @@ const onDown = (pointer: IPointer) => {
 	}
 	const isSelected = state.selection.shapeIds.includes(id);
 	if (pointer.shift) {
+		const group =
+			hit.base.groupId !== null && !pointer.mod
+				? membersOf(state.doc, hit.base.groupId).map((shape) => shape.id)
+				: [id];
 		state.select({
 			...NO_SELECTION,
 			shapeIds: isSelected
-				? state.selection.shapeIds.filter((other) => other !== id)
-				: [...state.selection.shapeIds, id],
+				? state.selection.shapeIds.filter((other) => !group.includes(other))
+				: [...new Set([...state.selection.shapeIds, ...group])],
 		});
 		drag = null;
 		return;
 	}
+	// A click on a shape in a group takes the group; with Ctrl, only the shape.
+	const together =
+		hit.base.groupId !== null && !pointer.mod
+			? membersOf(state.doc, hit.base.groupId).map((shape) => shape.id)
+			: [id];
 	if (!isSelected) {
-		state.select({ ...NO_SELECTION, shapeIds: [id] });
+		state.select({ ...NO_SELECTION, shapeIds: together });
 	}
 	let moving = editor().selection.shapeIds;
 	if (pointer.alt) {
 		// Alt + drag leaves the shapes where they are and moves copies of them.
-		const copies = editor()
-			.doc.shapes.filter((shape) => moving.includes(shape.id))
-			.map((shape) => copyOfShape(shape));
+		const originals = editor().doc.shapes.filter((shape) => moving.includes(shape.id));
+		const copies = originals.map((shape) => copyOfShape(shape));
+		const groups = groupsForCopies(editor().doc, originals, copies);
 		state.commit((doc) => {
+			doc.groups.push(...groups);
 			doc.shapes.push(...copies);
 		});
 		moving = copies.map((copy) => copy.id);

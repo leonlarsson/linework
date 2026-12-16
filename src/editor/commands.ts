@@ -1,6 +1,7 @@
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { matrixOfShape, sceneOf } from "#/doc/displayList";
+import { groupsForCopies, membersOf, nextGroupName } from "#/doc/groups";
 import { newId } from "#/doc/ids";
 import {
 	connectedPoints,
@@ -23,7 +24,7 @@ import {
 	transformPoints,
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
-import type { TEase, TPaint, TShape, TTrack } from "#/doc/schema";
+import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
 import { edgeIdsOfSurfaceKey, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds } from "#/lib/math";
 
@@ -231,7 +232,9 @@ export const duplicateSelection = () => {
 		return;
 	}
 	const { copies, copiedTracks } = copiesWithTracks(shapes, state.doc.animation.tracks, 12);
+	const groups = groupsForCopies(state.doc, shapes, copies);
 	state.commit((doc) => {
+		doc.groups.push(...groups);
 		doc.shapes.push(...copies);
 		doc.animation.tracks.push(...copiedTracks);
 	});
@@ -239,7 +242,7 @@ export const duplicateSelection = () => {
 };
 
 /** What Copy took: shapes and their keyframes. Kept in memory, for this tab. */
-let clipboard: { shapes: TShape[]; tracks: TTrack[] } | null = null;
+let clipboard: { shapes: TShape[]; tracks: TTrack[]; from: TDoc } | null = null;
 
 export const hasClipboard = () => clipboard !== null && clipboard.shapes.length > 0;
 
@@ -253,6 +256,7 @@ export const copySelection = () => {
 	clipboard = {
 		shapes,
 		tracks: state.doc.animation.tracks.filter((track) => ids.has(track.shapeId)),
+		from: state.doc,
 	};
 	notify(shapes.length === 1 ? `Copied ${shapes[0].name}` : `Copied ${shapes.length} shapes`);
 };
@@ -273,7 +277,12 @@ export const pasteClipboard = () => {
 	for (const copy of copies) {
 		copy.name = copy.name.replace(/ copy$/, "");
 	}
+	// Judged by the document as it was when copied: what was copied may have been cut since.
+	const groups = groupsForCopies(clipboard.from, clipboard.shapes, copies);
 	state.commit((doc) => {
+		doc.groups.push(
+			...groups.map((group) => ({ ...group, name: group.name.replace(/ copy$/, "") })),
+		);
 		doc.shapes.push(...copies);
 		doc.animation.tracks.push(...copiedTracks);
 	});
@@ -851,6 +860,122 @@ export const renameShape = (shapeId: string, name: string) =>
 	editShape(shapeId, (shape) => {
 		shape.name = name.trim() || shape.name;
 	});
+
+// ---------------------------------------------------------------- groups
+
+/** Whether the selection could become a group, and whether any of it is in one. */
+export const canGroup = () => !editor().selection.editingId && selectedShapes(editor()).length > 0;
+
+export const canUngroup = () =>
+	!editor().selection.editingId && selectedShapes(editor()).some((shape) => shape.groupId !== null);
+
+/** Makes one group of the selected shapes, where the topmost of them is. */
+export const groupSelection = () => {
+	const state = editor();
+	if (!canGroup()) {
+		return;
+	}
+	const ids = new Set(state.selection.shapeIds);
+	const group = { id: newId(), name: nextGroupName(state.doc) };
+	state.commit((doc) => {
+		const picked = doc.shapes.filter((shape) => ids.has(shape.id));
+		const top = doc.shapes.reduce((last, shape, at) => (ids.has(shape.id) ? at : last), -1);
+		const below = doc.shapes.slice(0, top + 1).filter((shape) => !ids.has(shape.id));
+		for (const shape of picked) {
+			shape.groupId = group.id;
+		}
+		doc.groups.push(group);
+		doc.shapes = [...below, ...picked, ...doc.shapes.slice(top + 1)];
+	});
+	state.setGroupUnfolded(group.id, true);
+};
+
+/** Takes apart every group the selection touches: its shapes stay where they are. */
+export const ungroupSelection = () => {
+	const state = editor();
+	const groupIds = new Set(selectedShapes(state).map((shape) => shape.groupId));
+	state.commit((doc) => {
+		for (const shape of doc.shapes) {
+			if (shape.groupId !== null && groupIds.has(shape.groupId)) {
+				shape.groupId = null;
+			}
+		}
+	});
+};
+
+export const renameGroup = (groupId: string, name: string) =>
+	editor().commit((doc) => {
+		const group = doc.groups.find((candidate) => candidate.id === groupId);
+		if (group) {
+			group.name = name.trim() || group.name;
+		}
+	});
+
+const eachInGroup = (groupId: string, recipe: (shape: TShape) => void) =>
+	editor().commit((doc) => {
+		for (const shape of doc.shapes) {
+			if (shape.groupId === groupId) {
+				recipe(shape);
+			}
+		}
+	});
+
+export const setGroupHidden = (groupId: string, isHidden: boolean) =>
+	eachInGroup(groupId, (shape) => {
+		shape.isHidden = isHidden;
+	});
+
+export const setGroupLocked = (groupId: string, isLocked: boolean) =>
+	eachInGroup(groupId, (shape) => {
+		shape.isLocked = isLocked;
+	});
+
+/** Selects a group's shapes. */
+export const selectGroup = (groupId: string, adds = false) => {
+	const state = editor();
+	const ids = membersOf(state.doc, groupId).map((shape) => shape.id);
+	state.select({
+		...NO_SELECTION,
+		shapeIds: adds ? [...new Set([...state.selection.shapeIds, ...ids])] : ids,
+	});
+};
+
+/**
+ * Drops a shape, or a whole group, beside a shape in the layer list: above it (later in the
+ * document) or below. A shape joins the group of the one it lands beside, or leaves its own
+ * when that one is in none; a group lands clear of any other.
+ */
+export const dropInLayers = (
+	what: { shapeId: string } | { groupId: string },
+	besideShapeId: string,
+	side: "above" | "below",
+	/** Beside a group's own row instead of a shape's: clear of that whole group. */
+	clearOfGroup = false,
+) => {
+	editor().commit((doc) => {
+		const moved = doc.shapes.filter((shape) =>
+			"shapeId" in what ? shape.id === what.shapeId : shape.groupId === what.groupId,
+		);
+		const beside = doc.shapes.find((shape) => shape.id === besideShapeId);
+		if (moved.length === 0 || !beside || moved.includes(beside)) {
+			return;
+		}
+		const rest = doc.shapes.filter((shape) => !moved.includes(shape));
+		let at = rest.indexOf(beside) + (side === "above" ? 1 : 0);
+		const besideGroup = beside.groupId;
+		if (besideGroup !== null && (clearOfGroup || "groupId" in what)) {
+			// Past the whole group it would otherwise land inside.
+			const members = rest.filter((shape) => shape.groupId === besideGroup);
+			at =
+				side === "above" ? rest.indexOf(members[members.length - 1]) + 1 : rest.indexOf(members[0]);
+		}
+		if ("shapeId" in what) {
+			moved[0].groupId = clearOfGroup ? null : besideGroup;
+		}
+		rest.splice(at, 0, ...moved);
+		doc.shapes = rest;
+	});
+};
 
 // ---------------------------------------------------------------- animation
 

@@ -18,6 +18,7 @@ import {
 	duplicateSelection,
 	fanSelection,
 	flipSelection,
+	groupSelection,
 	invertSelection,
 	joinShapes,
 	keySelection,
@@ -38,6 +39,7 @@ import {
 	toggleEditing,
 	togglePlaying,
 	turnSelection,
+	ungroupSelection,
 	weldSelection,
 } from "#/editor/commands";
 import { pickFilesToImport } from "#/editor/importing";
@@ -215,6 +217,24 @@ const ObjectMenu = () => {
 	const areLocked = count > 0 && shapes.every((shape) => shape.isLocked);
 	return (
 		<MenuBarMenu label="Object">
+			<MenuItem
+				label="Group"
+				icon="group"
+				shortcut={keys("Mod+G")}
+				disabled={none}
+				onClick={groupSelection}
+			/>
+
+			<MenuItem
+				label="Ungroup"
+				icon="group"
+				shortcut={keys("Mod+Shift+G")}
+				disabled={!shapes.some((shape) => shape.groupId !== null)}
+				onClick={ungroupSelection}
+			/>
+
+			<MenuSeparator />
+
 			<SubMenu label="Arrange" icon="layers" disabled={none}>
 				<MenuItem
 					label="Bring to front"

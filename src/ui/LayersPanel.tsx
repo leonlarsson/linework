@@ -1,15 +1,20 @@
-import { useHotkey } from "@tanstack/react-hotkeys";
+import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { useEffect, useRef, useState } from "react";
 
 import { mainColorOf } from "#/doc/paint";
 import { isShapeAnimated } from "#/doc/pose";
-import type { TShape } from "#/doc/schema";
+import type { TGroup, TShape } from "#/doc/schema";
 import {
 	arrange,
 	deleteSelection,
+	dropInLayers,
 	duplicateSelection,
-	moveShapeTo,
+	groupSelection,
+	renameGroup,
 	renameShape,
+	selectGroup,
+	setGroupHidden,
+	setGroupLocked,
 	setShapeHidden,
 	setShapeLocked,
 } from "#/editor/commands";
@@ -21,10 +26,10 @@ import styles from "./LayersPanel.module.css";
 
 interface ILayerRowProps {
 	shape: TShape;
-	/** Its place in the document's list, bottom first. */
-	index: number;
 	/** How far down the list it is drawn, in px. */
 	top: number;
+	/** Inside a group: drawn a step in. */
+	isInGroup: boolean;
 	isSelected: boolean;
 	isEditing: boolean;
 	isAnimated: boolean;
@@ -35,10 +40,150 @@ interface ILayerRowProps {
 	onDragOver: (side: "above" | "below" | null) => void;
 }
 
+/** What a dragged row carries: a shape's id or a group's. */
+const draggedFrom = (data: string) => {
+	const [kind, id] = data.split(":");
+	if (!id) {
+		return null;
+	}
+	return kind === "group" ? { groupId: id } : kind === "shape" ? { shapeId: id } : null;
+};
+
+interface IGroupRowProps {
+	group: TGroup;
+	/** Its shapes, top first. */
+	members: TShape[];
+	top: number;
+	isUnfolded: boolean;
+	/** Every one of its shapes is selected. */
+	isSelected: boolean;
+	/** Some are. */
+	isPartlySelected: boolean;
+	isRenaming: boolean;
+	onRename: (isRenaming: boolean) => void;
+	dropSide: "above" | "below" | null;
+	onDragOver: (side: "above" | "below" | null) => void;
+}
+
+/** A group's own row: fold it, pick it, name it, hide or lock everything in it. */
+const GroupRow = ({
+	group,
+	members,
+	top,
+	isUnfolded,
+	isSelected,
+	isPartlySelected,
+	isRenaming,
+	onRename,
+	dropSide,
+	onDragOver,
+}: IGroupRowProps) => {
+	const setGroupUnfolded = useEditor((s) => s.setGroupUnfolded);
+	const areHidden = members.every((shape) => shape.isHidden);
+	const areLocked = members.every((shape) => shape.isLocked);
+	return (
+		<div
+			className={styles.row}
+			data-layer-row=""
+			data-group-row=""
+			style={{ top }}
+			data-selected={isSelected || undefined}
+			data-partly-selected={(!isSelected && isPartlySelected) || undefined}
+			data-hidden={areHidden || undefined}
+			data-drop={dropSide ?? undefined}
+			draggable={!isRenaming}
+			onDragStart={(event) => {
+				event.dataTransfer.setData("text/plain", `group:${group.id}`);
+				event.dataTransfer.effectAllowed = "move";
+			}}
+			onDragOver={(event) => {
+				event.preventDefault();
+				const box = event.currentTarget.getBoundingClientRect();
+				onDragOver(event.clientY < box.top + box.height / 2 ? "above" : "below");
+			}}
+			onDragLeave={() => onDragOver(null)}
+			onDrop={(event) => {
+				event.preventDefault();
+				const dragged = draggedFrom(event.dataTransfer.getData("text/plain"));
+				onDragOver(null);
+				if (!dragged || !dropSide || ("groupId" in dragged && dragged.groupId === group.id)) {
+					return;
+				}
+				if (dropSide === "below" && isUnfolded && "shapeId" in dragged) {
+					// Under an open group's row is inside it, on top.
+					dropInLayers(dragged, members[0].id, "above");
+				} else {
+					dropInLayers(dragged, members[0].id, dropSide, true);
+				}
+			}}
+		>
+			<button
+				type="button"
+				className={styles.fold}
+				aria-label={isUnfolded ? `Fold ${group.name}` : `Unfold ${group.name}`}
+				aria-expanded={isUnfolded}
+				onClick={() => setGroupUnfolded(group.id, !isUnfolded)}
+			>
+				<Icon name={isUnfolded ? "chevronDown" : "chevronRight"} size={12} />
+			</button>
+
+			<span className={styles.groupIcon}>
+				<Icon name="folder" size={12} />
+			</span>
+
+			{isRenaming ? (
+				<InlineText
+					label={`Name of ${group.name}`}
+					value={group.name}
+					startsFocused
+					onChange={(name) => renameGroup(group.id, name)}
+					onDone={() => onRename(false)}
+				/>
+			) : (
+				<button
+					type="button"
+					className={styles.name}
+					data-group-name=""
+					onClick={(event) =>
+						selectGroup(group.id, event.shiftKey || event.metaKey || event.ctrlKey)
+					}
+					onDoubleClick={() => onRename(true)}
+				>
+					{group.name}
+				</button>
+			)}
+
+			<span className={styles.count}>{members.length}</span>
+
+			<span className={styles.switches} data-set={areLocked || areHidden || undefined}>
+				<IconButton
+					size="sm"
+					icon={areLocked ? "lock" : "unlock"}
+					label={
+						areLocked ? `Unlock everything in ${group.name}` : `Lock everything in ${group.name}`
+					}
+					isActive={areLocked}
+					onClick={() => setGroupLocked(group.id, !areLocked)}
+				/>
+
+				<IconButton
+					size="sm"
+					icon={areHidden ? "eyeOff" : "eye"}
+					label={
+						areHidden ? `Show everything in ${group.name}` : `Hide everything in ${group.name}`
+					}
+					isActive={areHidden}
+					onClick={() => setGroupHidden(group.id, !areHidden)}
+				/>
+			</span>
+		</div>
+	);
+};
+
 const LayerRow = ({
 	shape,
-	index,
 	top,
+	isInGroup,
 	isSelected,
 	isEditing,
 	isAnimated,
@@ -60,10 +205,11 @@ const LayerRow = ({
 			style={{ top }}
 			data-selected={isSelected || undefined}
 			data-hidden={shape.isHidden || undefined}
+			data-in-group={isInGroup || undefined}
 			data-drop={dropSide ?? undefined}
 			draggable={!isRenaming}
 			onDragStart={(event) => {
-				event.dataTransfer.setData("text/plain", shape.id);
+				event.dataTransfer.setData("text/plain", `shape:${shape.id}`);
 				event.dataTransfer.effectAllowed = "move";
 			}}
 			onDragOver={(event) => {
@@ -74,16 +220,11 @@ const LayerRow = ({
 			onDragLeave={() => onDragOver(null)}
 			onDrop={(event) => {
 				event.preventDefault();
-				const id = event.dataTransfer.getData("text/plain");
-				const state = useEditor.getState();
-				const from = state.doc.shapes.findIndex((candidate) => candidate.id === id);
+				const dragged = draggedFrom(event.dataTransfer.getData("text/plain"));
 				onDragOver(null);
-				if (from < 0 || id === shape.id) {
-					return;
+				if (dragged && dropSide) {
+					dropInLayers(dragged, shape.id, dropSide);
 				}
-				// The list shows the top shape first, so "above" a row is later in the document.
-				const target = dropSide === "above" ? index + 1 : index;
-				moveShapeTo(id, from < target ? target - 1 : target);
 			}}
 		>
 			<span
@@ -153,6 +294,59 @@ const LayerRow = ({
 	);
 };
 
+type TLayerRow =
+	| { kind: "group"; group: TGroup; members: TShape[]; isUnfolded: boolean }
+	| { kind: "shape"; shape: TShape; isInGroup: boolean };
+
+/**
+ * The list's rows, the top one first: a row for each group over the rows of its shapes, which
+ * are left out while it's folded. A search keeps the shapes whose own name has every word, and
+ * everything in a group whose name does, with groups open.
+ */
+const layerRows = (
+	shapes: TShape[],
+	groups: TGroup[],
+	words: string[],
+	unfoldedGroupIds: string[],
+): TLayerRow[] => {
+	const has = (name: string) => {
+		const lowered = name.toLowerCase();
+		return words.every((word) => lowered.includes(word));
+	};
+	const byId = new Map(groups.map((group) => [group.id, group]));
+	const rows: TLayerRow[] = [];
+	for (let at = shapes.length - 1; at >= 0; at -= 1) {
+		const shape = shapes[at];
+		const group = shape.groupId ? byId.get(shape.groupId) : undefined;
+		if (!group) {
+			if (has(shape.name)) {
+				rows.push({ kind: "shape", shape, isInGroup: false });
+			}
+			continue;
+		}
+		// A group's shapes lie together: take them all, top first.
+		const members: TShape[] = [];
+		while (at >= 0 && shapes[at].groupId === group.id) {
+			members.push(shapes[at]);
+			at -= 1;
+		}
+		at += 1;
+		const kept =
+			words.length === 0 || has(group.name) ? members : members.filter((m) => has(m.name));
+		if (kept.length === 0) {
+			continue;
+		}
+		const isUnfolded = words.length > 0 || unfoldedGroupIds.includes(group.id);
+		rows.push({ kind: "group", group, members, isUnfolded });
+		if (isUnfolded) {
+			for (const member of kept) {
+				rows.push({ kind: "shape", shape: member, isInGroup: true });
+			}
+		}
+	}
+	return rows;
+};
+
 /** A row's height, in px: the list draws only the rows in view, so it has to know. */
 const ROW_HEIGHT = 26;
 /** Rows drawn beyond each end of what's in view, so a quick scroll doesn't show a gap. */
@@ -161,6 +355,8 @@ const SPARE_ROWS = 8;
 /** Every shape of the document, the top one first: find, pick, name, hide, lock and reorder them. */
 export const LayersPanel = () => {
 	const shapes = useEditor((s) => s.doc.shapes);
+	const groups = useEditor((s) => s.doc.groups);
+	const unfoldedGroupIds = useEditor((s) => s.unfoldedGroupIds);
 	const animation = useEditor((s) => s.doc.animation);
 	const selection = useEditor((s) => s.selection);
 	const select = useEditor((s) => s.select);
@@ -175,13 +371,8 @@ export const LayersPanel = () => {
 	const count = selection.shapeIds.length;
 
 	const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-	const rows = shapes
-		.map((shape, index) => ({ shape, index }))
-		.filter(({ shape }) => {
-			const name = shape.name.toLowerCase();
-			return words.every((word) => name.includes(word));
-		})
-		.reverse();
+	const rows = layerRows(shapes, groups, words, unfoldedGroupIds);
+	const found = rows.filter((row) => row.kind === "shape").length;
 	const from = Math.max(Math.floor(scroll.top / ROW_HEIGHT) - SPARE_ROWS, 0);
 	const to = Math.min(
 		Math.ceil((scroll.top + scroll.height) / ROW_HEIGHT) + SPARE_ROWS,
@@ -203,21 +394,32 @@ export const LayersPanel = () => {
 		return () => observer.disconnect();
 	}, []);
 
-	// A shape picked on the canvas is brought into view here, so the two never disagree.
+	// A shape picked on the canvas is brought into view here, so the two never disagree: its
+	// group is opened if only part of it was picked, and the list scrolls to its row.
 	const firstSelectedId = selection.shapeIds[0];
 	useEffect(() => {
 		const element = list.current;
-		if (!element || !firstSelectedId) {
+		const state = useEditor.getState();
+		const first = state.doc.shapes.find((shape) => shape.id === firstSelectedId);
+		if (!element || !first) {
 			return;
 		}
-		const shown = useEditor
-			.getState()
-			.doc.shapes.filter((shape) => {
-				const name = shape.name.toLowerCase();
-				return words.every((word) => name.includes(word));
-			})
-			.reverse();
-		const at = shown.findIndex((shape) => shape.id === firstSelectedId);
+		const picked = new Set(state.selection.shapeIds);
+		const groupId = first.groupId;
+		const isWholeGroup =
+			groupId !== null &&
+			state.doc.shapes.every((shape) => shape.groupId !== groupId || picked.has(shape.id));
+		let unfolded = state.unfoldedGroupIds;
+		if (groupId !== null && !isWholeGroup && !unfolded.includes(groupId)) {
+			state.setGroupUnfolded(groupId, true);
+			unfolded = [...unfolded, groupId];
+		}
+		const shown = layerRows(state.doc.shapes, state.doc.groups, words, unfolded);
+		const at = shown.findIndex((row) =>
+			row.kind === "shape"
+				? row.shape.id === firstSelectedId
+				: isWholeGroup && row.group.id === groupId,
+		);
 		if (at < 0) {
 			return;
 		}
@@ -259,6 +461,15 @@ export const LayersPanel = () => {
 
 				<IconButton
 					size="sm"
+					icon="group"
+					label="Group"
+					shortcut={formatForDisplay("Mod+G")}
+					disabled={count === 0}
+					onClick={groupSelection}
+				/>
+
+				<IconButton
+					size="sm"
 					icon="bringForward"
 					label="Bring forward"
 					disabled={count === 0}
@@ -297,7 +508,7 @@ export const LayersPanel = () => {
 						placeholder="Search the layers"
 						value={query}
 						inputRef={search}
-						note={`${rows.length} of ${shapes.length}`}
+						note={`${found} of ${shapes.length}`}
 						onChange={(next) => {
 							setQuery(next);
 							if (list.current) {
@@ -310,8 +521,13 @@ export const LayersPanel = () => {
 						size="sm"
 						icon="check"
 						label="Select every layer found"
-						disabled={words.length === 0 || rows.length === 0}
-						onClick={() => select({ ...NO_SELECTION, shapeIds: rows.map(({ shape }) => shape.id) })}
+						disabled={words.length === 0 || found === 0}
+						onClick={() =>
+							select({
+								...NO_SELECTION,
+								shapeIds: rows.flatMap((row) => (row.kind === "shape" ? [row.shape.id] : [])),
+							})
+						}
 					/>
 				</div>
 			)}
@@ -331,26 +547,48 @@ export const LayersPanel = () => {
 						</p>
 					)}
 
-					{shapes.length > 0 && rows.length === 0 && (
+					{shapes.length > 0 && found === 0 && words.length > 0 && (
 						<p className={styles.empty}>No layer is called that.</p>
 					)}
 
 					<div className={styles.rows} style={{ height: rows.length * ROW_HEIGHT }}>
-						{rows.slice(from, to).map(({ shape, index }, at) => (
-							<LayerRow
-								key={shape.id}
-								shape={shape}
-								index={index}
-								top={(from + at) * ROW_HEIGHT}
-								isSelected={selection.shapeIds.includes(shape.id)}
-								isEditing={selection.editingId === shape.id}
-								isAnimated={isShapeAnimated({ animation }, shape)}
-								isRenaming={renamingId === shape.id}
-								onRename={(isRenaming) => setRenamingId(isRenaming ? shape.id : null)}
-								dropSide={drop?.id === shape.id ? drop.side : null}
-								onDragOver={(side) => setDrop(side ? { id: shape.id, side } : null)}
-							/>
-						))}
+						{rows.slice(from, to).map((row, at) => {
+							const top = (from + at) * ROW_HEIGHT;
+							if (row.kind === "group") {
+								const picked = row.members.filter((shape) => selection.shapeIds.includes(shape.id));
+								return (
+									<GroupRow
+										key={row.group.id}
+										group={row.group}
+										members={row.members}
+										top={top}
+										isUnfolded={row.isUnfolded}
+										isSelected={picked.length === row.members.length}
+										isPartlySelected={picked.length > 0}
+										isRenaming={renamingId === row.group.id}
+										onRename={(isRenaming) => setRenamingId(isRenaming ? row.group.id : null)}
+										dropSide={drop?.id === row.group.id ? drop.side : null}
+										onDragOver={(side) => setDrop(side ? { id: row.group.id, side } : null)}
+									/>
+								);
+							}
+							const { shape } = row;
+							return (
+								<LayerRow
+									key={shape.id}
+									shape={shape}
+									top={top}
+									isInGroup={row.isInGroup}
+									isSelected={selection.shapeIds.includes(shape.id)}
+									isEditing={selection.editingId === shape.id}
+									isAnimated={isShapeAnimated({ animation }, shape)}
+									isRenaming={renamingId === shape.id}
+									onRename={(isRenaming) => setRenamingId(isRenaming ? shape.id : null)}
+									dropSide={drop?.id === shape.id ? drop.side : null}
+									onDragOver={(side) => setDrop(side ? { id: shape.id, side } : null)}
+								/>
+							);
+						})}
 					</div>
 				</div>
 			)}

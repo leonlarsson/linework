@@ -1,6 +1,7 @@
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
 
+import { tidyGroups } from "#/doc/groups";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
 import type { TDoc } from "#/doc/schema";
 import { STARTERS } from "#/doc/starters";
@@ -133,6 +134,8 @@ export interface IEditorState {
 	dialog: TDialog;
 	/** One line about what the tool in hand is doing, for the status bar. */
 	status: string | null;
+	/** The groups shown open in the layer list. Any other is folded to its row. */
+	unfoldedGroupIds: string[];
 
 	commit: (recipe: (doc: Draft<TDoc>) => void, options?: ICommitOptions) => void;
 	/** Ends a run of coalesced commits, so the next one starts a new undo step. */
@@ -156,6 +159,7 @@ export interface IEditorState {
 	setToolOptions: (options: Partial<IToolOptions>) => void;
 	setPreferences: (preferences: Partial<IPreferences>) => void;
 	setDialog: (dialog: TDialog) => void;
+	setGroupUnfolded: (groupId: string, isUnfolded: boolean) => void;
 	setStatus: (status: string | null) => void;
 }
 
@@ -228,10 +232,15 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		},
 		dialog: null,
 		status: null,
+		unfoldedGroupIds: [],
 
 		commit: (recipe, options) => {
 			const { doc, past, coalesceKey, selection } = get();
-			const next = produce(doc, recipe);
+			const next = produce(doc, (draft) => {
+				recipe(draft);
+				// Whatever was done to the shapes, a group's stay together.
+				tidyGroups(draft as TDoc);
+			});
 			if (next === doc) {
 				return;
 			}
@@ -310,6 +319,10 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		setBrush: (brush) => set({ brush: { ...get().brush, ...brush } }),
 		setToolOptions: (options) => set({ toolOptions: { ...get().toolOptions, ...options } }),
 		setPreferences: (preferences) => set({ preferences: { ...get().preferences, ...preferences } }),
+		setGroupUnfolded: (groupId, isUnfolded) => {
+			const others = get().unfoldedGroupIds.filter((id) => id !== groupId);
+			set({ unfoldedGroupIds: isUnfolded ? [...others, groupId] : others });
+		},
 		setDialog: (dialog) => set({ dialog }),
 		setStatus: (status) => {
 			if (get().status !== status) {
