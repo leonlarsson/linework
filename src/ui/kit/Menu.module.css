@@ -176,13 +176,11 @@
 
 .groupLabel {
 	padding: 6px 8px 3px 6px;
-	font-family: var(--font-mono);
-	font-size: 10px;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
+	font-size: 11px;
 	color: var(--text-faint);
 	cursor: default;
 	user-select: none;
+	font-weight: 600;
 }
 
 .separator {
