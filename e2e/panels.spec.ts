@@ -127,10 +127,10 @@ test("a first visit is asked what to make, and the save status follows the work"
 }) => {
 	await openEditor(page, "/", true);
 	const screen = page.getByRole("dialog");
-	await expect(screen).toContainText("A blank artboard");
-	await expect(page.getByRole("button", { name: /A description/ })).toBeDisabled();
+	await expect(screen).toContainText("Templates");
+	await expect(page.getByRole("button", { name: /Generate with AI/ })).toBeDisabled();
 	// Behind the open screen, so not reachable by role.
-	await expect(page.locator("button", { hasText: "No changes" })).toBeVisible();
+	await expect(page.locator("button", { hasText: /^Saved$/ })).toBeVisible();
 
 	// A starter that needs no saving is replaced without a question.
 	await screen.getByRole("button", { name: /Wide/ }).click();
@@ -144,7 +144,7 @@ test("a first visit is asked what to make, and the save status follows the work"
 			doc.name = "Mine";
 		}),
 	);
-	await expect(page.getByRole("button", { name: "Kept in this browser" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Autosaved" })).toBeVisible();
 
 	// Back again later: the work is there, and nobody asks what to make.
 	await page.waitForTimeout(600);
@@ -157,7 +157,7 @@ test("several documents are kept: starting another loses nothing", async ({ page
 	await openEditor(page, "/", true);
 	const screen = page.getByRole("dialog");
 	// A starter that was only looked at leaves nothing behind.
-	await expect(screen).not.toContainText("Your documents");
+	await expect(screen).not.toContainText("Recent");
 	await screen.getByRole("button", { name: /Square/ }).click();
 	await expect(screen).toBeHidden();
 
@@ -183,7 +183,7 @@ test("several documents are kept: starting another loses nothing", async ({ page
 	// Both are listed; the first opens again as it was.
 	await act(page, (s) => s.setDialog("new"));
 	await expect(screen).toContainText("Second");
-	await expect(screen).toContainText("Open now");
+	await expect(screen.locator("[data-open]")).toHaveCount(1);
 	await screen.getByRole("button", { name: /^First/ }).click();
 	await expect.poll(() => read(page, (s) => s.doc.id)).toBe(firstId);
 	expect(await read(page, (s) => [s.doc.name, s.doc.width])).toEqual(["First", 512]);
@@ -195,7 +195,7 @@ test("several documents are kept: starting another loses nothing", async ({ page
 
 	// A copy, then deleting it after a question.
 	await act(page, (s) => s.setDialog("new"));
-	await screen.getByRole("button", { name: "Make a copy of Second" }).click();
+	await screen.getByRole("button", { name: "Duplicate Second" }).click();
 	await expect(screen).toContainText("Second copy");
 	await screen.getByRole("button", { name: "Delete Second copy" }).click();
 	await page.getByRole("button", { name: "Delete it" }).click();

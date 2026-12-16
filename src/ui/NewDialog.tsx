@@ -22,8 +22,8 @@ import { Dialog, Icon, IconButton, type TIconName } from "./kit";
 
 import styles from "./NewDialog.module.css";
 
-const THUMB_WIDTH = 168;
-const THUMB_HEIGHT = 104;
+/** How many times larger than it shows a thumbnail is drawn before it's brought down. */
+const OVERSAMPLING = 3;
 
 /** Artboards to start a blank document on. */
 const SIZES: { name: string; width: number; height: number }[] = [
@@ -36,25 +36,47 @@ const SIZES: { name: string; width: number; height: number }[] = [
 /** The starters that are drawings to take apart; the empty ones are offered as sizes instead. */
 const DRAWINGS = STARTERS.filter((starter) => starter.id !== "blank" && starter.id !== "sprite");
 
-/** A small picture of a document, filled edge to edge. */
+/**
+ * A small picture of a document, filled edge to edge: the middle of a drawing wider or taller
+ * than the card. It's drawn three times as large as it shows and brought down smoothly, since
+ * fine lines and glows drawn straight at thumbnail size come out as blocks.
+ */
 const Thumbnail = ({ doc }: { doc: TDoc }) => {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
-		const ctx = canvas.current?.getContext("2d");
-		if (!ctx) {
-			return;
-		}
-		const ratio = window.devicePixelRatio || 1;
-		// Filled edge to edge: a thumbnail shows the middle of a drawing wider or taller than it.
-		const scale = Math.max(THUMB_WIDTH / doc.width, THUMB_HEIGHT / doc.height) * ratio;
-		const picture = renderToCanvas(buildDisplayList(doc, doc.animation.duration * 0.3), scale);
-		ctx.canvas.width = THUMB_WIDTH * ratio;
-		ctx.canvas.height = THUMB_HEIGHT * ratio;
-		ctx.drawImage(
-			picture,
-			(ctx.canvas.width - picture.width) / 2,
-			(ctx.canvas.height - picture.height) / 2,
-		);
+		// After the screen has opened: a busy drawing takes a moment.
+		const timer = setTimeout(() => {
+			const element = canvas.current;
+			const ctx = element?.getContext("2d");
+			if (!element || !ctx) {
+				return;
+			}
+			const ratio = window.devicePixelRatio || 1;
+			const width = Math.round(element.clientWidth * ratio);
+			const height = Math.round(element.clientHeight * ratio);
+			if (width === 0 || height === 0) {
+				return;
+			}
+			const cover = Math.max(width / doc.width, height / doc.height);
+			const picture = renderToCanvas(
+				buildDisplayList(doc, doc.animation.duration * 0.3),
+				cover * OVERSAMPLING,
+			);
+			element.width = width;
+			element.height = height;
+			ctx.imageSmoothingEnabled = true;
+			ctx.imageSmoothingQuality = "high";
+			const shownWidth = picture.width / OVERSAMPLING;
+			const shownHeight = picture.height / OVERSAMPLING;
+			ctx.drawImage(
+				picture,
+				(width - shownWidth) / 2,
+				(height - shownHeight) / 2,
+				shownWidth,
+				shownHeight,
+			);
+		}, 0);
+		return () => clearTimeout(timer);
 	}, [doc]);
 	return <canvas ref={canvas} className={styles.thumb} />;
 };
@@ -98,11 +120,11 @@ const KeptCard = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 				<span className={`${styles.name} ${styles.inset}`}>
 					<span className={styles.keptName}>{doc.name}</span>
 
-					{kept.isOpen && <span className={styles.later}>Open now</span>}
+					{kept.isOpen && <span className={styles.later}>Open</span>}
 				</span>
 
 				<span className={`${styles.description} ${styles.inset}`}>
-					{count} shape{count === 1 ? "" : "s"}, changed {timeSince(kept.changedAt)}
+					{count} shape{count === 1 ? "" : "s"} · {timeSince(kept.changedAt)}
 				</span>
 			</button>
 
@@ -110,7 +132,7 @@ const KeptCard = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 				<IconButton
 					size="sm"
 					icon="duplicate"
-					label={`Make a copy of ${doc.name}`}
+					label={`Duplicate ${doc.name}`}
 					onClick={() => void duplicateKeptDoc(doc).then(onChange)}
 				/>
 
@@ -158,7 +180,7 @@ const WayIn = ({ icon, name, description, onPick, isComingLater = false }: IWayI
 		<span className={styles.name}>
 			<span>{name}</span>
 
-			{isComingLater && <span className={styles.later}>Coming later</span>}
+			{isComingLater && <span className={styles.later}>Coming soon</span>}
 		</span>
 
 		<span className={styles.description}>{description}</span>
@@ -172,7 +194,6 @@ const WayIn = ({ icon, name, description, onPick, isComingLater = false }: IWayI
 export const NewDialog = () => {
 	const isOpen = useEditor((s) => s.dialog === "new");
 	const setDialog = useEditor((s) => s.setDialog);
-	const docName = useEditor((s) => s.doc.name);
 	const [kept, setKept] = useState<IKeptDoc[]>([]);
 	const readKept = () => void keptDocs().then(setKept);
 	// Read whenever the screen opens: the list is whatever the browser holds now.
@@ -190,15 +211,14 @@ export const NewDialog = () => {
 		<Dialog
 			open={isOpen}
 			onOpenChange={(open) => setDialog(open ? "new" : null)}
-			title={`Start in ${APP_NAME}`}
-			description="Draw with lines, curves and dots, fill what they enclose, and make it move."
-			closeLabel={`Carry on with ${docName}`}
+			title="New document"
+			closeLabel="Close"
 			wide
 		>
 			<div className={styles.screen}>
 				{kept.length > 0 && (
 					<section className={styles.block}>
-						<h3 className={styles.heading}>Your documents, kept in this browser</h3>
+						<h3 className={styles.heading}>Recent</h3>
 
 						<div className={styles.starters}>
 							{kept.map((entry) => (
@@ -219,7 +239,7 @@ export const NewDialog = () => {
 				)}
 
 				<section className={styles.block}>
-					<h3 className={styles.heading}>A blank artboard</h3>
+					<h3 className={styles.heading}>Blank</h3>
 
 					<div className={styles.sizes}>
 						{SIZES.map((size) => (
@@ -251,13 +271,13 @@ export const NewDialog = () => {
 				</section>
 
 				<section className={styles.block}>
-					<h3 className={styles.heading}>From something you have</h3>
+					<h3 className={styles.heading}>Import</h3>
 
 					<div className={styles.ways}>
 						<WayIn
 							icon="upload"
-							name="An SVG or a picture"
-							description="An SVG becomes shapes with points to edit and everything to animate. A picture comes in to trace over. Or copy one anywhere and paste it on the canvas."
+							name="SVG or image"
+							description="SVGs become editable shapes. You can also paste one with Ctrl+V."
 							onPick={() => {
 								close();
 								// Onto an artboard of its own: what's open stays as it is.
@@ -268,8 +288,8 @@ export const NewDialog = () => {
 
 						<WayIn
 							icon="folder"
-							name="A document file"
-							description={`Open a ${APP_NAME} document saved to a file.`}
+							name="Open file"
+							description={`A saved ${APP_NAME} document.`}
 							onPick={() => {
 								close();
 								openDocFromFile();
@@ -278,15 +298,15 @@ export const NewDialog = () => {
 
 						<WayIn
 							icon="sparkles"
-							name="A description"
-							description="Say what you want and have it drawn as shapes you can edit."
+							name="Generate with AI"
+							description="Describe a drawing and get editable shapes."
 							isComingLater
 						/>
 					</div>
 				</section>
 
 				<section className={styles.block}>
-					<h3 className={styles.heading}>A drawing to take apart</h3>
+					<h3 className={styles.heading}>Templates</h3>
 
 					<div className={styles.starters}>
 						{DRAWINGS.map((starter) => (

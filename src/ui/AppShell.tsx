@@ -295,20 +295,18 @@ const SaveStatus = () => {
 		? {
 				icon: "warning" as const,
 				label: "Not saved",
-				detail:
-					"This browser's storage is full or switched off, so closing the tab would lose your changes. Click to save to a file.",
+				detail: "Browser storage is full or disabled. Click to save to a file.",
 			}
 		: isInFile
 			? {
 					icon: "check" as const,
-					label: "No changes",
-					detail: "Nothing has changed since this was opened or saved to a file.",
+					label: "Saved",
+					detail: "No unsaved changes.",
 				}
 			: {
 					icon: "save" as const,
-					label: "Kept in this browser",
-					detail:
-						"Your changes are saved in this browser as you work, and come back when you return. They aren't in a file yet: click to save to one.",
+					label: "Autosaved",
+					detail: "Saved in this browser. Click to save to a file.",
 				};
 	return (
 		<Tooltip label={status.detail}>

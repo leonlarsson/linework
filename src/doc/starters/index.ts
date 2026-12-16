@@ -17,20 +17,19 @@ export const STARTERS: IStarter[] = [
 	{
 		id: "prism",
 		name: "Prism",
-		description: "A cut gem: shaded facets, glows, a halftone, looping effects and keyframes.",
+		description: "Facets, glow and halftone on a looping gem.",
 		create: createPrismDoc,
 	},
 	{
 		id: "kaleidoscope",
 		name: "Kaleidoscope",
-		description: "Three small shapes turned and mirrored around the middle.",
+		description: "Three shapes, mirrored and rotated.",
 		create: createKaleidoscopeDoc,
 	},
 	{
 		id: "neon-street",
 		name: "Neon Street",
-		description:
-			"A wet street at night: neon that flickers, rain, a noodle stall, a passing train.",
+		description: "A rainy street at night with animated neon.",
 		create: createStreetDoc,
 	},
 	{

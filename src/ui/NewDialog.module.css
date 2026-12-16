@@ -103,7 +103,7 @@
 .thumb {
 	display: block;
 	width: 100%;
-	aspect-ratio: 168 / 104;
+	aspect-ratio: 16 / 10;
 	margin-bottom: 6px;
 	background: var(--bg);
 }
