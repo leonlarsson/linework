@@ -229,3 +229,58 @@ test("a link to a starter opens it even when another document was open last", as
 	await act(page, (s) => s.setDialog("new"));
 	await expect(page.getByRole("dialog")).toContainText("Mine");
 });
+
+test("coming back shows the document that was open, and never another one first", async ({
+	page,
+}) => {
+	await openEditor(page, "/template/neon-street");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.name = "Mine";
+		}),
+	);
+	await page.waitForTimeout(700);
+
+	// Watches the page from before the app starts: every frame, and every change to the page,
+	// notes which document's name is on screen and where the artboard is drawn.
+	await page.addInitScript(() => {
+		const seen = { names: [] as string[], views: [] as string[], layerCounts: [] as string[] };
+		Object.assign(globalThis, { __seen: seen });
+		const note = (list: string[], value: string | null | undefined) => {
+			if (value && list[list.length - 1] !== value) {
+				list.push(value);
+			}
+		};
+		const look = () => {
+			note(seen.names, document.querySelector("header button[class*=docName]")?.textContent);
+			note(seen.layerCounts, document.querySelector("[aria-label=Layers] header")?.textContent);
+			const store = (globalThis as { __editorStore?: { getState: () => { view: unknown } } })
+				.__editorStore;
+			if (store && document.querySelector("canvas")) {
+				note(seen.views, JSON.stringify(store.getState().view));
+			}
+		};
+		new MutationObserver(look).observe(document, {
+			childList: true,
+			subtree: true,
+			characterData: true,
+		});
+		const everyFrame = () => {
+			look();
+			requestAnimationFrame(everyFrame);
+		};
+		requestAnimationFrame(everyFrame);
+	});
+	await openEditor(page, "/", true);
+	await page.waitForTimeout(500);
+	const seen = await page.evaluate(
+		() =>
+			(globalThis as unknown as { __seen: Record<"names" | "views" | "layerCounts", string[]> })
+				.__seen,
+	);
+	expect(seen.names).toEqual(["Mine"]);
+	expect(seen.layerCounts).toEqual(["Layers401"]);
+	// The artboard is where it stays from the first frame the canvas exists: no jump.
+	expect(seen.views).toHaveLength(1);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});

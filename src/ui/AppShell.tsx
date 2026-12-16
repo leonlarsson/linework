@@ -30,7 +30,6 @@ import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
-import { fitArtboard } from "#/editor/view";
 import { APP_NAME } from "#/lib/app";
 import { Viewport } from "#/render/Viewport";
 
@@ -403,6 +402,10 @@ export const AppShell = () => {
 	const setPreferences = useEditor((s) => s.setPreferences);
 	// A file held over the canvas: it says it can be let go there.
 	const [isDropping, setDropping] = useState(false);
+	// Whether the document to show is known. Until it is, nothing of the editor is drawn: the
+	// store begins with a starter in it, and showing that for a moment before the document
+	// that was open last would be showing the wrong thing.
+	const [isReady, setReady] = useState(false);
 	useShortcuts();
 	usePlayback();
 
@@ -418,8 +421,9 @@ export const AppShell = () => {
 				// Nothing was open last: ask what to make, over the starter that's open.
 				useEditor.getState().setDialog("new");
 			}
-			fitArtboard();
 			stop = startAutosave();
+			// The canvas mounts now, and fits the artboard to itself before it first draws.
+			setReady(true);
 		});
 		// A paste anywhere but in a text box: an SVG or a picture from outside comes in.
 		const onPaste = (event: ClipboardEvent) => {
@@ -437,10 +441,7 @@ export const AppShell = () => {
 			}
 		};
 		window.addEventListener("paste", onPaste);
-		// The canvas knows its size a frame after it mounts.
-		const request = requestAnimationFrame(() => requestAnimationFrame(fitArtboard));
 		return () => {
-			cancelAnimationFrame(request);
 			window.removeEventListener("paste", onPaste);
 			isGone = true;
 			stop();
@@ -448,6 +449,10 @@ export const AppShell = () => {
 	}, []);
 
 	const hasSide = preferences.showsLayers || preferences.showsInspector;
+	if (!isReady) {
+		// The app's own background, for the few milliseconds the read takes.
+		return <div className={styles.shell} aria-busy="true" />;
+	}
 	return (
 		<TooltipProvider>
 			<div
