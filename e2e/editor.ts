@@ -34,7 +34,7 @@ export const test = base.extend<{ pageErrors: string[] }>({
 export { expect };
 
 /** Open the editor and wait until the canvas is there, sized, and the store with it. */
-export const openEditor = async (page: Page, path = "/") => {
+export const openEditor = async (page: Page, path = "/", keepsFirstScreen = false) => {
 	await page.goto(path);
 	await page.locator("canvas").first().waitFor();
 	await page.waitForFunction(
@@ -42,6 +42,20 @@ export const openEditor = async (page: Page, path = "/") => {
 	);
 	// The artboard is fitted to the canvas two frames after it mounts.
 	await page.waitForTimeout(300);
+	// A browser that has never been here is asked what to make: most tests want the editor.
+	if (!keepsFirstScreen) {
+		const isAsking = await page.evaluate(() => {
+			const state = globalThis.__editorStore.getState();
+			const isOpen = state.dialog !== null;
+			state.setDialog(null);
+			return isOpen;
+		});
+		if (isAsking) {
+			// It fades out, and holds the page until it has.
+			await page.getByRole("dialog").waitFor({ state: "detached" });
+			await page.waitForTimeout(100);
+		}
+	}
 };
 
 /** Read something from the editor's state. */

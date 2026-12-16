@@ -134,6 +134,11 @@ export interface IEditorState {
 	dialog: TDialog;
 	/** One line about what the tool in hand is doing, for the status bar. */
 	status: string | null;
+	/** The document as a file last had it (saved to one, opened from one, or started fresh). */
+	docOnFile: TDoc | null;
+	/** False when the last try to keep the document in this browser failed (storage full or off). */
+	isKeptInBrowser: boolean;
+	setSaved: (saved: Partial<Pick<IEditorState, "docOnFile" | "isKeptInBrowser">>) => void;
 	/** The groups shown open in the layer list. Any other is folded to its row. */
 	unfoldedGroupIds: string[];
 
@@ -233,6 +238,9 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		dialog: null,
 		status: null,
 		unfoldedGroupIds: [],
+		docOnFile: null,
+		isKeptInBrowser: true,
+		setSaved: (saved) => set(saved),
 
 		commit: (recipe, options) => {
 			const { doc, past, coalesceKey, selection } = get();

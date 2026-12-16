@@ -121,3 +121,34 @@ test("the command palette runs commands and finds layers", async ({ page }) => {
 		)
 		.toBe("Karaoke tubes");
 });
+
+test("a first visit is asked what to make, and the save status follows the work", async ({
+	page,
+}) => {
+	await openEditor(page, "/", true);
+	const screen = page.getByRole("dialog");
+	await expect(screen).toContainText("A blank artboard");
+	await expect(page.getByRole("button", { name: /A description/ })).toBeDisabled();
+	// Behind the open screen, so not reachable by role.
+	await expect(page.locator("button", { hasText: "No changes" })).toBeVisible();
+
+	// A starter that needs no saving is replaced without a question.
+	await screen.getByRole("button", { name: /Wide/ }).click();
+	await expect(screen).toBeHidden();
+	expect(await read(page, (s) => [s.doc.width, s.doc.height, s.doc.shapes.length])).toEqual([
+		1280, 720, 0,
+	]);
+
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.name = "Mine";
+		}),
+	);
+	await expect(page.getByRole("button", { name: "Kept in this browser" })).toBeVisible();
+
+	// Back again later: the work is there, and nobody asks what to make.
+	await page.waitForTimeout(600);
+	await openEditor(page, "/", true);
+	expect(await read(page, (s) => s.doc.name)).toBe("Mine");
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});

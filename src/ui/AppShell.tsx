@@ -25,7 +25,7 @@ import {
 	toggleEditing,
 } from "#/editor/commands";
 import { importFiles } from "#/editor/importing";
-import { openStored, startAutosave } from "#/editor/persistence";
+import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
@@ -43,6 +43,7 @@ import {
 	Button,
 	ConfirmDialog,
 	ContextMenu,
+	Icon,
 	IconButton,
 	Kbd,
 	MenuItem,
@@ -50,6 +51,7 @@ import {
 	ResizeHandle,
 	SubMenu,
 	Toaster,
+	Tooltip,
 	TooltipProvider,
 } from "./kit";
 import { LayersPanel } from "./LayersPanel";
@@ -283,6 +285,45 @@ const SIDE_WIDTHS = { min: 240, max: 560 };
 const LAYERS_HEIGHTS = { min: 96, max: 900 };
 const TIMELINE_HEIGHTS = { min: 96, max: 700 };
 
+/** Where the document's latest changes are: in a file, only in this browser, or nowhere. */
+const SaveStatus = () => {
+	const isInFile = useEditor((s) => s.doc === s.docOnFile);
+	const isKeptInBrowser = useEditor((s) => s.isKeptInBrowser);
+	const status = !isKeptInBrowser
+		? {
+				icon: "warning" as const,
+				label: "Not saved",
+				detail:
+					"This browser's storage is full or switched off, so closing the tab would lose your changes. Click to save to a file.",
+			}
+		: isInFile
+			? {
+					icon: "check" as const,
+					label: "No changes",
+					detail: "Nothing has changed since this was opened or saved to a file.",
+				}
+			: {
+					icon: "save" as const,
+					label: "Kept in this browser",
+					detail:
+						"Your changes are saved in this browser as you work, and come back when you return. They aren't in a file yet: click to save to one.",
+				};
+	return (
+		<Tooltip label={status.detail}>
+			<button
+				type="button"
+				className={styles.saveStatus}
+				data-warns={!isKeptInBrowser || undefined}
+				onClick={saveDocToFile}
+			>
+				<Icon name={status.icon} size={12} />
+
+				<span>{status.label}</span>
+			</button>
+		</Tooltip>
+	);
+};
+
 const TopBar = () => {
 	const name = useEditor((s) => s.doc.name);
 	const canUndo = useEditor((s) => s.past.length > 0);
@@ -301,6 +342,8 @@ const TopBar = () => {
 			<AppMenuBar />
 
 			<span className={styles.docName}>{name}</span>
+
+			<SaveStatus />
 
 			<Button size="sm" variant="ghost" icon="search" onClick={() => setDialog("commands")}>
 				<span className={styles.searchLabel}>Search</span>
@@ -330,7 +373,10 @@ export const AppShell = () => {
 	usePlayback();
 
 	useEffect(() => {
-		openStored();
+		if (openStored()) {
+			// A first visit: ask what to make, over the starter that's open.
+			useEditor.getState().setDialog("new");
+		}
 		const stop = startAutosave();
 		// The canvas knows its size a frame after it mounts.
 		const request = requestAnimationFrame(() => requestAnimationFrame(fitArtboard));

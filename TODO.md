@@ -14,9 +14,9 @@ Planned work that has been discussed but not built yet, roughly in order within 
 
 ## Starting and saving
 
-- [ ] **A first screen (owner's idea, 2026-12-16):** opening the app with nothing in progress should ask what to make, not drop into a starter: a blank artboard (with sizes to pick from), a starter, an SVG or picture to bring in and animate, a description for AI to draw from, and what was open last. The New dialog holds part of this today. Later, not now.
+- [ ] **The first screen, next.** A browser that has never been here is asked what to make, and File → New asks the same: a blank artboard in four sizes, an SVG or picture to bring in, a document file, or a drawing to take apart. Still to do: the description for AI to draw from (shown, greyed), what was open lately once several documents are kept, and a custom size.
 - [ ] **Bring in an SVG and animate it, as a way in of its own (owner's idea, 2026-12-16):** importing an SVG and giving it motion works well and is unlike what other tools offer. Give it a place on the first screen and a guided path: drop the file, see its parts as layers, pick effects or let AI propose the motion.
-- [ ] **The saving flow (owner's idea, 2026-12-16):** work is autosaved to this browser, and Save to file writes a file, but nothing says which of those has happened. Design it whole: a save status by the document's name (saved here, saved to a file, changes not in the file), several documents kept in the browser with a way to pick between them, naming on first save, saving back to the same file where the browser allows it, and what closing the tab with unsaved changes says.
+- [ ] **The saving flow, next.** A status by the document's name says where its latest changes are (no changes, kept in this browser, not saved) and saves to a file when clicked. Still to do: several documents kept in the browser with a way to pick between them, naming on first save, saving back to the same file where the browser allows it, and renaming from the top bar.
 
 ## AI
 

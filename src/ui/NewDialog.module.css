@@ -1,49 +1,132 @@
-.list {
+.screen {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.block {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
+}
+
+.heading {
 	margin: 0;
-	padding: 0;
-	list-style: none;
+	color: var(--text-muted);
+	font-size: 11px;
+	font-weight: 600;
 }
 
-.card {
+/* Every choice on this screen is a card to press: the screen's own, not a kit button. */
+.size,
+.way,
+.starter {
+	all: unset;
+	box-sizing: border-box;
 	display: flex;
-	align-items: center;
-	gap: 12px;
-	padding: 8px 12px 8px 8px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--surface-sunken);
-}
-
-.card:hover {
-	border-color: var(--border-strong);
-}
-
-.thumb {
-	flex: none;
-	width: 96px;
-	height: 96px;
-	border-radius: var(--radius-sm);
-	background: var(--bg);
-}
-
-.text {
-	display: flex;
-	flex: 1;
 	flex-direction: column;
 	gap: 3px;
 	min-width: 0;
+	padding: 10px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--surface-sunken);
+	cursor: pointer;
+}
+
+.size:hover,
+.way:hover:not(:disabled),
+.starter:hover {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.size:focus-visible,
+.way:focus-visible,
+.starter:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.way:disabled {
+	cursor: default;
+	opacity: 0.55;
+}
+
+.sizes {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.size {
+	align-items: center;
+	text-align: center;
+}
+
+/* The artboard's proportions, drawn small. */
+.sizeShape {
+	max-width: 56px;
+	height: 40px;
+	margin-bottom: 5px;
+	border: 1px solid var(--text-faint);
+	border-radius: var(--radius-sm);
+}
+
+.size:hover .sizeShape {
+	border-color: var(--accent);
+}
+
+.ways,
+.starters {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+
+.wayIcon {
+	display: grid;
+	margin-bottom: 4px;
+	color: var(--accent);
+}
+
+.starter {
+	padding: 0 0 10px;
+	overflow: hidden;
+}
+
+/* Text under a starter's picture, in from the card's edge. */
+.inset {
+	padding: 0 10px;
+}
+
+.thumb {
+	display: block;
+	width: 100%;
+	aspect-ratio: 168 / 104;
+	margin-bottom: 6px;
+	background: var(--bg);
 }
 
 .name {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	color: var(--text);
 	font-size: 13px;
 	font-weight: 600;
 }
 
+.later {
+	padding: 0 5px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	color: var(--text-muted);
+	font-size: 10px;
+	font-weight: 400;
+}
+
 .description {
 	color: var(--text-muted);
-	line-height: 1.5;
+	line-height: 1.45;
 }

@@ -2,7 +2,6 @@ import { repairDoc } from "#/doc/repair";
 import type { TDoc } from "#/doc/schema";
 import { APP_NAME } from "#/lib/app";
 import { downloadBlob, fileNameOf } from "#/lib/download";
-import { keepOnHotReload } from "#/lib/hot";
 
 import { ask } from "./ask";
 import { editor, type IPreferences, useEditor } from "./store";
@@ -17,11 +16,8 @@ const BACKUP_PREFIX = `${PREFIX}:backup:`;
 /** The file ending of a saved document. */
 export const FILE_ENDING = `.${PREFIX}.json`;
 
-/** The document as it was last saved to a file, opened from one, or started fresh. */
-const saved = keepOnHotReload("persistence-saved", () => ({ onFile: null as TDoc | null }));
-
 /** Whether the document has changes that no file has: replacing it would lose them. */
-export const hasUnsavedChanges = () => editor().doc !== saved.onFile;
+export const hasUnsavedChanges = () => editor().doc !== editor().docOnFile;
 
 /**
  * Opens a document in place of the current one, asking first when that one has changes no
@@ -30,7 +26,7 @@ export const hasUnsavedChanges = () => editor().doc !== saved.onFile;
 export const replaceDoc = (doc: TDoc, then?: () => void) => {
 	const open = () => {
 		editor().openDoc(doc);
-		saved.onFile = doc;
+		editor().setSaved({ docOnFile: doc });
 		fitArtboard();
 		then?.();
 	};
@@ -75,18 +71,19 @@ export const openOnArrival = (doc: TDoc) => {
 
 /**
  * Opens what this browser was last working on. A stored document that can't be read is never
- * thrown away: it's kept under a backup key and the user is told.
+ * thrown away: it's kept under a backup key and the user is told. Returns whether this is a
+ * first visit: nothing stored, and no link asking for a document.
  */
 export const openStored = () => {
 	const asked = arrival.doc;
 	arrival.doc = null;
 	const stored = read(DOC_KEY);
 	// The starter a new browser opens with needs no saving.
-	saved.onFile = stored === null ? editor().doc : null;
+	editor().setSaved({ docOnFile: stored === null ? editor().doc : null });
 	if (asked) {
 		// A link to a starter opens it without asking: whoever follows one wants what it shows.
 		editor().openDoc(asked);
-		saved.onFile = asked;
+		editor().setSaved({ docOnFile: asked });
 	} else if (stored !== null) {
 		let doc: TDoc | null = null;
 		try {
@@ -120,6 +117,7 @@ export const openStored = () => {
 	} catch {
 		// Unreadable preferences: the defaults do.
 	}
+	return stored === null && !asked;
 };
 
 /** Keeps the document and the preferences in this browser as they change. Returns how to stop. */
@@ -131,6 +129,9 @@ export const startAutosave = () => {
 		const { doc, preferences } = editor();
 		const saved = write(DOC_KEY, JSON.stringify(doc));
 		write(PREFERENCES_KEY, JSON.stringify(preferences));
+		if (saved !== editor().isKeptInBrowser) {
+			editor().setSaved({ isKeptInBrowser: saved });
+		}
 		if (!saved && !hasWarned) {
 			hasWarned = true;
 			notify(
@@ -159,7 +160,7 @@ export const startAutosave = () => {
 
 export const saveDocToFile = () => {
 	const { doc } = editor();
-	saved.onFile = doc;
+	editor().setSaved({ docOnFile: doc });
 	downloadBlob(
 		new Blob([JSON.stringify(doc, null, "\t")], { type: "application/json" }),
 		`${fileNameOf(doc.name)}${FILE_ENDING}`,
