@@ -54,6 +54,12 @@ const StartChapter = () => (
 			</p>
 
 			<p>
+				A click takes the top shape. To reach one it covers, hold <Kbd>Alt</Kbd> and click again:
+				each click goes one deeper. <Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the keyboard, and
+				a right-click lists everything under the pointer by name.
+			</p>
+
+			<p>
 				Drag a panel's edge to resize it, and double-click the edge to put it back. The layers and
 				the timeline fold to their top bars with the arrow at the end of each.
 			</p>

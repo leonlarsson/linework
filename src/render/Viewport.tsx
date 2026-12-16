@@ -2,6 +2,7 @@ import { useKeyHold } from "@tanstack/react-hotkeys";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from "react";
 
 import { buildDisplayList } from "#/doc/displayList";
+import { pointerOnCanvas } from "#/editor/pointer";
 import { type IView, toDoc, useEditor } from "#/editor/store";
 import { onRedrawRequest, toolOverlay } from "#/editor/toolOverlay";
 import { toolOf } from "#/editor/tools";
@@ -183,9 +184,11 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 	const pointerOf = (event: ReactPointerEvent<HTMLCanvasElement>, clickCount = 1): IPointer => {
 		const box = event.currentTarget.getBoundingClientRect();
 		const screen: TVec = [event.clientX - box.left, event.clientY - box.top];
+		const doc = toDoc(useEditor.getState().view, screen);
+		pointerOnCanvas.doc = doc;
 		return {
 			screen,
-			doc: toDoc(useEditor.getState().view, screen),
+			doc,
 			shift: event.shiftKey,
 			alt: event.altKey,
 			mod: event.ctrlKey || event.metaKey,
@@ -266,6 +269,11 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 				onPointerCancel={onPointerUp}
 				onContextMenu={(event) => {
 					event.preventDefault();
+					const box = event.currentTarget.getBoundingClientRect();
+					pointerOnCanvas.doc = toDoc(useEditor.getState().view, [
+						event.clientX - box.left,
+						event.clientY - box.top,
+					]);
 					onContextMenu({ x: event.clientX, y: event.clientY });
 				}}
 			/>

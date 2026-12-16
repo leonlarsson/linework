@@ -147,6 +147,12 @@ export const shapeAt = (scene: IScene, at: TVec, reach: number): IPosedShape | n
 	return null;
 };
 
+/** Every shape at a document point that can be picked, the top one first. */
+export const shapesAt = (scene: IScene, at: TVec, reach: number): IPosedShape[] =>
+	scene.shapes
+		.filter((posed) => !posed.base.isHidden && !posed.base.isLocked && isOnShape(posed, at, reach))
+		.reverse();
+
 /** The box around a shape on the page, all its symmetry's copies included. */
 export const boundsOfShape = (posed: IPosedShape): IBounds => {
 	const local = localBoundsOf(posed.shape);

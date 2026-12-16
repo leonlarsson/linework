@@ -108,3 +108,90 @@ test("the street starter comes in groups", async ({ page }) => {
 	await page.getByLabel("Search the layers").fill("karaoke");
 	await expect(page.locator("[data-group-row]").first()).toContainText("Karaoke");
 });
+
+test("what's under another shape is reached by Alt+click, keys and the right-click menu", async ({
+	page,
+}) => {
+	await openEditor(page);
+	// Three squares on top of each other.
+	await act(page, (s) =>
+		s.openDoc({
+			...s.doc,
+			groups: [],
+			animation: { ...s.doc.animation, tracks: [] },
+			shapes: ["Bottom", "Middle", "Top"].map((name) => ({
+				...s.doc.shapes[0],
+				id: name,
+				name,
+				groupId: null,
+				isHidden: false,
+				isLocked: false,
+				effects: [],
+				symmetry: { ...s.doc.shapes[0].symmetry, enabled: false },
+				transform: { ...s.doc.shapes[0].transform, x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+				origin: [0, 0] as [number, number],
+				fill: { kind: "solid" as const, color: "#ff0000" },
+				surfaces: {},
+				points: [
+					{ id: "a", x: 40, y: 40, isDot: false },
+					{ id: "b", x: 140, y: 40, isDot: false },
+					{ id: "c", x: 140, y: 140, isDot: false },
+					{ id: "d", x: 40, y: 140, isDot: false },
+				],
+				edges: [
+					["a", "b"],
+					["b", "c"],
+					["c", "d"],
+					["d", "a"],
+				].map(([a, b]) => ({
+					...s.doc.shapes[0].edges[0],
+					id: a + b,
+					a,
+					b,
+					handleA: null,
+					handleB: null,
+				})),
+			})),
+		}),
+	);
+	await page.keyboard.press("v");
+	const at = await onCanvas(page, [90, 90]);
+	const selected = () => read(page, (s) => s.selection.shapeIds);
+	await page.mouse.click(at.x, at.y);
+	expect(await selected()).toEqual(["Top"]);
+
+	await page.keyboard.down("Alt");
+	await page.mouse.click(at.x, at.y);
+	expect(await selected()).toEqual(["Middle"]);
+	await page.mouse.click(at.x, at.y);
+	expect(await selected()).toEqual(["Bottom"]);
+	await page.mouse.click(at.x, at.y);
+	expect(await selected()).toEqual(["Top"]);
+	// Nothing was copied by clicking.
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(3);
+
+	// Alt + drag still moves a copy.
+	await page.mouse.move(at.x, at.y);
+	await page.mouse.down();
+	await page.mouse.move(at.x + 40, at.y + 10, { steps: 4 });
+	await page.mouse.up();
+	await page.keyboard.up("Alt");
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(4);
+	await page.keyboard.press("Control+z");
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(3);
+
+	// Long enough after the last click that this one isn't the second of a double click.
+	await page.waitForTimeout(700);
+	await page.mouse.click(at.x, at.y);
+	await page.keyboard.press("[");
+	expect(await selected()).toEqual(["Middle"]);
+	await page.keyboard.press("]");
+	expect(await selected()).toEqual(["Top"]);
+
+	await page.waitForTimeout(700);
+	await page.mouse.click(at.x, at.y, { button: "right" });
+	await page.getByRole("menuitem", { name: "Select under the pointer" }).click();
+	await page.getByRole("menuitem", { name: "Bottom" }).click();
+	expect(await selected()).toEqual(["Bottom"]);
+});

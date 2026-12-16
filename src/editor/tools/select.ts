@@ -12,8 +12,9 @@ import {
 } from "#/lib/math";
 
 import { valueAt, writeAnimated } from "../animate";
+import { selectUnderPointer } from "../commands";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
-import { boundsOfShape, shapeAt } from "../hitTest";
+import { boundsOfShape, shapeAt, shapesAt } from "../hitTest";
 import { editor, NO_SELECTION, shapeById } from "../store";
 import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
 
@@ -31,7 +32,17 @@ interface IStart {
 }
 
 type TDrag =
-	| { kind: "move"; from: TVec; starts: Map<string, IStart>; hasMoved: boolean; key: string }
+	| {
+			kind: "move";
+			from: TVec;
+			starts: Map<string, IStart>;
+			hasMoved: boolean;
+			key: string;
+			/** Alt is held: moving drags copies, and letting go without moving picks what's under. */
+			isAlt: boolean;
+			/** The press itself changed the selection, so letting go doesn't go deeper yet. */
+			hasPicked: boolean;
+	  }
 	| {
 			kind: "resize";
 			handle: TGizmoHandle;
@@ -146,8 +157,9 @@ const onDown = (pointer: IPointer) => {
 		return;
 	}
 	const id = hit.base.id;
-	if (pointer.clickCount >= 2) {
-		// Double click: into the shape, to work on its points.
+	if (pointer.clickCount >= 2 && !pointer.alt) {
+		// Double click: into the shape, to work on its points. Not with Alt, which is clicked
+		// again and again to go deeper.
 		state.select({ ...NO_SELECTION, shapeIds: [id], editingId: id });
 		state.setTool("edit");
 		drag = null;
@@ -173,23 +185,41 @@ const onDown = (pointer: IPointer) => {
 		hit.base.groupId !== null && !pointer.mod
 			? membersOf(state.doc, hit.base.groupId).map((shape) => shape.id)
 			: [id];
-	if (!isSelected) {
+	// With Alt, a selected shape under the pointer stays selected though another covers it.
+	const keeps =
+		isSelected ||
+		(pointer.alt &&
+			shapesAt(sceneNow(), pointer.doc, pickReach()).some((posed) =>
+				state.selection.shapeIds.includes(posed.base.id),
+			));
+	if (!keeps) {
 		state.select({ ...NO_SELECTION, shapeIds: together });
 	}
-	let moving = editor().selection.shapeIds;
-	if (pointer.alt) {
-		// Alt + drag leaves the shapes where they are and moves copies of them.
-		const originals = editor().doc.shapes.filter((shape) => moving.includes(shape.id));
-		const copies = originals.map((shape) => copyOfShape(shape));
-		const groups = groupsForCopies(editor().doc, originals, copies);
-		state.commit((doc) => {
-			doc.groups.push(...groups);
-			doc.shapes.push(...copies);
-		});
-		moving = copies.map((copy) => copy.id);
-		state.select({ ...NO_SELECTION, shapeIds: moving });
-	}
-	drag = { kind: "move", from: pointer.doc, starts: startsOf(moving), hasMoved: false, key };
+	drag = {
+		kind: "move",
+		from: pointer.doc,
+		starts: startsOf(editor().selection.shapeIds),
+		hasMoved: false,
+		key,
+		isAlt: pointer.alt,
+		hasPicked: !keeps,
+	};
+};
+
+/** Alt + drag leaves the shapes where they are and moves copies of them. */
+const copyToMove = () => {
+	const state = editor();
+	const moving = state.selection.shapeIds;
+	const originals = state.doc.shapes.filter((shape) => moving.includes(shape.id));
+	const copies = originals.map((shape) => copyOfShape(shape));
+	const groups = groupsForCopies(state.doc, originals, copies);
+	state.commit((doc) => {
+		doc.groups.push(...groups);
+		doc.shapes.push(...copies);
+	});
+	const ids = copies.map((copy) => copy.id);
+	state.select({ ...NO_SELECTION, shapeIds: ids });
+	return startsOf(ids);
 };
 
 const hover = (pointer: IPointer) => {
@@ -216,6 +246,9 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			let dy = pointer.doc[1] - drag.from[1];
 			if (!drag.hasMoved && Math.hypot(dx, dy) * state.view.zoom < 3) {
 				return;
+			}
+			if (!drag.hasMoved && drag.isAlt) {
+				drag.starts = copyToMove();
 			}
 			drag.hasMoved = true;
 			if (pointer.shift) {
@@ -335,6 +368,13 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 };
 
 const onUp = () => {
+	if (drag?.kind === "move" && drag.isAlt && !drag.hasMoved && !drag.hasPicked) {
+		// Alt + click where something is selected: the next shape below it.
+		selectUnderPointer(1);
+		drag = null;
+		clearOverlay();
+		return;
+	}
 	drag = null;
 	clearOverlay();
 	editor().endCoalescing();
@@ -345,7 +385,7 @@ export const selectTool: ITool = {
 	id: "select",
 	name: "Select",
 	key: "V",
-	hint: "Click a shape to select it, drag to move. Shift adds, Alt drags a copy. Double-click to edit its points.",
+	hint: "Click a shape to select it, drag to move. Shift adds, Alt drags a copy, Alt+click takes what's underneath. Double-click to edit its points.",
 	cursor: "default",
 	onDown,
 	onMove,

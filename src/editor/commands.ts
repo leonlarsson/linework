@@ -29,11 +29,12 @@ import { edgeIdsOfSurfaceKey, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
-import { boundsOfShape, boundsOfShapes } from "./hitTest";
+import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
+import { pointerOnCanvas } from "./pointer";
 import { editedShape, editor, NO_SELECTION, selectedShapes, shapeById } from "./store";
 import { notify } from "./toasts";
 import { pointsOfSelection } from "./tools/edit";
-import { editShape } from "./tools/shared";
+import { editShape, pickReach } from "./tools/shared";
 
 /**
  * What the menus, the keys and the buttons do. Each command works on the store as it is now,
@@ -860,6 +861,34 @@ export const renameShape = (shapeId: string, name: string) =>
 	editShape(shapeId, (shape) => {
 		shape.name = name.trim() || shape.name;
 	});
+
+// ---------------------------------------------------------------- what's underneath
+
+/** The shapes under the pointer that can be picked, the top one first. */
+export const shapesUnderPointer = () => {
+	const { doc, time } = editor();
+	const at = pointerOnCanvas.doc;
+	return at ? shapesAt(sceneOf(doc, time), at, pickReach()).map((posed) => posed.base) : [];
+};
+
+/**
+ * Selects the next shape under the pointer: one deeper than the selected one (or one back
+ * up), going round. A click takes the top shape; this reaches what it covers.
+ */
+export const selectUnderPointer = (step: 1 | -1) => {
+	const state = editor();
+	if (state.selection.editingId) {
+		return;
+	}
+	const under = shapesUnderPointer();
+	if (under.length === 0) {
+		return;
+	}
+	const now = under.findIndex((shape) => state.selection.shapeIds.includes(shape.id));
+	const next = now < 0 ? 0 : (now + step + under.length) % under.length;
+	state.select({ ...NO_SELECTION, shapeIds: [under[next].id] });
+	state.setStatus(`${under[next].name}: ${next + 1} of ${under.length} under the pointer`);
+};
 
 // ---------------------------------------------------------------- groups
 

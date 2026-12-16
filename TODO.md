@@ -32,17 +32,14 @@ Planned work that has been discussed but not built yet, roughly in order within 
 
 ## Selecting
 
-On a par with the professional drawing and motion tools. A click takes the top shape today, and nothing reaches what's under it.
+On a par with the professional drawing and motion tools. Reaching what's under another shape is done: Alt+click goes one deeper each time, `[` and `]` step down and up through what's under the pointer, the right-click menu lists it by name, and the shape a click would take is outlined under the pointer.
 
-- [ ] **Click through.** Alt+click the same spot to take the next shape below, and again to go deeper, wrapping back to the top. Keys for "next shape below" and "next shape above" in the stack.
-- [ ] **A list of what's under the pointer.** Right-click on the canvas lists every shape there by name, top first, to pick from; hovering a name outlines that shape.
-- [ ] **A right-click menu on the canvas at all**, with the commands that apply to what was clicked.
-- [ ] **Work inside a group only.** Double-click a group to step in: everything else dims and can't be picked until you step out. Needs groups first.
+- [ ] **Outline a shape from the right-click list** while its name is under the pointer, before picking it.
+- [ ] **Work inside a group only.** Double-click a group to step in: everything else dims and can't be picked until you step out.
 - [ ] **An outline view.** Fills off, every path a thin line, so anything can be clicked by its edge whatever covered it.
 - [ ] **Lock and hide by key**, for the selection and for everything but the selection, with one key each to unlock all and show all.
 - [ ] **Solo.** Show only the selected shapes, and switch back.
 - [ ] **Select by what shapes share**: the same fill, stroke, glow or effect as the selected one.
-- [ ] **Hover feedback.** Outline the shape a click would take before clicking, so a miss is seen before it's made.
 
 ## Canvas
 

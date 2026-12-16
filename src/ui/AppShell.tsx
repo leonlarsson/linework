@@ -20,12 +20,13 @@ import {
 	selectAllSurfaces,
 	selectConnected,
 	shadeSelectionAsFacets,
+	shapesUnderPointer,
 	subdivideSelection,
 	toggleEditing,
 } from "#/editor/commands";
 import { importFiles } from "#/editor/importing";
 import { openStored, startAutosave } from "#/editor/persistence";
-import { PANEL_SIZES, useEditor } from "#/editor/store";
+import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
 import { fitArtboard } from "#/editor/view";
@@ -47,6 +48,7 @@ import {
 	MenuItem,
 	MenuSeparator,
 	ResizeHandle,
+	SubMenu,
 	Toaster,
 	TooltipProvider,
 } from "./kit";
@@ -85,7 +87,11 @@ const CanvasMenu = ({
 	const isEditing = useEditor((s) => s.selection.editingId !== null);
 	const pointCount = useEditor((s) => s.selection.pointIds.length);
 	const surfaceCount = useEditor((s) => s.selection.surfaceKeys.length);
+	const selectedIds = useEditor((s) => s.selection.shapeIds);
+	const select = useEditor((s) => s.select);
 	const none = count === 0;
+	// Read when the menu opens: the pointer is on the menu after that.
+	const under = at ? shapesUnderPointer() : [];
 	return (
 		<ContextMenu at={at} onClose={onClose}>
 			{isEditing ? (
@@ -146,6 +152,19 @@ const CanvasMenu = ({
 				</>
 			) : (
 				<>
+					<SubMenu label="Select under the pointer" icon="layers" disabled={under.length === 0}>
+						{under.map((shape) => (
+							<MenuItem
+								key={shape.id}
+								label={shape.name}
+								icon={selectedIds.includes(shape.id) ? "check" : undefined}
+								onClick={() => select({ ...NO_SELECTION, shapeIds: [shape.id] })}
+							/>
+						))}
+					</SubMenu>
+
+					<MenuSeparator />
+
 					<MenuItem
 						label="Edit points"
 						icon="edit"

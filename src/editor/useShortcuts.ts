@@ -19,6 +19,7 @@ import {
 	pasteClipboard,
 	selectAll,
 	selectConnected,
+	selectUnderPointer,
 	splitShapes,
 	stepFrame,
 	subdivideSelection,
@@ -196,6 +197,16 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Shift+ArrowDown",
 		callback: step(0, 10),
 		options: { meta: { name: "Nudge down, ten times as far", group: "Move" } },
+	},
+	{
+		hotkey: "[",
+		callback: () => selectUnderPointer(1),
+		options: { meta: { name: "Select the next shape below, under the pointer", group: "Select" } },
+	},
+	{
+		hotkey: "]",
+		callback: () => selectUnderPointer(-1),
+		options: { meta: { name: "Select the next shape above, under the pointer", group: "Select" } },
 	},
 	{
 		hotkey: "Mod+G",
