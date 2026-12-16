@@ -1,13 +1,12 @@
 import { newId } from "#/doc/ids";
 import { rectShape } from "#/doc/makers";
 import { mainColorOf } from "#/doc/paint";
-import { repairDoc } from "#/doc/repair";
 import type { TShape } from "#/doc/schema";
 import { svgInText } from "#/doc/svgText";
 
 import { isOwnCopy } from "./commands";
 import { shapesFromSvg } from "./importSvg";
-import { FILE_ENDING, replaceDoc } from "./persistence";
+import { FILE_ENDING, openDocFile } from "./persistence";
 import { editor, NO_SELECTION } from "./store";
 import { notify } from "./toasts";
 import { toolOf } from "./tools";
@@ -179,21 +178,6 @@ const importPicture = async (file: File) => {
 		"Move and resize it like any shape. To trace over it, lower its opacity and lock it in the layers.",
 		"success",
 	);
-};
-
-const openDocFile = async (file: File) => {
-	let doc = null;
-	try {
-		doc = repairDoc(JSON.parse(await file.text()));
-	} catch {
-		doc = null;
-	}
-	if (!doc) {
-		notify(`${file.name} isn't a document`, "Nothing was changed.", "error");
-		return;
-	}
-	const opened = doc;
-	replaceDoc(opened, () => notify(`Opened ${opened.name}`));
 };
 
 /** Brings files in, each by what it is. */

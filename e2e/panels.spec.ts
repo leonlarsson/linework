@@ -152,3 +152,80 @@ test("a first visit is asked what to make, and the save status follows the work"
 	expect(await read(page, (s) => s.doc.name)).toBe("Mine");
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("several documents are kept: starting another loses nothing", async ({ page }) => {
+	await openEditor(page, "/", true);
+	const screen = page.getByRole("dialog");
+	// A starter that was only looked at leaves nothing behind.
+	await expect(screen).not.toContainText("Your documents");
+	await screen.getByRole("button", { name: /Square/ }).click();
+	await expect(screen).toBeHidden();
+
+	// Named from the top bar, and changed: it's kept.
+	await page.getByRole("button", { name: "Untitled" }).click();
+	await page.getByLabel("The document's name").fill("First");
+	await page.getByLabel("The document's name").press("Enter");
+	await expect.poll(() => read(page, (s) => s.doc.name)).toBe("First");
+	const firstId = await read(page, (s) => s.doc.id);
+
+	// Another one is started over it, with no question asked.
+	await act(page, (s) => s.setDialog("new"));
+	await expect(screen).toContainText("First");
+	await screen.getByRole("button", { name: /Wide/ }).click();
+	await expect(screen).toBeHidden();
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.name = "Second";
+		}),
+	);
+	expect(await read(page, (s) => s.doc.id)).not.toBe(firstId);
+
+	// Both are listed; the first opens again as it was.
+	await act(page, (s) => s.setDialog("new"));
+	await expect(screen).toContainText("Second");
+	await expect(screen).toContainText("Open now");
+	await screen.getByRole("button", { name: /^First/ }).click();
+	await expect.poll(() => read(page, (s) => s.doc.id)).toBe(firstId);
+	expect(await read(page, (s) => [s.doc.name, s.doc.width])).toEqual(["First", 512]);
+
+	// Coming back later opens what was open last.
+	await page.waitForTimeout(600);
+	await openEditor(page, "/", true);
+	expect(await read(page, (s) => s.doc.name)).toBe("First");
+
+	// A copy, then deleting it after a question.
+	await act(page, (s) => s.setDialog("new"));
+	await screen.getByRole("button", { name: "Make a copy of Second" }).click();
+	await expect(screen).toContainText("Second copy");
+	await screen.getByRole("button", { name: "Delete Second copy" }).click();
+	await page.getByRole("button", { name: "Delete it" }).click();
+	await expect(screen).not.toContainText("Second copy");
+	await expect(screen).toContainText("Second");
+});
+
+test("a document from before there were several is moved into its own slot", async ({ page }) => {
+	await openEditor(page);
+	const old = await read(page, (s) => ({ ...s.doc, id: "from-before", name: "From before" }));
+	await page.evaluate((doc) => {
+		localStorage.setItem("linework:document", JSON.stringify(doc));
+	}, old);
+	await openEditor(page, "/", true);
+	expect(await read(page, (s) => s.doc.name)).toBe("From before");
+	expect(await page.evaluate(() => localStorage.getItem("linework:document"))).toBe(null);
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a link to a starter opens it even when another document was open last", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.name = "Mine";
+		}),
+	);
+	await page.waitForTimeout(600);
+	await openEditor(page, "/template/kaleidoscope");
+	expect(await read(page, (s) => s.doc.name)).toBe("Kaleidoscope");
+	// And the one from before is still kept.
+	await act(page, (s) => s.setDialog("new"));
+	await expect(page.getByRole("dialog")).toContainText("Mine");
+});

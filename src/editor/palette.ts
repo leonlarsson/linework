@@ -1,7 +1,7 @@
 import { STARTERS } from "#/doc/starters";
 
 import { pickFilesToImport } from "./importing";
-import { replaceDoc } from "./persistence";
+import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
 import { type ICommand, shortcutCommands } from "./useShortcuts";
 
@@ -39,7 +39,7 @@ const withoutKeys = (): ICommand[] => [
 		(starter): ICommand => ({
 			name: `New from ${starter.name}`,
 			group: "Starter",
-			run: () => replaceDoc(starter.create()),
+			run: () => void startDoc(starter.create(), { isFresh: true }),
 		}),
 	),
 ];

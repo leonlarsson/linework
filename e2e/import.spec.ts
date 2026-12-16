@@ -249,8 +249,7 @@ test("a path of several pieces splits into a shape for each, and a saved documen
 	const chooser = page.waitForEvent("filechooser");
 	await page.keyboard.press("Control+o");
 	await (await chooser).setFiles(path);
-	// The blank document was never saved, so the app asks before replacing it.
-	await page.getByRole("button", { name: "Replace it" }).click();
+	// No question: the document in hand stays kept in the browser.
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
 });
 

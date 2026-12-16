@@ -46,6 +46,7 @@ import {
 	ContextMenu,
 	Icon,
 	IconButton,
+	InlineText,
 	Kbd,
 	MenuItem,
 	MenuSeparator,
@@ -328,6 +329,8 @@ const SaveStatus = () => {
 
 const TopBar = () => {
 	const name = useEditor((s) => s.doc.name);
+	const commit = useEditor((s) => s.commit);
+	const [isRenaming, setRenaming] = useState(false);
 	const canUndo = useEditor((s) => s.past.length > 0);
 	const canRedo = useEditor((s) => s.future.length > 0);
 	const undo = useEditor((s) => s.undo);
@@ -343,7 +346,36 @@ const TopBar = () => {
 
 			<AppMenuBar />
 
-			<span className={styles.docName}>{name}</span>
+			<span className={styles.docName}>
+				{isRenaming ? (
+					<span className={styles.docNameBox}>
+						<InlineText
+							label="The document's name"
+							value={name}
+							startsFocused
+							onChange={(next) =>
+								commit(
+									(doc) => {
+										doc.name = next.trim() || doc.name;
+									},
+									{ coalesce: "document-name" },
+								)
+							}
+							onDone={() => setRenaming(false)}
+						/>
+					</span>
+				) : (
+					<Tooltip label="Rename the document">
+						<button
+							type="button"
+							className={styles.docNameButton}
+							onClick={() => setRenaming(true)}
+						>
+							{name}
+						</button>
+					</Tooltip>
+				)}
+			</span>
 
 			<SaveStatus />
 
@@ -375,11 +407,20 @@ export const AppShell = () => {
 	usePlayback();
 
 	useEffect(() => {
-		if (openStored()) {
-			// A first visit: ask what to make, over the starter that's open.
-			useEditor.getState().setDialog("new");
-		}
-		const stop = startAutosave();
+		// Kept documents are read in a moment; nothing is saved until the open one is known.
+		let stop = () => {};
+		let isGone = false;
+		void openStored().then((asksWhatToMake) => {
+			if (isGone) {
+				return;
+			}
+			if (asksWhatToMake) {
+				// Nothing was open last: ask what to make, over the starter that's open.
+				useEditor.getState().setDialog("new");
+			}
+			fitArtboard();
+			stop = startAutosave();
+		});
 		// A paste anywhere but in a text box: an SVG or a picture from outside comes in.
 		const onPaste = (event: ClipboardEvent) => {
 			const target = event.target;
@@ -401,6 +442,7 @@ export const AppShell = () => {
 		return () => {
 			cancelAnimationFrame(request);
 			window.removeEventListener("paste", onPaste);
+			isGone = true;
 			stop();
 		};
 	}, []);

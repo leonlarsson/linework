@@ -1,15 +1,24 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { buildDisplayList } from "#/doc/displayList";
 import { newDoc } from "#/doc/makers";
+import type { TDoc } from "#/doc/schema";
 import { type IStarter, STARTERS } from "#/doc/starters";
 import { pickFilesToImport } from "#/editor/importing";
-import { hasUnsavedChanges, openDocFromFile, replaceDoc } from "#/editor/persistence";
+import {
+	deleteKeptDoc,
+	duplicateKeptDoc,
+	type IKeptDoc,
+	keptDocs,
+	openDocFromFile,
+	openKeptDoc,
+	startDoc,
+} from "#/editor/persistence";
 import { useEditor } from "#/editor/store";
 import { APP_NAME } from "#/lib/app";
 import { renderToCanvas } from "#/render/drawCanvas";
 
-import { Dialog, Icon, type TIconName } from "./kit";
+import { Dialog, Icon, IconButton, type TIconName } from "./kit";
 
 import styles from "./NewDialog.module.css";
 
@@ -27,14 +36,14 @@ const SIZES: { name: string; width: number; height: number }[] = [
 /** The starters that are drawings to take apart; the empty ones are offered as sizes instead. */
 const DRAWINGS = STARTERS.filter((starter) => starter.id !== "blank" && starter.id !== "sprite");
 
-const StarterCard = ({ starter, onPick }: { starter: IStarter; onPick: () => void }) => {
+/** A small picture of a document, filled edge to edge. */
+const Thumbnail = ({ doc }: { doc: TDoc }) => {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
 		const ctx = canvas.current?.getContext("2d");
 		if (!ctx) {
 			return;
 		}
-		const doc = starter.create();
 		const ratio = window.devicePixelRatio || 1;
 		// Filled edge to edge: a thumbnail shows the middle of a drawing wider or taller than it.
 		const scale = Math.max(THUMB_WIDTH / doc.width, THUMB_HEIGHT / doc.height) * ratio;
@@ -46,10 +55,82 @@ const StarterCard = ({ starter, onPick }: { starter: IStarter; onPick: () => voi
 			(ctx.canvas.width - picture.width) / 2,
 			(ctx.canvas.height - picture.height) / 2,
 		);
-	}, [starter]);
+	}, [doc]);
+	return <canvas ref={canvas} className={styles.thumb} />;
+};
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+	["day", 86_400_000],
+	["hour", 3_600_000],
+	["minute", 60_000],
+];
+
+/** "3 hours ago", "just now". */
+const timeSince = (then: number) => {
+	const passed = Date.now() - then;
+	for (const [unit, length] of UNITS) {
+		if (passed >= length) {
+			return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(
+				-Math.floor(passed / length),
+				unit,
+			);
+		}
+	}
+	return "just now";
+};
+
+interface IKeptCardProps {
+	kept: IKeptDoc;
+	onOpen: () => void;
+	/** Called after the list changed, to read it again. */
+	onChange: () => void;
+}
+
+/** A document kept in this browser: open it, copy it, delete it. */
+const KeptCard = ({ kept, onOpen, onChange }: IKeptCardProps) => {
+	const { doc } = kept;
+	const count = doc.shapes.length;
+	return (
+		<div className={styles.kept} data-open={kept.isOpen || undefined}>
+			<button type="button" className={styles.starter} onClick={onOpen}>
+				<Thumbnail doc={doc} />
+
+				<span className={`${styles.name} ${styles.inset}`}>
+					<span className={styles.keptName}>{doc.name}</span>
+
+					{kept.isOpen && <span className={styles.later}>Open now</span>}
+				</span>
+
+				<span className={`${styles.description} ${styles.inset}`}>
+					{count} shape{count === 1 ? "" : "s"}, changed {timeSince(kept.changedAt)}
+				</span>
+			</button>
+
+			<span className={styles.keptActions}>
+				<IconButton
+					size="sm"
+					icon="duplicate"
+					label={`Make a copy of ${doc.name}`}
+					onClick={() => void duplicateKeptDoc(doc).then(onChange)}
+				/>
+
+				<IconButton
+					size="sm"
+					icon="trash"
+					label={`Delete ${doc.name}`}
+					onClick={() => deleteKeptDoc(doc, onChange)}
+				/>
+			</span>
+		</div>
+	);
+};
+
+const StarterCard = ({ starter, onPick }: { starter: IStarter; onPick: () => void }) => {
+	// Made once: every `create()` is a new document.
+	const [doc] = useState(starter.create);
 	return (
 		<button type="button" className={styles.starter} onClick={onPick}>
-			<canvas ref={canvas} className={styles.thumb} />
+			<Thumbnail doc={doc} />
 
 			<span className={`${styles.name} ${styles.inset}`}>{starter.name}</span>
 
@@ -92,10 +173,18 @@ export const NewDialog = () => {
 	const isOpen = useEditor((s) => s.dialog === "new");
 	const setDialog = useEditor((s) => s.setDialog);
 	const docName = useEditor((s) => s.doc.name);
+	const [kept, setKept] = useState<IKeptDoc[]>([]);
+	const readKept = () => void keptDocs().then(setKept);
+	// Read whenever the screen opens: the list is whatever the browser holds now.
+	useEffect(() => {
+		if (isOpen) {
+			void keptDocs().then(setKept);
+		}
+	}, [isOpen]);
 	const close = () => setDialog(null);
 	const start = (starter: IStarter) => {
 		close();
-		replaceDoc(starter.create());
+		void startDoc(starter.create(), { isFresh: true });
 	};
 	return (
 		<Dialog
@@ -107,6 +196,28 @@ export const NewDialog = () => {
 			wide
 		>
 			<div className={styles.screen}>
+				{kept.length > 0 && (
+					<section className={styles.block}>
+						<h3 className={styles.heading}>Your documents, kept in this browser</h3>
+
+						<div className={styles.starters}>
+							{kept.map((entry) => (
+								<KeptCard
+									key={entry.doc.id}
+									kept={entry}
+									onChange={readKept}
+									onOpen={() => {
+										close();
+										if (!entry.isOpen) {
+											void openKeptDoc(entry.doc.id);
+										}
+									}}
+								/>
+							))}
+						</div>
+					</section>
+				)}
+
 				<section className={styles.block}>
 					<h3 className={styles.heading}>A blank artboard</h3>
 
@@ -118,7 +229,10 @@ export const NewDialog = () => {
 								className={styles.size}
 								onClick={() => {
 									close();
-									replaceDoc(newDoc({ name: "Untitled", width: size.width, height: size.height }));
+									void startDoc(
+										newDoc({ name: "Untitled", width: size.width, height: size.height }),
+										{ isFresh: true },
+									);
 								}}
 							>
 								<span
@@ -146,10 +260,8 @@ export const NewDialog = () => {
 							description="An SVG becomes shapes with points to edit and everything to animate. A picture comes in to trace over. Or copy one anywhere and paste it on the canvas."
 							onPick={() => {
 								close();
-								// Onto a clean artboard, unless there's work here that no file has.
-								if (!hasUnsavedChanges()) {
-									replaceDoc(newDoc({ name: "Untitled" }));
-								}
+								// Onto an artboard of its own: what's open stays as it is.
+								void startDoc(newDoc({ name: "Untitled" }), { isFresh: true });
 								pickFilesToImport();
 							}}
 						/>

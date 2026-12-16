@@ -1,48 +1,30 @@
+import { newId } from "#/doc/ids";
 import { repairDoc } from "#/doc/repair";
 import type { TDoc } from "#/doc/schema";
+import { STARTERS } from "#/doc/starters";
 import { APP_NAME } from "#/lib/app";
 import { downloadBlob, fileNameOf } from "#/lib/download";
 
 import { ask } from "./ask";
+import { deleteStored, readAllStored, readStored, writeStored } from "./library";
 import { editor, type IPreferences, useEditor } from "./store";
 import { notify } from "./toasts";
 import { fitArtboard } from "./view";
 
+/**
+ * Where work is kept. Every document has a slot of its own in this browser (`library.ts`),
+ * written as it changes; which one is open is remembered, so it's there on coming back.
+ * Starting something new never replaces anything: the document in hand stays in its slot.
+ */
+
 const PREFIX = APP_NAME.toLowerCase();
-const DOC_KEY = `${PREFIX}:document`;
+/** Where the one document was kept before there were several: moved into a slot on arrival. */
+const OLD_DOC_KEY = `${PREFIX}:document`;
+const OPEN_KEY = `${PREFIX}:open`;
 const PREFERENCES_KEY = `${PREFIX}:preferences`;
-const BACKUP_PREFIX = `${PREFIX}:backup:`;
 
 /** The file ending of a saved document. */
 export const FILE_ENDING = `.${PREFIX}.json`;
-
-/** Whether the document has changes that no file has: replacing it would lose them. */
-export const hasUnsavedChanges = () => editor().doc !== editor().docOnFile;
-
-/**
- * Opens a document in place of the current one, asking first when that one has changes no
- * file has.
- */
-export const replaceDoc = (doc: TDoc, then?: () => void) => {
-	const open = () => {
-		editor().openDoc(doc);
-		editor().setSaved({ docOnFile: doc });
-		fitArtboard();
-		then?.();
-	};
-	if (!hasUnsavedChanges()) {
-		open();
-		return;
-	}
-	ask({
-		title: `Replace ${editor().doc.name}?`,
-		description:
-			"It has changes that aren't saved to a file. Save it first (File → Save to file) if you want to keep it.",
-		confirmLabel: "Replace it",
-		isDangerous: true,
-		onConfirm: open,
-	});
-};
 
 const read = (key: string) => {
 	try {
@@ -52,13 +34,160 @@ const read = (key: string) => {
 	}
 };
 
-const write = (key: string, value: string) => {
+const write = (key: string, value: string | null) => {
 	try {
-		localStorage.setItem(key, value);
+		if (value === null) {
+			localStorage.removeItem(key);
+		} else {
+			localStorage.setItem(key, value);
+		}
 		return true;
 	} catch {
 		return false;
 	}
+};
+
+/**
+ * A document just started from a starter or a blank artboard, as it was started: it gets no
+ * slot until something in it changes, so looking at a starter doesn't leave a copy behind.
+ */
+const fresh: { doc: TDoc | null } = { doc: null };
+
+const saving: { timer: ReturnType<typeof setTimeout> | null; hasWarned: boolean } = {
+	timer: null,
+	hasWarned: false,
+};
+
+/** Writes the open document to its slot now, and the preferences. */
+const saveNow = async () => {
+	if (saving.timer) {
+		clearTimeout(saving.timer);
+		saving.timer = null;
+	}
+	const { doc, preferences } = editor();
+	write(PREFERENCES_KEY, JSON.stringify(preferences));
+	if (doc === fresh.doc) {
+		return;
+	}
+	fresh.doc = null;
+	let isKept = true;
+	try {
+		await writeStored(doc);
+		write(OPEN_KEY, doc.id);
+	} catch {
+		isKept = false;
+	}
+	if (isKept !== editor().isKeptInBrowser) {
+		editor().setSaved({ isKeptInBrowser: isKept });
+	}
+	if (!isKept && !saving.hasWarned) {
+		saving.hasWarned = true;
+		notify(
+			"Couldn't save in this browser",
+			"Its storage is full or switched off. Use File → Save to file to keep your work.",
+			"error",
+		);
+	}
+};
+
+interface IStartOptions {
+	/** A starter or a blank artboard: nothing of the user's yet, so it's kept only once changed. */
+	isFresh?: boolean;
+	then?: () => void;
+}
+
+/**
+ * Opens a document, leaving the one in hand in its slot. A document from a file that shares
+ * its id with one kept here is opened as a document of its own, so neither replaces the other.
+ */
+export const startDoc = async (doc: TDoc, { isFresh = false, then }: IStartOptions = {}) => {
+	await saveNow();
+	let opened = doc;
+	if (!isFresh) {
+		const kept = await readStored(doc.id).catch(() => undefined);
+		if (kept) {
+			opened = { ...doc, id: newId() };
+		}
+	}
+	fresh.doc = isFresh ? opened : null;
+	editor().openDoc(opened);
+	editor().setSaved({ docOnFile: opened });
+	fitArtboard();
+	if (isFresh) {
+		write(OPEN_KEY, null);
+	} else {
+		await saveNow();
+	}
+	then?.();
+};
+
+/** What the list of documents shows for each. */
+export interface IKeptDoc {
+	doc: TDoc;
+	changedAt: number;
+	isOpen: boolean;
+}
+
+/** The documents kept in this browser that can still be read, the latest changed first. */
+export const keptDocs = async (): Promise<IKeptDoc[]> => {
+	await saveNow();
+	const openId = editor().doc.id;
+	const all = await readAllStored().catch(() => []);
+	return all.flatMap((stored) => {
+		const doc = repairDoc(stored.doc);
+		return doc ? [{ doc, changedAt: stored.changedAt, isOpen: doc.id === openId }] : [];
+	});
+};
+
+/** Opens a document kept in this browser. */
+export const openKeptDoc = async (id: string) => {
+	await saveNow();
+	const stored = await readStored(id).catch(() => undefined);
+	const doc = stored ? repairDoc(stored.doc) : null;
+	if (!doc) {
+		notify("That document couldn't be opened", "It's still kept in this browser.", "error");
+		return;
+	}
+	fresh.doc = null;
+	editor().openDoc(doc);
+	// Whether a file has it isn't remembered between visits.
+	editor().setSaved({ docOnFile: null });
+	write(OPEN_KEY, doc.id);
+	fitArtboard();
+};
+
+/** Keeps a second copy of a document, under a name that says so. */
+export const duplicateKeptDoc = async (doc: TDoc) => {
+	try {
+		await writeStored({ ...doc, id: newId(), name: `${doc.name} copy` });
+	} catch {
+		notify("Couldn't make a copy", "This browser's storage is full or switched off.", "error");
+	}
+};
+
+/**
+ * Deletes a document from this browser, after asking: there's no way back. When it's the one
+ * that's open, a starter takes its place.
+ */
+export const deleteKeptDoc = (doc: TDoc, then: () => void) => {
+	ask({
+		title: `Delete ${doc.name}?`,
+		description:
+			"It's removed from this browser for good. A copy saved to a file (File → Save to file) isn't touched.",
+		confirmLabel: "Delete it",
+		isDangerous: true,
+		onConfirm: async () => {
+			const wasOpen = editor().doc.id === doc.id;
+			if (wasOpen) {
+				// Before it's gone from storage, so the autosave can't put it back.
+				await startDoc(STARTERS[0].create(), { isFresh: true });
+			}
+			await deleteStored(doc.id).catch(() => {
+				notify(`Couldn't delete ${doc.name}`, "Nothing was changed.", "error");
+			});
+			then();
+		},
+	});
 };
 
 /** A document a link asked for, waiting for the editor to start. */
@@ -69,39 +198,7 @@ export const openOnArrival = (doc: TDoc) => {
 	arrival.doc = doc;
 };
 
-/**
- * Opens what this browser was last working on. A stored document that can't be read is never
- * thrown away: it's kept under a backup key and the user is told. Returns whether this is a
- * first visit: nothing stored, and no link asking for a document.
- */
-export const openStored = () => {
-	const asked = arrival.doc;
-	arrival.doc = null;
-	const stored = read(DOC_KEY);
-	// The starter a new browser opens with needs no saving.
-	editor().setSaved({ docOnFile: stored === null ? editor().doc : null });
-	if (asked) {
-		// A link to a starter opens it without asking: whoever follows one wants what it shows.
-		editor().openDoc(asked);
-		editor().setSaved({ docOnFile: asked });
-	} else if (stored !== null) {
-		let doc: TDoc | null = null;
-		try {
-			doc = repairDoc(JSON.parse(stored));
-		} catch {
-			doc = null;
-		}
-		if (doc) {
-			editor().openDoc(doc);
-		} else {
-			write(`${BACKUP_PREFIX}${Date.now()}`, stored);
-			notify(
-				"Your last document couldn't be opened",
-				"It's kept in this browser's storage as a backup; a starter is open instead.",
-				"error",
-			);
-		}
-	}
+const readPreferences = () => {
 	try {
 		const preferences = JSON.parse(read(PREFERENCES_KEY) ?? "null") as Partial<IPreferences> | null;
 		if (preferences && typeof preferences === "object") {
@@ -117,43 +214,115 @@ export const openStored = () => {
 	} catch {
 		// Unreadable preferences: the defaults do.
 	}
-	return stored === null && !asked;
+};
+
+/**
+ * The one document an earlier version kept is given a slot. It's only taken out of its old
+ * place once it's safely in the new one; one that can't be read stays where it is.
+ */
+const moveOldDoc = async () => {
+	const old = read(OLD_DOC_KEY);
+	if (old === null) {
+		return;
+	}
+	let doc: TDoc | null = null;
+	try {
+		doc = repairDoc(JSON.parse(old));
+	} catch {
+		doc = null;
+	}
+	if (!doc) {
+		notify(
+			"Your last document couldn't be opened",
+			"It's kept in this browser's storage as a backup; a starter is open instead.",
+			"error",
+		);
+		write(`${PREFIX}:backup:${Date.now()}`, old);
+		write(OLD_DOC_KEY, null);
+		return;
+	}
+	try {
+		await writeStored(doc);
+		write(OPEN_KEY, doc.id);
+		write(OLD_DOC_KEY, null);
+	} catch {
+		// Left where it is: the next visit tries again.
+	}
+};
+
+/**
+ * Opens what this browser was last working on. Returns whether to ask what to make: nothing
+ * was open last, and no link asked for a document.
+ */
+export const openStored = () => {
+	// Once, however often the editor mounts: a second read would open the last document over
+	// whatever the first had just opened.
+	opening ??= readStoredOnce();
+	return opening;
+};
+
+let opening: Promise<boolean> | null = null;
+
+const readStoredOnce = async () => {
+	readPreferences();
+	// The starter the editor begins with needs no keeping.
+	fresh.doc = editor().doc;
+	editor().setSaved({ docOnFile: editor().doc });
+	await moveOldDoc();
+	const asked = arrival.doc;
+	arrival.doc = null;
+	if (asked) {
+		// A link to a starter opens it without asking: whoever follows one wants what it shows.
+		fresh.doc = asked;
+		editor().openDoc(asked);
+		editor().setSaved({ docOnFile: asked });
+		return false;
+	}
+	const openId = read(OPEN_KEY);
+	if (openId === null) {
+		return true;
+	}
+	const stored = await readStored(openId).catch(() => undefined);
+	const doc = stored ? repairDoc(stored.doc) : null;
+	if (!doc) {
+		if (stored) {
+			// Never thrown away: it stays in its slot, and the user is told.
+			notify(
+				"Your last document couldn't be opened",
+				"It's still kept in this browser; a starter is open instead.",
+				"error",
+			);
+		}
+		return true;
+	}
+	fresh.doc = null;
+	editor().openDoc(doc);
+	editor().setSaved({ docOnFile: null });
+	return false;
 };
 
 /** Keeps the document and the preferences in this browser as they change. Returns how to stop. */
 export const startAutosave = () => {
-	let timer: ReturnType<typeof setTimeout> | null = null;
-	let hasWarned = false;
-	const save = () => {
-		timer = null;
-		const { doc, preferences } = editor();
-		const saved = write(DOC_KEY, JSON.stringify(doc));
-		write(PREFERENCES_KEY, JSON.stringify(preferences));
-		if (saved !== editor().isKeptInBrowser) {
-			editor().setSaved({ isKeptInBrowser: saved });
-		}
-		if (!saved && !hasWarned) {
-			hasWarned = true;
-			notify(
-				"Couldn't save in this browser",
-				"Its storage is full or switched off. Use File → Save to file to keep your work.",
-				"error",
-			);
-		}
-	};
 	const unsubscribe = useEditor.subscribe((state, before) => {
 		if (state.doc !== before.doc || state.preferences !== before.preferences) {
-			if (timer) {
-				clearTimeout(timer);
+			if (saving.timer) {
+				clearTimeout(saving.timer);
 			}
-			timer = setTimeout(save, 400);
+			saving.timer = setTimeout(() => void saveNow(), 400);
 		}
 	});
+	// A tab that's being put away may not come back.
+	const onHide = () => {
+		if (document.visibilityState === "hidden" && saving.timer) {
+			void saveNow();
+		}
+	};
+	document.addEventListener("visibilitychange", onHide);
 	return () => {
 		unsubscribe();
-		if (timer) {
-			clearTimeout(timer);
-			save();
+		document.removeEventListener("visibilitychange", onHide);
+		if (saving.timer) {
+			void saveNow();
 		}
 	};
 };
@@ -167,28 +336,32 @@ export const saveDocToFile = () => {
 	);
 };
 
+/** Reads a document file and opens it, beside whatever else is kept here. */
+export const openDocFile = async (file: File) => {
+	let doc: TDoc | null = null;
+	try {
+		doc = repairDoc(JSON.parse(await file.text()));
+	} catch {
+		doc = null;
+	}
+	if (!doc) {
+		notify(`${file.name} isn't a ${APP_NAME} document`, "Nothing was changed.", "error");
+		return;
+	}
+	const opened = doc;
+	await startDoc(opened, { then: () => notify(`Opened ${opened.name}`) });
+};
+
 /** Asks for a document file and opens it. */
 export const openDocFromFile = () => {
 	const input = document.createElement("input");
 	input.type = "file";
 	input.accept = ".json,application/json";
-	input.addEventListener("change", async () => {
+	input.addEventListener("change", () => {
 		const file = input.files?.[0];
-		if (!file) {
-			return;
+		if (file) {
+			void openDocFile(file);
 		}
-		let doc: TDoc | null = null;
-		try {
-			doc = repairDoc(JSON.parse(await file.text()));
-		} catch {
-			doc = null;
-		}
-		if (!doc) {
-			notify(`${file.name} isn't a ${APP_NAME} document`, "Nothing was changed.", "error");
-			return;
-		}
-		const opened = doc;
-		replaceDoc(opened, () => notify(`Opened ${opened.name}`));
 	});
 	input.click();
 };

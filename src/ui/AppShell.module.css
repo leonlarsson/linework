@@ -184,3 +184,30 @@
 	border-color: var(--amber);
 	color: var(--amber);
 }
+
+.docNameButton {
+	all: unset;
+	max-width: 100%;
+	overflow: hidden;
+	padding: 2px 6px;
+	border-radius: var(--radius-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: text;
+}
+
+.docNameButton:hover {
+	background: var(--surface-raised);
+	color: var(--text);
+}
+
+.docNameButton:focus-visible {
+	outline: 1px solid var(--accent);
+}
+
+.docNameBox {
+	display: inline-flex;
+	width: 220px;
+	max-width: 100%;
+	text-align: left;
+}

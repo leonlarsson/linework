@@ -130,3 +130,38 @@
 	color: var(--text-muted);
 	line-height: 1.45;
 }
+
+/* A document kept here: the card to open it, with its copy and delete buttons over a corner. */
+.kept {
+	position: relative;
+	display: grid;
+	min-width: 0;
+}
+
+.kept[data-open] .starter {
+	border-color: var(--border-strong);
+}
+
+.keptName {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.keptActions {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: var(--radius-sm);
+	background: var(--surface-raised);
+	opacity: 0;
+}
+
+.kept:hover .keptActions,
+.kept:focus-within .keptActions {
+	opacity: 1;
+}

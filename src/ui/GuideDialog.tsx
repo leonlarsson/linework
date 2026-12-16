@@ -38,6 +38,16 @@ const StartChapter = () => (
 			</p>
 		</Topic>
 
+		<Topic title="Your documents">
+			<p>
+				Everything you make is kept in this browser as you work, each document on its own.{" "}
+				<b>File → New…</b> lists them, to open, copy or delete, and starting something new never
+				replaces what's open. The note beside the document's name says where its latest changes are;
+				click it, or <b>File → Save to file</b>, for a file to keep or send. Click the name to
+				change it.
+			</p>
+		</Topic>
+
 		<Topic title="Finding things">
 			<p>
 				<Kbd>Ctrl</Kbd> <Kbd>K</Kbd> searches everything that has a name: commands, switches of the

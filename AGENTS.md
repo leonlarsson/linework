@@ -72,8 +72,8 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 - **A shape that glows, fades or blends is drawn on a spare canvas first** (`render/drawCanvas.ts`), one no larger than the shape reaches: drawing from a canvas costs by its whole size, so never give a group a canvas the size of the view.
 - **Everything drawn goes through the display list** (`doc/displayList.ts`). A new look (a paint, a stroke option, an effect) is built there from paths, so the canvas, PNG, GIF and SVG all get it. Never draw artwork straight to the canvas; only the editor's own overlay (handles, guides, the grid) is drawn directly (`render/overlay.ts`).
 - **Changing the document format:** edit `schema.ts` with defaults for new fields, so every document ever saved keeps opening. Rename by converting on load (`doc/repair.ts`), never by dropping. Untrusted JSON (files, storage, paste) goes through `repairDoc()` before anything reads it.
-- **Where the work is:** the store holds the document as a file last had it (`docOnFile`) and whether this browser managed to keep the last change (`isKeptInBrowser`); the status by the document's name and `replaceDoc()` both read those. A browser with nothing stored is shown the first screen (`ui/NewDialog.tsx`, also File → New); the end-to-end helper `openEditor()` closes it unless asked not to.
-- Never discard user work. A stored document that fails to load is kept as a backup and the user is told. New, Open and starters go through `replaceDoc()` (`editor/persistence.ts`), which asks before replacing a document with changes no file has.
+- **Where the work is:** every document has a slot of its own in the browser's IndexedDB (`editor/library.ts`), written as it changes by the autosave in `editor/persistence.ts`; which one is open is a key in `localStorage`, beside the preferences. Starting anything (`startDoc()`: a starter, a blank artboard, a file) leaves the document in hand in its slot, so nothing asks before "replacing". A starter or blank artboard gets no slot until it's changed (`isFresh`). The store holds the document as a file last had it (`docOnFile`) and whether the browser managed to keep the last change (`isKeptInBrowser`), which the status by the document's name reads. A browser with nothing open last is shown the first screen (`ui/NewDialog.tsx`, also File → New), which lists the kept documents; the end-to-end helper `openEditor()` closes it unless asked not to.
+- Never discard user work. A stored document that fails to load stays in its slot and the user is told. Deleting a kept document asks first (`deleteKeptDoc()`).
 - **Zustand selectors return what's in the store, never something built:** `useEditor((s) => s.doc.shapes.filter(…))` makes a new array every time and loops forever. Select the pieces and derive in the component.
 
 ## Common tasks
@@ -119,7 +119,7 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 - Text is placed as outlines (`editor/text.ts`): it can't be retyped afterwards, and `<text>` in an imported SVG is left out. WOFF2 font files can't be read.
 - Boolean operations between shapes.
 - Imported SVGs lose what shapes here can't hold: clip paths, masks, patterns, filters, and a gradient's exact placement (its direction and stops are kept, spread over the shape).
-- Pictures travel inside the document as data URLs, so a few large ones fill the browser's storage (the user is told, and Save to file still works).
+- Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - Groups don't hold other groups, and an imported SVG's own `<g>` groups aren't kept (the whole file becomes one group).
 - Surfaces don't animate their own fills yet (a shape's Hue shift does).
 - Shortening the loop leaves keyframes past its end in the document, unreachable until it's lengthened again.
