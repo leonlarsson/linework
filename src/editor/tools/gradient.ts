@@ -31,7 +31,12 @@ import type { IPointer, ITool } from "./types";
 type TDrag =
 	| { kind: "start" | "end"; key: string }
 	| { kind: "stop"; index: number; key: string; isOff: boolean }
-	| { kind: "lay"; from: TVec; key: string; hasMoved: boolean };
+	| { kind: "lay"; from: TVec; key: string; hasMoved: boolean }
+	/**
+	 * Pressed where a stop sits on an end of the line: which of the two is dragged is told by
+	 * the way the pointer first goes (inward along the line, the stop; any other way, the end).
+	 */
+	| { kind: "either"; end: "start" | "end"; index: number; from: TVec; key: string };
 
 let drag: TDrag | null = null;
 let gestureCount = 0;
@@ -55,8 +60,8 @@ const alongLine = (geometry: IGradientGeometry, at: TVec) => {
 
 /** What of the gradient in hand is under the pointer. */
 const partAt = (geometry: IGradientGeometry, at: TVec) => {
-	// A stop sitting on an end gives way to it: the end is what's dragged there (the stop is still
-	// picked by the press, and placed from the panel). Else stops, the topmost drawn (the last) first.
+	// A stop sitting on an end is taken with it: the drag's first direction says which is meant.
+	// Else stops, the topmost drawn (the last) first.
 	const stop = [...geometry.stops].reverse().find((one) => distance(one.at, at) <= reach(8));
 	const end = distance(geometry.end, at) <= reach(9);
 	const start = distance(geometry.start, at) <= reach(9);
@@ -149,6 +154,8 @@ const onDown = (pointer: IPointer) => {
 	if (geometry && (part?.kind === "start" || part?.kind === "end")) {
 		if (part.stopIndex !== null) {
 			state.setPickedStop(part.stopIndex);
+			drag = { kind: "either", end: part.kind, index: part.stopIndex, from: pointer.doc, key };
+			return;
 		}
 		drag = { kind: part.kind, key };
 		return;
@@ -247,6 +254,24 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 	if (!geometry) {
 		return;
 	}
+	if (drag.kind === "either") {
+		const moved: TVec = [pointer.doc[0] - drag.from[0], pointer.doc[1] - drag.from[1]];
+		if (Math.hypot(moved[0], moved[1]) < reach(4)) {
+			return;
+		}
+		const sign = drag.end === "start" ? 1 : -1;
+		const axis: TVec = [
+			(geometry.end[0] - geometry.start[0]) * sign,
+			(geometry.end[1] - geometry.start[1]) * sign,
+		];
+		const length = Math.hypot(axis[0], axis[1]) || 1;
+		const along = (moved[0] * axis[0] + moved[1] * axis[1]) / length;
+		const across = Math.abs(moved[0] * axis[1] - moved[1] * axis[0]) / length;
+		drag =
+			along > 0 && along > across * 1.5
+				? { kind: "stop", index: drag.index, key: drag.key, isOff: false }
+				: { kind: drag.end, key: drag.key };
+	}
 	const { paint, posed, box, target } = geometry;
 	if (drag.kind === "stop") {
 		const { index } = drag;
@@ -314,7 +339,7 @@ export const gradientTool: ITool = {
 	id: "gradient",
 	name: "Gradient",
 	key: "L",
-	hint: "Drag across a shape: lay a gradient · Drag an end or a stop: move it · Double-click the line: add a stop · Drag a stop off the line: remove it",
+	hint: "Drag across a shape: lay a gradient · Drag an end or a stop: move it (a stop on an end: drag it inward) · Double-click the line: add a stop · Drag a stop off the line: remove it",
 	cursor: "crosshair",
 	onDown,
 	onMove,

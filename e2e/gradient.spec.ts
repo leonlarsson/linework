@@ -74,6 +74,13 @@ test("the Gradient tool lays a gradient and moves its ends and stops on the canv
 	expect(fill?.kind === "linear" && fill.gradientLine?.[1][1]).toBeCloseTo(0.25, 2);
 	expect(fill?.kind === "linear" && fill.stops.map((stop) => stop.offset)).toEqual([0, 1]);
 
+	// The last stop sits on that end: dragged inward along the line, it's the stop that moves.
+	await drag(page, [400, 150], [340, 150]);
+	fill = await fillOf(page);
+	expect(fill?.kind === "linear" && fill.gradientLine?.[1][0]).toBeCloseTo(1, 2);
+	expect(fill?.kind === "linear" && fill.stops[1].offset).toBeCloseTo(1 - 60 / 225, 2);
+	await page.keyboard.press("Control+z");
+
 	// A double click on the line adds a stop there, which then slides along it.
 	const middle = await onCanvas(page, [287.5, 150]);
 	await page.mouse.dblclick(middle.x, middle.y);

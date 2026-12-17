@@ -454,3 +454,36 @@ test("an SVG's own groups and clip paths come in as groups and masks", async ({ 
 		{ name: "dot", in: "sign" },
 	]);
 });
+
+test("an SVG's gradients lie where the file has them", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) => s.openDoc({ ...s.doc, shapes: [], groups: [] }));
+	await paste(
+		page,
+		`<svg viewBox="0 0 100 100"><defs>
+			<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="20" y1="10" x2="60" y2="10"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+			<linearGradient id="b" x1="0" y1="0.5" x2="0.5" y2="0.5"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></linearGradient>
+			<radialGradient id="c" gradientUnits="userSpaceOnUse" cx="30" cy="30" r="10"><stop offset="0" stop-color="#f00"/><stop offset="1" stop-color="#00f"/></radialGradient>
+		</defs>
+		<rect x="10" y="10" width="80" height="40" fill="url(#a)"/>
+		<rect x="10" y="50" width="40" height="40" fill="url(#b)" transform="translate(5 0)"/>
+		<rect x="10" y="10" width="80" height="80" fill="url(#c)"/></svg>`,
+	);
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
+	const fills = await read(page, (s) =>
+		s.doc.shapes.map((shape) => shape.fill ?? Object.values(shape.surfaces)[0]),
+	);
+	const [a, b, c] = fills;
+	// Lengths in the drawing's own space, however the drawing was resized to fit.
+	expect(a?.kind === "linear" && a.gradientLine?.[0][0]).toBeCloseTo(0.125, 3);
+	expect(a?.kind === "linear" && a.gradientLine?.[1][0]).toBeCloseTo(0.625, 3);
+	expect(a?.kind === "linear" && a.gradientLine?.[0][1]).toBeCloseTo(0, 3);
+	// Shares of the shape's own box.
+	expect(b?.kind === "linear" && b.gradientLine).toEqual([
+		[0, 0.5],
+		[0.5, 0.5],
+	]);
+	expect(c?.kind === "radial" && c.gradientCenter[0]).toBeCloseTo(0.25, 3);
+	expect(c?.kind === "radial" && c.gradientCenter[1]).toBeCloseTo(0.25, 3);
+	expect(c?.kind === "radial" && c.gradientRadius).toBeCloseTo(0.125, 3);
+});

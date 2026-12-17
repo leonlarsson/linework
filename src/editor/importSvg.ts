@@ -1,3 +1,4 @@
+import { localBoundsOf } from "#/doc/displayList";
 import { makeGroup, newShape } from "#/doc/makers";
 import type { TGradientStop, TGroup, TPaint, TShape } from "#/doc/schema";
 import {
@@ -14,9 +15,11 @@ import {
 } from "#/doc/svgPath";
 import { toHex, withAlpha } from "#/lib/color";
 import {
+	applyMatrix,
 	boundsOf,
 	centerOf,
 	clamp,
+	type IBounds,
 	IDENTITY,
 	multiply,
 	radToDeg,
@@ -187,6 +190,9 @@ const colorReader = () => {
 	};
 };
 
+/** How each gradient read from the file is measured, until it's laid on its shape. */
+const placements = new WeakMap<TPaint, { isInUserSpace: boolean; matrix: TMatrix }>();
+
 const gradientOf = (
 	element: Element,
 	context: IImportContext,
@@ -221,24 +227,110 @@ const gradientOf = (
 	if (stops.length === 1) {
 		return { kind: "solid", color: stops[0].color };
 	}
+	// Where it lies is worked out once the shape it paints is known (`placeGradient`).
+	const placement = {
+		isInUserSpace: attribute("gradientUnits") === "userSpaceOnUse",
+		matrix: parseTransform(attribute("gradientTransform") ?? ""),
+	};
 	if (element.localName === "radialGradient") {
-		return {
+		const paint: TPaint = {
 			kind: "radial",
 			stops,
 			gradientCenter: [shareOf(attribute("cx"), 0.5), shareOf(attribute("cy"), 0.5)],
-			gradientRadius: clamp(shareOf(attribute("r"), 0.5), 0.01, 4),
+			// As the file measures it; `placeGradient` makes it a share of the shape.
+			gradientRadius: Math.max(shareOf(attribute("r"), 0.5), 0),
 			span: "shape",
 		};
+		placements.set(paint, placement);
+		return paint;
 	}
 	const x1 = shareOf(attribute("x1"), 0);
 	const y1 = shareOf(attribute("y1"), 0);
 	const x2 = shareOf(attribute("x2"), 1);
 	const y2 = shareOf(attribute("y2"), 0);
-	return {
+	const paint: TPaint = {
 		kind: "linear",
 		stops,
 		gradientAngle: Math.round(radToDeg(Math.atan2(y2 - y1, x2 - x1))),
+		gradientLine: [
+			[x1, y1],
+			[x2, y2],
+		],
 		span: "shape",
+	};
+	placements.set(paint, placement);
+	return paint;
+};
+
+/**
+ * A gradient read from the file, laid where the file has it on the shape it paints: its
+ * coordinates (shares of the element's own box, or lengths in the element's space) are taken
+ * through the gradient's and the element's transforms onto the page, then kept as shares of
+ * the box the shape spans here. A radial one keeps its middle and how far it reaches; it
+ * stays round where the file squeezes it.
+ */
+const placeGradient = (
+	paint: TPaint | null,
+	subpaths: ISubpath[],
+	matrix: TMatrix,
+	box: IBounds,
+): TPaint | null => {
+	const placement = paint ? placements.get(paint) : undefined;
+	if (!paint || !placement || (paint.kind !== "linear" && paint.kind !== "radial")) {
+		return paint;
+	}
+	const width = Math.max(box.maxX - box.minX, 1e-6);
+	const height = Math.max(box.maxY - box.minY, 1e-6);
+	// From the gradient's own numbers to the page.
+	let toPage = multiply(matrix, placement.matrix);
+	if (!placement.isInUserSpace) {
+		const own = networkOfSubpaths(subpaths, { closesOpenSubpaths: false });
+		const ownBox = localBoundsOf(own);
+		toPage = multiply(
+			matrix,
+			multiply(
+				[
+					ownBox.maxX - ownBox.minX || 1,
+					0,
+					0,
+					ownBox.maxY - ownBox.minY || 1,
+					ownBox.minX,
+					ownBox.minY,
+				],
+				placement.matrix,
+			),
+		);
+	}
+	const shareOn = (at: TVec): TVec => {
+		const [x, y] = applyMatrix(toPage, at);
+		return [(x - box.minX) / width, (y - box.minY) / height];
+	};
+	if (paint.kind === "linear") {
+		const [from, to] = paint.gradientLine ?? [
+			[0, 0],
+			[1, 0],
+		];
+		const a = applyMatrix(toPage, from);
+		const b = applyMatrix(toPage, to);
+		return {
+			...paint,
+			gradientLine: [shareOn(from), shareOn(to)],
+			gradientAngle: Math.round(radToDeg(Math.atan2(b[1] - a[1], b[0] - a[0]))),
+		};
+	}
+	const middle = paint.gradientCenter;
+	const edge = applyMatrix(toPage, [middle[0] + paint.gradientRadius, middle[1]]);
+	const center = applyMatrix(toPage, middle);
+	const up = applyMatrix(toPage, [middle[0], middle[1] + paint.gradientRadius]);
+	// As far as it reaches on average, where the file's is wider one way than the other.
+	const reach =
+		(Math.hypot(edge[0] - center[0], edge[1] - center[1]) +
+			Math.hypot(up[0] - center[0], up[1] - center[1])) /
+		2;
+	return {
+		...paint,
+		gradientCenter: shareOn(middle),
+		gradientRadius: clamp(reach / Math.max(width, height), 0.01, 4),
 	};
 };
 
@@ -388,8 +480,14 @@ const shapeOf = (
 			trimEnd: 1,
 		},
 	});
-	if (fill) {
-		fillByRule(shape, placed, fill, style["fill-rule"] === "evenodd");
+	const box = localBoundsOf(shape);
+	const placedStroke = placeGradient(strokePaint, subpaths, matrix, box);
+	if (placedStroke?.kind === "linear" || placedStroke?.kind === "radial") {
+		shape.stroke.paint = placedStroke;
+	}
+	const placedFill = placeGradient(fill, subpaths, matrix, box);
+	if (placedFill) {
+		fillByRule(shape, placed, placedFill, style["fill-rule"] === "evenodd");
 	}
 	return shape;
 };
@@ -427,8 +525,7 @@ const maskOf = (element: Element, matrix: TMatrix, context: IImportContext): TSh
 	);
 	const clip = id ? context.byId.get(id) : undefined;
 	if (
-		!clip ||
-		clip.localName.toLowerCase() !== "clippath" ||
+		clip?.localName.toLowerCase() !== "clippath" ||
 		clip.getAttribute("clipPathUnits") === "objectBoundingBox"
 	) {
 		return null;
