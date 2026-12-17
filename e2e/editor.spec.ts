@@ -543,3 +543,14 @@ test("the pen carries on from the point before after an undo", async ({ page }) 
 	const last = shape.points[3].id;
 	expect(shape.edges.filter((edge) => edge.a === last || edge.b === last)).toHaveLength(2);
 });
+
+test("one undo takes back a pen point together with the curve dragged out of it", async ({
+	page,
+}) => {
+	await startBlob(page);
+	expect(await read(page, (s) => s.doc.shapes[0].points.length)).toBe(4);
+	await page.keyboard.press("Control+z");
+	expect(
+		await read(page, (s) => [s.doc.shapes[0].points.length, s.doc.shapes[0].edges.length]),
+	).toEqual([3, 2]);
+});

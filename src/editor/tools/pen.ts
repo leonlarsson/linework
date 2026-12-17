@@ -108,6 +108,8 @@ const onDown = (pointer: IPointer) => {
 	const snapped = snap(targetOf(pointer), { shape: posed, toEdges: true, isOff: pointer.mod });
 	const local = toLocal(posed, snapped.at);
 	const from = chain;
+	gestureCount++;
+	const key = `pen-${gestureCount}`;
 	let pointId = snapped.pointId ?? null;
 	let edgeId: string | null = null;
 	editShape(
@@ -151,7 +153,8 @@ const onDown = (pointer: IPointer) => {
 			}
 			settleOrigin(shape);
 		},
-		{ changesSurfaces: true },
+		// One undo step with the curve dragged out of this click.
+		{ changesSurfaces: true, coalesce: key },
 	);
 	if (!pointId) {
 		return;
@@ -165,7 +168,6 @@ const onDown = (pointer: IPointer) => {
 	// let go, so dragging out of it can still curve the last stretch.
 	const endsLine = from !== null && Boolean(snapped.pointId || snapped.edge);
 	const at = endsLine ? (posed.index.pointById.get(pointId) ?? null) : null;
-	gestureCount++;
 	// Picking a line up again at its end: it carries on along the curve that arrives there.
 	const ends = !from && snapped.pointId && !pointer.alt ? edgesAtPoint(posed.shape, pointId) : [];
 	const arrives =
@@ -181,7 +183,7 @@ const onDown = (pointer: IPointer) => {
 		pointId,
 		edgeId,
 		at: at ? [at.x, at.y] : local,
-		key: `pen-${gestureCount}`,
+		key,
 		endsLine,
 	};
 	state.select({ pointIds: [pointId], edgeIds: [], surfaceKeys: [] });
