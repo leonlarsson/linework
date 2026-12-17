@@ -132,6 +132,11 @@ export interface IPreferences {
 	timelineShowsAll: boolean;
 	/** Shows the New document window on every start, not only when nothing was open last. */
 	opensNewOnStart: boolean;
+	/**
+	 * Save writes back to the file a document was opened from or last saved to, where the
+	 * browser can. Off, Save always downloads a copy.
+	 */
+	savesToSameFile: boolean;
 }
 
 /** The panels' sizes before anyone drags them, and what a double-click on an edge goes back to. */
@@ -155,6 +160,7 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	isTimelineFolded: false,
 	timelineShowsAll: false,
 	opensNewOnStart: false,
+	savesToSameFile: true,
 };
 
 export type TDialog =

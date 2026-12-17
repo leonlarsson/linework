@@ -6,7 +6,7 @@ import { type ISettingsPage, NumberField, SettingsDialog, SwitchField } from "./
 type TKey = keyof IPreferences;
 
 /** The preferences on each page, for resetting a page. */
-const START: TKey[] = ["opensNewOnStart"];
+const START: TKey[] = ["opensNewOnStart", "savesToSameFile"];
 const CANVAS: TKey[] = [
 	"showsGrid",
 	"gridSize",
@@ -86,6 +86,17 @@ export const PreferencesDialog = () => {
 							"Show New document",
 							"Opens the New document window every time the app starts, instead of going straight to the last document.",
 							"start launch open welcome recent templates",
+						),
+					],
+				},
+				{
+					title: "Saving",
+					rows: [
+						toggle(
+							"savesToSameFile",
+							"Save to the same file",
+							"Save writes back to the file a document was opened from or last saved to, in browsers that can write to files. Off, Save always downloads a copy.",
+							"save file download copy overwrite disk ctrl+s",
 						),
 					],
 				},

@@ -428,6 +428,17 @@ test("Save writes back to the file a document was saved to or opened from", asyn
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("Control+s");
 	await expect.poll(() => nameIn("from-disk.linework.json")).toBe("On disk, changed");
+	// With the preference off, Save downloads a copy and leaves the file alone.
+	await act(page, (s) => s.setPreferences({ savesToSameFile: false }));
+	await expect.poll(() => read(page, (s) => s.fileName)).toBeNull();
+	await rename("Copy only");
+	const saving = page.waitForEvent("download");
+	await page.keyboard.press("Control+s");
+	expect((await saving).suggestedFilename()).toContain("Copy-only");
+	expect(await nameIn("from-disk.linework.json")).toBe("On disk, changed");
+	// Back on, Save knows the file again.
+	await act(page, (s) => s.setPreferences({ savesToSameFile: true }));
+	await expect.poll(() => read(page, (s) => s.fileName)).toBe("from-disk.linework.json");
 });
 
 test("the timeline lists the selected shapes, folds their tracks and searches them", async ({

@@ -315,6 +315,10 @@ const readStoredOnce = async () => {
 /** Keeps the document and the preferences in this browser as they change. Returns how to stop. */
 export const startAutosave = () => {
 	const unsubscribe = useEditor.subscribe((state, before) => {
+		if (state.preferences.savesToSameFile !== before.preferences.savesToSameFile) {
+			// Which file Save writes to, or none now that it downloads.
+			void showFileOf(state.doc.id);
+		}
 		if (state.doc !== before.doc || state.preferences !== before.preferences) {
 			if (saving.timer) {
 				clearTimeout(saving.timer);
@@ -342,11 +346,15 @@ const FILE_TYPES = [
 	{ description: `${APP_NAME} document`, accept: { "application/json": [".json"] } },
 ];
 
+/** The browser's file pickers, unless Save is set to download copies. */
+const pickers = (): ReturnType<typeof filePickers> =>
+	editor().preferences.savesToSameFile ? filePickers() : {};
+
 const textOf = (doc: TDoc) => JSON.stringify(doc, null, "\t");
 
 /** Shows which file Save writes to for the document in hand, if this browser knows one. */
 const showFileOf = async (docId: string) => {
-	const handle = await keptHandle(docId);
+	const handle = editor().preferences.savesToSameFile ? await keptHandle(docId) : null;
 	if (editor().doc.id === docId) {
 		editor().setSaved({ fileName: handle?.name ?? null });
 	}
@@ -357,8 +365,8 @@ const showFileOf = async (docId: string) => {
  * can write to one. Without such a file it asks where to save, like Save as.
  */
 export const saveDocToFile = async () => {
-	const { doc } = editor();
-	const handle = await keptHandle(doc.id);
+	const { doc, preferences } = editor();
+	const handle = preferences.savesToSameFile ? await keptHandle(doc.id) : null;
 	if (handle) {
 		try {
 			if (await writeToHandle(handle, textOf(doc))) {
@@ -377,7 +385,7 @@ export const saveDocToFile = async () => {
 export const saveDocAs = async () => {
 	const { doc } = editor();
 	const suggestedName = `${fileNameOf(doc.name)}${FILE_ENDING}`;
-	const pick = filePickers().showSaveFilePicker;
+	const pick = pickers().showSaveFilePicker;
 	if (!pick) {
 		editor().setSaved({ docOnFile: doc });
 		downloadBlob(new Blob([textOf(doc)], { type: "application/json" }), suggestedName);
@@ -426,7 +434,7 @@ export const openDocFile = async (file: File, handle: IFileHandle | null = null)
 
 /** Asks for a document file and opens it. */
 export const openDocFromFile = async () => {
-	const pick = filePickers().showOpenFilePicker;
+	const pick = pickers().showOpenFilePicker;
 	if (pick) {
 		try {
 			const [handle] = await pick({ types: FILE_TYPES });

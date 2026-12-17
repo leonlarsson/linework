@@ -43,8 +43,9 @@ const StartChapter = () => (
 				you can open, duplicate or delete a document. For a file you can back up or share, click{" "}
 				<b>Autosaved</b> at the top right or choose <b>File → Save</b>. In browsers that can write
 				to your files, Save goes back to the file the document was opened from or last saved to, and{" "}
-				<b>Save as…</b> picks another; elsewhere it downloads a copy. Click the name to rename the
-				document.
+				<b>Save as…</b> picks another; elsewhere it downloads a copy. To always download a copy,
+				turn off <b>Save to the same file</b> in <b>Edit → Preferences</b>. Click the name to rename
+				the document.
 			</p>
 		</Topic>
 
