@@ -253,3 +253,31 @@ test("subdividing an edge selects only the new point", async ({ page }) => {
 	const ys = await read(page, (s) => s.doc.shapes[0].points.map((point) => Math.round(point.y)));
 	expect(ys.filter((y) => y === 256)).toHaveLength(2);
 });
+
+test("a press just beside a point on a line drags the point, not the line", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	await page.keyboard.press("p");
+	const a = await onCanvas(page, [100, 256]);
+	const b = await onCanvas(page, [400, 256]);
+	await page.mouse.click(a.x, a.y);
+	await page.waitForTimeout(700);
+	await page.mouse.click(b.x, b.y);
+	await page.keyboard.press("Escape");
+	await act(page, (s) => s.setTool("edit"));
+	const middle = await onCanvas(page, [250, 256]);
+	await page.mouse.dblclick(middle.x, middle.y);
+	await page.waitForTimeout(700);
+	// A little to the right of the new point, still on the line.
+	await page.mouse.move(middle.x + 9, middle.y);
+	await page.mouse.down();
+	await page.mouse.move(middle.x + 9, middle.y + 60, { steps: 6 });
+	await page.mouse.up();
+	const ys = await read(page, (s) => s.doc.shapes[0].points.map((point) => Math.round(point.y)));
+	expect(ys.filter((y) => y === 256)).toHaveLength(2);
+});

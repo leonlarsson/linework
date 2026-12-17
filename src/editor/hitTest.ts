@@ -58,7 +58,8 @@ export const hitInShape = (
 		let best: { id: string; distance: number } | null = null;
 		for (const point of shape.points) {
 			const away = distance([point.x, point.y], local);
-			if (away <= near * 1.3 && (!best || away < best.distance)) {
+			// A wide reach (10px): a press just beside a point means the point, not the line under it.
+			if (away <= near * 1.7 && (!best || away < best.distance)) {
 				best = { id: point.id, distance: away };
 			}
 		}
