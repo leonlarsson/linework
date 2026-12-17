@@ -12,14 +12,14 @@ import { chainsOf } from "#/doc/displayList";
 import { newId } from "#/doc/ids";
 import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
-import type { TPaint, TShape, TText } from "#/doc/schema";
+import type { TDoc, TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
 import { indexShape } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
 import { distance, type TVec } from "#/lib/math";
 
 import { keepFont, keptFont, keptFontNames } from "./fontStore";
-import { editor, NO_SELECTION, selectedShapes, shapeById } from "./store";
+import { editor, NO_SELECTION, selectedShapes, setDocFollower, shapeById } from "./store";
 import { notify } from "./toasts";
 import { textSpot } from "./tools/text";
 
@@ -524,9 +524,87 @@ export const textAndLineOf = (shapes: TShape[]) => {
 		: null;
 };
 
+/** The line a shape draws for text to follow: its longest, with its corners as they're drawn. */
+const lineOf = (shape: TShape) => {
+	const baked = structuredClone(shape);
+	bakeCorners(baked);
+	const [chain] = chainsOf(baked.edges, indexShape(baked)).sort(
+		(a, b) => b.curves.length - a.curves.length,
+	);
+	return chain ?? null;
+};
+
 /**
- * Sets the selected text along the selected line. The text keeps the line as it is now; the
- * line itself stays a shape of its own, to hide, delete or put the text on again once changed.
+ * Keeps every text that follows a line on that line: after a change to the line (its points,
+ * its place, its turn or size) or to the text's own place, the text is laid along the line as
+ * it is now. A text whose line is gone keeps the line as it last was.
+ */
+const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
+	if (next.shapes === before.shapes) {
+		return next;
+	}
+	const beforeById = new Map(before.shapes.map((shape) => [shape.id, shape]));
+	const nextById = new Map(next.shapes.map((shape) => [shape.id, shape]));
+	const changes = new Map<string, TShape>();
+	for (const shape of next.shapes) {
+		const onPath = shape.text?.onPath;
+		if (!shape.text || !onPath?.lineId) {
+			continue;
+		}
+		const line = nextById.get(onPath.lineId);
+		if (!line || line.text) {
+			changes.set(shape.id, {
+				...shape,
+				text: { ...shape.text, onPath: { ...onPath, lineId: null } },
+			});
+			continue;
+		}
+		// Neither has changed: nothing to do (unchanged shapes are the very same objects).
+		if (beforeById.get(line.id) === line && beforeById.get(shape.id) === shape) {
+			continue;
+		}
+		const chain = lineOf(line);
+		if (!chain) {
+			continue;
+		}
+		const isSame =
+			JSON.stringify(chain.curves) === JSON.stringify(onPath.curves) &&
+			chain.isClosed === onPath.isClosed &&
+			JSON.stringify([line.transform, line.origin]) ===
+				JSON.stringify([shape.transform, shape.origin]);
+		if (isSame) {
+			continue;
+		}
+		const text = {
+			...shape.text,
+			onPath: { ...onPath, curves: chain.curves, isClosed: chain.isClosed },
+		};
+		const font = fontNow(text.fontId);
+		const placed = {
+			...shape,
+			text,
+			transform: { ...line.transform },
+			origin: [...line.origin] as TVec,
+		};
+		if (!font) {
+			// Its font isn't read yet: the letters are set again as soon as it is.
+			changes.set(shape.id, placed);
+			void loadFont(text.fontId).then(() => changeText(shape.id, {}));
+			continue;
+		}
+		const { points, edges, surfaces } = outlineOf(font, text);
+		changes.set(shape.id, { ...placed, points, edges, surfaces });
+	}
+	return changes.size === 0
+		? next
+		: { ...next, shapes: next.shapes.map((shape) => changes.get(shape.id) ?? shape) };
+};
+
+setDocFollower(textsOnTheirLines);
+
+/**
+ * Sets the selected text along the selected line. The line stays a shape of its own, to
+ * change, hide or delete: the text follows it for as long as it's there.
  */
 export const putTextOnPath = () => {
 	const state = editor();
@@ -535,12 +613,7 @@ export const putTextOnPath = () => {
 		notify("Select a text and a line", "The text is set along the line.");
 		return;
 	}
-	const baked = structuredClone(pair.line);
-	bakeCorners(baked);
-	// The longest line the shape draws.
-	const [chain] = chainsOf(baked.edges, indexShape(baked)).sort(
-		(a, b) => b.curves.length - a.curves.length,
-	);
+	const chain = lineOf(pair.line);
 	if (!chain) {
 		return;
 	}
@@ -564,7 +637,7 @@ export const putTextOnPath = () => {
 		{ coalesce: `text-${id}` },
 	);
 	changeText(id, {
-		onPath: { curves: chain.curves, isClosed: chain.isClosed, offset: 0 },
+		onPath: { lineId: pair.line.id, curves: chain.curves, isClosed: chain.isClosed, offset: 0 },
 		boxWidth: null,
 	});
 	state.endCoalescing();

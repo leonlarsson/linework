@@ -215,8 +215,10 @@ const DrawChapter = () => (
 				<b>Wrap lines</b> in the Text section breaks lines between words at a box width. With the
 				Select tool, drag the bar beside a selected text to set that width on the canvas;
 				double-click the bar to stop wrapping. <b>Object → Put text on path</b>, with a text and a
-				line selected, sets the letters along the line; <b>Path offset</b> slides them along it. A
-				font added from a file is kept in this browser for later visits.
+				line selected, sets the letters along the line; <b>Path offset</b> slides them along it. The
+				text follows its line from then on: move, resize or reshape the line and the letters go with
+				it. Hide the line to show the text alone. A font added from a file is kept in this browser
+				for later visits.
 			</p>
 		</Topic>
 

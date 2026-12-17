@@ -261,10 +261,12 @@ export const TextSchema = z.object({
 	boxWidth: z.number().min(1).max(100000).nullable().default(null),
 	/**
 	 * A line the letters follow instead of standing in rows: its curves (each four positions, in
-	 * the shape's own space), as they were when the text was put on it.
+	 * the shape's own space). While `lineId` names a shape that's still there, the curves are
+	 * that shape's line as it is now, and the text has its place, turn and size.
 	 */
 	onPath: z
 		.object({
+			lineId: z.string().nullable().default(null),
 			curves: z.array(z.tuple([VecSchema, VecSchema, VecSchema, VecSchema])).min(1),
 			isClosed: z.boolean().default(false),
 			/** Where the text starts, moved along the line by this share of its length. */

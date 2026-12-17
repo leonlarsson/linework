@@ -927,6 +927,49 @@ test("text wraps in a box, follows a line, and keeps a font from a file across a
 	expect(await read(page, (s) => s.doc.shapes[0].text?.onPath)).toBeNull();
 	await page.keyboard.press("Control+Shift+z");
 
+	// The text follows its line: moving the line moves the text, in the same undo step.
+	const middleOf = () =>
+		read(page, (s) => {
+			const text = s.doc.shapes[0];
+			const ys = text.points.map((point) => point.y);
+			return {
+				y: (Math.min(...ys) + Math.max(...ys)) / 2,
+				x: text.transform.x,
+				steps: s.past.length,
+				lineId: text.text?.onPath?.lineId,
+			};
+		});
+	const linked = await middleOf();
+	expect(linked.lineId).toBe("line");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			const line = doc.shapes.find((shape) => shape.id === "line");
+			if (line) {
+				line.transform.x += 40;
+				for (const point of line.points) {
+					point.y += 60;
+				}
+			}
+		}),
+	);
+	const moved = await middleOf();
+	expect(moved.x).toBe(linked.x + 40);
+	expect(moved.y).toBeCloseTo(linked.y + 60, 0);
+	expect(moved.steps).toBe(linked.steps + 1);
+	await page.keyboard.press("Control+z");
+	expect((await middleOf()).y).toBeCloseTo(linked.y, 3);
+	await page.keyboard.press("Control+Shift+z");
+	// With the line deleted, the text stays as it was on it.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = doc.shapes.filter((shape) => shape.id !== "line");
+		}),
+	);
+	const kept = await middleOf();
+	expect(kept.lineId).toBeNull();
+	expect(kept.y).toBeCloseTo(moved.y, 3);
+	await page.keyboard.press("Control+z");
+
 	// After a reload the font is still a choice, and the text is retyped in it.
 	await page.waitForTimeout(800);
 	await page.reload();

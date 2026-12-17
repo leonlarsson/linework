@@ -237,6 +237,19 @@ export interface IEditorState {
 	setStatus: (status: string | null) => void;
 }
 
+/**
+ * What's kept in step with every change, by code the store can't reach from here (text set
+ * along a line is laid out again when the line changes, which takes its font). It's given the
+ * document before and after a commit and returns the one to keep, as part of the same undo step.
+ */
+const following = keepOnHotReload("doc-following", () => ({
+	follow: (_before: TDoc, next: TDoc): TDoc => next,
+}));
+
+export const setDocFollower = (follow: (before: TDoc, next: TDoc) => TDoc) => {
+	following.follow = follow;
+};
+
 /** Drops whatever the selection names that the document no longer has. */
 const selectionIn = (doc: TDoc, selection: ISelection): ISelection => {
 	const shapeIds = selection.shapeIds.filter((id) => doc.shapes.some((shape) => shape.id === id));
@@ -319,6 +332,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				return;
 			}
 			next = withSurfaceTracksFollowing(doc, next);
+			next = following.follow(doc, next);
 			const continues = options?.coalesce !== undefined && options.coalesce === coalesceKey;
 			set({
 				doc: next,
