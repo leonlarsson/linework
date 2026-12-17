@@ -379,3 +379,15 @@
 	flex: none;
 	width: 168px;
 }
+
+/* A narrow window: shorter names, so the lanes keep most of the width. */
+@media (max-width: 900px) {
+	.timeline {
+		--labels-width: 112px;
+	}
+
+	.transport {
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+}

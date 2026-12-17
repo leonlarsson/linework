@@ -88,3 +88,38 @@ test("a finger taps to select, drags to move and draws with the pencil", async (
 	await touch.send("touchEnd", []);
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(count + 1);
 });
+
+test("on a phone the canvas takes the window and the panels share a sheet", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openEditor(page);
+	const canvas = page.locator("canvas").first();
+	const closed = await canvas.boundingBox();
+	// The canvas is as wide as the window, less the tools.
+	expect(closed?.width).toBeGreaterThan(330);
+	expect(closed?.height).toBeGreaterThan(600);
+	// No panel is open until its tab is tapped.
+	await expect(page.getByRole("searchbox", { name: "Search layers" })).toHaveCount(0);
+	const middle = () =>
+		read(page, (s) => [
+			(s.viewportSize.width / 2 - s.view.x) / s.view.zoom,
+			(s.viewportSize.height / 2 - s.view.y) / s.view.zoom,
+		]);
+	const before = await middle();
+	await page.getByRole("button", { name: "Layers", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Gem", exact: true })).toBeVisible();
+	const open = await canvas.boundingBox();
+	expect(open?.height).toBeLessThan((closed?.height ?? 0) - 200);
+	// What was in the middle of the canvas still is.
+	const after = await middle();
+	expect(after[0]).toBeCloseTo(before[0], 0);
+	expect(after[1]).toBeCloseTo(before[1], 0);
+	// The other panels take the sheet's place, and tapping the open tab closes it.
+	await page.getByRole("button", { name: "Timeline", exact: true }).click();
+	await expect(page.getByRole("region", { name: "Timeline" })).toBeVisible();
+	await page.getByRole("button", { name: "Inspector", exact: true }).click();
+	await expect(page.getByRole("region", { name: "Timeline" })).toHaveCount(0);
+	await page.getByRole("button", { name: "Inspector", exact: true }).click();
+	await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(closed?.height);
+	// Nothing runs past the window's edge.
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

@@ -119,3 +119,28 @@
 .pageActions {
 	display: flex;
 }
+
+/* A narrow window: the pages in a row across the top, their settings under them. */
+@media (max-width: 900px) {
+	.columns {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
+		gap: 12px;
+		height: min(560px, calc(100dvh - 160px));
+	}
+
+	.pages {
+		flex-direction: row;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.page {
+		flex: none;
+		width: auto;
+	}
+
+	.foot {
+		display: none;
+	}
+}

@@ -72,6 +72,7 @@ import { StatusBar } from "./StatusBar";
 import { TextDialog } from "./TextDialog";
 import { Timeline } from "./Timeline";
 import { ToolRail } from "./ToolRail";
+import { useNarrowLayout } from "./useMediaQuery";
 
 import styles from "./AppShell.module.css";
 
@@ -346,6 +347,7 @@ const TopBar = () => {
 	const undo = useEditor((s) => s.undo);
 	const redo = useEditor((s) => s.redo);
 	const setDialog = useEditor((s) => s.setDialog);
+	const isNarrow = useNarrowLayout();
 	return (
 		<header className={styles.top}>
 			<div className={styles.brand}>
@@ -354,7 +356,9 @@ const TopBar = () => {
 				<span className={styles.wordmark}>{APP_NAME}</span>
 			</div>
 
-			<AppMenuBar />
+			<div className={styles.menus}>
+				<AppMenuBar />
+			</div>
 
 			<span className={styles.docName}>
 				{isRenaming ? (
@@ -404,10 +408,55 @@ const TopBar = () => {
 
 			<span className={styles.rule} />
 
-			<Button variant="secondary" icon="download" onClick={() => setDialog("export")}>
-				Export
-			</Button>
+			{isNarrow ? (
+				<IconButton icon="download" label="Export" onClick={() => setDialog("export")} />
+			) : (
+				<Button variant="secondary" icon="download" onClick={() => setDialog("export")}>
+					Export
+				</Button>
+			)}
 		</header>
+	);
+};
+
+const SHEET_TABS = [
+	{ value: "layers", label: "Layers" },
+	{ value: "inspector", label: "Inspector" },
+	{ value: "timeline", label: "Timeline" },
+] as const;
+type TSheet = (typeof SHEET_TABS)[number]["value"];
+
+/**
+ * The panels on a narrow window: a strip of tabs under the canvas, and the one that's open in
+ * a sheet above it. Tapping the open tab closes the sheet and gives the canvas its room back.
+ */
+const PanelSheet = () => {
+	const [open, setOpen] = useState<TSheet | null>(null);
+	return (
+		<div className={styles.sheet} data-open={open ?? undefined}>
+			<div className={styles.sheetTabs} role="toolbar" aria-label="Panels">
+				{SHEET_TABS.map((tab) => (
+					<Button
+						key={tab.value}
+						variant={open === tab.value ? "secondary" : "ghost"}
+						aria-pressed={open === tab.value}
+						onClick={() => setOpen(open === tab.value ? null : tab.value)}
+					>
+						{tab.label}
+					</Button>
+				))}
+			</div>
+
+			{open && (
+				<div className={styles.sheetBody}>
+					{open === "layers" && <LayersPanel />}
+
+					{open === "inspector" && <Inspector />}
+
+					{open === "timeline" && <Timeline />}
+				</div>
+			)}
+		</div>
 	);
 };
 
@@ -466,7 +515,9 @@ export const AppShell = () => {
 		};
 	}, []);
 
-	const hasSide = preferences.showsLayers || preferences.showsInspector;
+	const isNarrow = useNarrowLayout();
+	// On a narrow window the panels are in the sheet, not beside the canvas.
+	const hasSide = !isNarrow && (preferences.showsLayers || preferences.showsInspector);
 	if (!isReady) {
 		// The app's own background, for the few milliseconds the read takes.
 		return <div className={styles.shell} aria-busy="true" />;
@@ -579,7 +630,9 @@ export const AppShell = () => {
 					)}
 				</div>
 
-				{preferences.showsTimeline && (
+				{isNarrow && <PanelSheet />}
+
+				{!isNarrow && preferences.showsTimeline && (
 					<div className={styles.timeline} data-folded={preferences.isTimelineFolded || undefined}>
 						{!preferences.isTimelineFolded && (
 							<ResizeHandle

@@ -267,3 +267,18 @@
 .row:focus-within .rowTime {
 	visibility: hidden;
 }
+
+/* A narrow window: one column, each block under the last. */
+@media (max-width: 900px) {
+	.screen {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: none;
+	}
+
+	.blank,
+	.templates,
+	.open,
+	.recent {
+		grid-area: auto;
+	}
+}

@@ -65,3 +65,17 @@
 	background: var(--accent);
 	transition: width 80ms linear;
 }
+
+/* A narrow window: the settings under the preview, which is as wide as the window allows. */
+@media (max-width: 900px) {
+	.layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.preview {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+		max-height: 34dvh;
+	}
+}

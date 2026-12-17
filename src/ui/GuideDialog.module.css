@@ -59,3 +59,11 @@
 .text li::marker {
 	color: var(--text-faint);
 }
+
+/* A narrow window: a topic's title over its text. */
+@media (max-width: 900px) {
+	.topic {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+	}
+}

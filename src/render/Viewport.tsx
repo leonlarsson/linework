@@ -177,10 +177,21 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 			const { width, height } = holder.getBoundingClientRect();
 			element.width = Math.max(Math.round(width * ratio), 1);
 			element.height = Math.max(Math.round(height * ratio), 1);
-			useEditor.getState().setViewportSize(width, height);
+			const state = useEditor.getState();
+			const before = state.viewportSize;
+			state.setViewportSize(width, height);
 			if (!hasFitted && width > 0 && height > 0) {
 				hasFitted = true;
 				fitArtboard();
+			} else if (hasFitted && (before.width !== width || before.height !== height)) {
+				// What was in the middle of the canvas stays in its middle as a panel opens,
+				// closes or is dragged wider.
+				const { view } = state;
+				state.setView({
+					zoom: view.zoom,
+					x: view.x + (width - before.width) / 2,
+					y: view.y + (height - before.height) / 2,
+				});
 			}
 			schedule();
 		};

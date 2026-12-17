@@ -63,3 +63,16 @@
 .inside > .hint {
 	font-weight: 400;
 }
+
+/* A narrow window: the settings scroll sideways instead of being cut off. */
+@media (max-width: 900px) {
+	.bar {
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.settings {
+		flex: none;
+		overflow: visible;
+	}
+}

@@ -129,3 +129,11 @@
 	background: color-mix(in srgb, var(--bg) 60%, transparent);
 	pointer-events: none;
 }
+
+/* A narrow window: a dialog takes nearly all of its width. */
+@media (max-width: 900px) {
+	.popup,
+	.popup[data-wide] {
+		max-width: calc(100vw - 16px);
+	}
+}

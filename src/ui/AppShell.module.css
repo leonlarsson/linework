@@ -200,3 +200,63 @@
 	max-width: 100%;
 	text-align: left;
 }
+
+/* The menus: all of the room the bar's own buttons leave. */
+.menus {
+	display: flex;
+	flex: none;
+	min-width: 0;
+}
+
+/* ------------------------------------------------------------ narrow windows
+
+   Phones and small tablets (keep in sync with `useNarrowLayout`): the canvas takes the window,
+   the panels share a sheet under it, and the bars scroll sideways rather than cut things off. */
+
+.sheet {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	min-height: 0;
+	border-top: 1px solid var(--divider);
+	background: var(--surface);
+}
+
+.sheetTabs {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	height: 36px;
+	padding: 0 10px;
+	background: var(--panel-header);
+}
+
+.sheetBody {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	height: 44dvh;
+	min-height: 0;
+	overflow: hidden;
+	border-top: 1px solid var(--divider);
+}
+
+@media (max-width: 900px) {
+	.wordmark,
+	.docName,
+	.rule {
+		display: none;
+	}
+
+	.brand {
+		margin-right: 0;
+	}
+
+	.menus {
+		flex: 1;
+		overflow-x: auto;
+		scrollbar-width: none;
+		/* Fades out at the right, where more menus scroll in. */
+		mask-image: linear-gradient(to right, var(--bg) calc(100% - 20px), transparent);
+	}
+}

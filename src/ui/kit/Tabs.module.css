@@ -74,3 +74,15 @@
 	min-height: 0;
 	outline: 0;
 }
+
+/* A narrow window: the tabs scroll sideways rather than be cut off. */
+@media (max-width: 900px) {
+	.list {
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.tab {
+		flex: none;
+	}
+}

@@ -40,6 +40,7 @@ import {
 	SearchField,
 	Tooltip,
 } from "./kit";
+import { useNarrowLayout } from "./useMediaQuery";
 
 import styles from "./Timeline.module.css";
 
@@ -201,7 +202,9 @@ const Ruler = () => {
 	const duration = useEditor((s) => s.doc.animation.duration);
 	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
 	const frameCount = Math.max(Math.round(duration * framesPerSecond), 1);
-	const labelEvery = labelStepOf(frameCount, framesPerSecond);
+	// A narrow window has room for a quarter of the numbers.
+	const isNarrow = useNarrowLayout();
+	const labelEvery = labelStepOf(frameCount, framesPerSecond) * (isNarrow ? 4 : 1);
 	// About a hundred ticks at most, however long the loop, on a step the numbers fall on.
 	let step = 1;
 	while (frameCount / step > 100 || labelEvery % step !== 0) {
