@@ -81,6 +81,8 @@ interface IIconButtonProps extends TPassedDownProps {
 	disabled?: boolean;
 	/** The key that does the same, shown in the tooltip, e.g. "V". */
 	shortcut?: string;
+	/** One more line in the tooltip saying what it does. */
+	about?: string;
 	tooltipSide?: "top" | "bottom" | "left" | "right";
 	/** Its glyph's colour while active: the text's, or red (recording) or amber (a keyframe). */
 	tone?: "default" | "hot" | "amber";
@@ -97,13 +99,14 @@ export const IconButton = ({
 	size = "md",
 	disabled,
 	shortcut,
+	about,
 	tooltipSide,
 	tone = "default",
 	isBare,
 	...passedDown
 }: IIconButtonProps) => {
 	return (
-		<Tooltip label={label} shortcut={shortcut} side={tooltipSide}>
+		<Tooltip label={label} shortcut={shortcut} about={about} side={tooltipSide}>
 			<BaseButton
 				{...passedDown}
 				className={styles.iconButton}

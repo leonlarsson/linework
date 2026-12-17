@@ -152,25 +152,10 @@
 /* At the right of the bar: where the document's latest changes are. A layer's row and this are the
    shell's own buttons, not the kit's. */
 .saveStatus {
-	all: unset;
 	display: flex;
 	flex: none;
 	margin-left: auto;
-	align-items: center;
-	gap: 5px;
-	height: 24px;
-	padding: 0 8px;
-	border: 1px solid transparent;
-	border-radius: var(--radius-sm);
-	color: var(--text-muted);
 	font-size: 11px;
-	white-space: nowrap;
-	cursor: pointer;
-}
-
-.saveStatus:hover {
-	background: color-mix(in srgb, var(--text) 6%, transparent);
-	color: var(--text);
 }
 
 /* A hairline between the document's own things, the search and the export. */
@@ -182,14 +167,12 @@
 	background: var(--border-strong);
 }
 
-.saveStatus:focus-visible {
-	outline: 1px solid var(--accent);
-	outline-offset: 1px;
+.saveStatus[data-warns] {
+	color: var(--amber);
 }
 
-.saveStatus[data-warns] {
-	border-color: var(--amber);
-	color: var(--amber);
+.saveStatus[data-warns] button {
+	color: inherit;
 }
 
 .docNameButton {

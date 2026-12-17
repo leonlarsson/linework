@@ -25,10 +25,12 @@ interface ITooltipProps {
 	side?: "top" | "bottom" | "left" | "right";
 	/** The key that does the same, shown after the label, e.g. "Ctrl+Z". */
 	shortcut?: string;
+	/** One more line saying what it does, for a name that doesn't say enough alone. */
+	about?: string;
 }
 
 /** A short hint on hover or focus. Use it instead of `title` attributes. */
-export const Tooltip = ({ label, children, side = "top", shortcut }: ITooltipProps) => {
+export const Tooltip = ({ label, children, side = "top", shortcut, about }: ITooltipProps) => {
 	return (
 		<BaseTooltip.Root disableHoverablePopup>
 			<BaseTooltip.Trigger render={children} />
@@ -36,9 +38,13 @@ export const Tooltip = ({ label, children, side = "top", shortcut }: ITooltipPro
 			<BaseTooltip.Portal>
 				<BaseTooltip.Positioner className={styles.positioner} side={side} sideOffset={6}>
 					<BaseTooltip.Popup className={styles.popup}>
-						<span>{label}</span>
+						<span className={styles.line}>
+							<span>{label}</span>
 
-						{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
+							{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
+						</span>
+
+						{about && <span className={styles.about}>{about}</span>}
 					</BaseTooltip.Popup>
 				</BaseTooltip.Positioner>
 			</BaseTooltip.Portal>

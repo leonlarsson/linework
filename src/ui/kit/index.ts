@@ -48,6 +48,7 @@ export { PanelFilter } from "./PanelFilter";
 export { Popover } from "./Popover";
 export { ResizeHandle } from "./ResizeHandle";
 export { Section } from "./Section";
+export { type ISettingsPage, SettingsDialog } from "./SettingsDialog";
 export { TabPanel, Tabs } from "./Tabs";
 export { Toaster } from "./Toaster";
 export { Tooltip, TooltipProvider } from "./Tooltip";

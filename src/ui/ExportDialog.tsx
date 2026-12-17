@@ -18,7 +18,7 @@ import {
 	type TExportFormat,
 } from "#/render/exports";
 
-import { Dialog, Hint, SelectField, TabPanel, Tabs } from "./kit";
+import { Dialog, Hint, SelectField, SliderField, TabPanel, Tabs } from "./kit";
 
 import styles from "./ExportDialog.module.css";
 
@@ -88,7 +88,12 @@ const Preview = ({ doc, isAnimated, time, framesPerSecond }: IPreviewProps) => {
 
 const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	const doc = useEditor((s) => s.doc);
-	const time = useEditor((s) => s.time);
+	const playhead = useEditor((s) => s.time);
+	const documentRate = doc.animation.framesPerSecond;
+	const lastFrame = Math.max(Math.round(doc.animation.duration * documentRate) - 1, 0);
+	// The frame a still export shows: the playhead's until another is picked here.
+	const [frame, setFrame] = useState(Math.min(Math.round(playhead * documentRate), lastFrame));
+	const time = frame / documentRate;
 	const [formatId, setFormatId] = useState<TExportFormat>("png");
 	const [scaleText, setScaleText] = useState<TScale>(doc.width <= 128 ? "8" : "1");
 	// The rate picked for each format; a format not picked for yet starts on its own best.
@@ -118,9 +123,6 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	}
 	if (format.isAnimated && format.id !== "spriteSheet") {
 		facts.push(`${frameCount} frames at ${rateLabel(rate)} fps, ${doc.animation.duration} s`);
-	}
-	if (!format.isAnimated) {
-		facts.push(`Frame ${Math.round(time * doc.animation.framesPerSecond)}, at the playhead`);
 	}
 	const isHeavy =
 		format.hasScale &&
@@ -187,6 +189,18 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 								onChange={setScaleText}
 								hint={format.hasScale ? undefined : "Vector formats scale to any size."}
 							/>
+
+							{!format.isAnimated && (
+								<SliderField
+									label="Frame"
+									value={frame}
+									min={0}
+									max={lastFrame}
+									step={1}
+									disabled={lastFrame === 0}
+									onChange={(value) => setFrame(Math.round(value))}
+								/>
+							)}
 
 							{format.isAnimated && (
 								<SelectField

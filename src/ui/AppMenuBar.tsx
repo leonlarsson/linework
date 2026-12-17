@@ -79,6 +79,7 @@ const EditMenu = () => {
 	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	const undo = useEditor((s) => s.undo);
 	const redo = useEditor((s) => s.redo);
+	const setDialog = useEditor((s) => s.setDialog);
 	return (
 		<MenuBarMenu label="Edit">
 			<MenuItem label="Undo" shortcut={keys("Mod+Z")} disabled={!canUndo} onClick={undo} />
@@ -121,6 +122,14 @@ const EditMenu = () => {
 						deleteSelection();
 					}
 				}}
+			/>
+
+			<MenuSeparator />
+
+			<MenuItem
+				label="Preferences…"
+				shortcut={keys("Mod+,")}
+				onClick={() => setDialog("preferences")}
 			/>
 		</MenuBarMenu>
 	);

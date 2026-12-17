@@ -153,6 +153,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="smooth"
 					label="Smooth"
+					about="Curves the line through the selected points."
 					disabled={!some}
 					onClick={() => smoothSelection(true)}
 				/>
@@ -160,6 +161,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="corner"
 					label="Corner"
+					about="Makes the selected points sharp corners."
 					disabled={!some}
 					onClick={() => smoothSelection(false)}
 				/>
@@ -167,6 +169,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="spline"
 					label="Curved edges"
+					about="Gives the selected edges handles to bend them."
 					disabled={!some}
 					onClick={() => curveSelection(true)}
 				/>
@@ -174,6 +177,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="line"
 					label="Straight edges"
+					about="Removes the curve from the selected edges."
 					disabled={!some}
 					onClick={() => curveSelection(false)}
 				/>
@@ -183,6 +187,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="link"
 					label="Connect points"
+					about="Joins two selected points with a line."
 					shortcut="F"
 					disabled={pointCount !== 2}
 					onClick={connectSelection}
@@ -191,6 +196,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="merge"
 					label="Weld points"
+					about="Merges selected points that overlap into one."
 					shortcut="W"
 					disabled={!some}
 					onClick={weldSelection}
@@ -199,6 +205,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="minus"
 					label="Dissolve points"
+					about="Removes the points but keeps the line."
 					shortcut="X"
 					disabled={pointCount === 0}
 					onClick={dissolveSelection}
@@ -207,6 +214,7 @@ const EditOptions = () => {
 				<IconButton
 					icon="scissors"
 					label="Subdivide"
+					about="Adds a point in the middle of each selected edge."
 					shortcut="U"
 					disabled={!some}
 					onClick={subdivideSelection}
@@ -412,6 +420,7 @@ export const OptionsBar = () => {
 				<IconButton
 					icon="crop"
 					label="Crop to artboard"
+					about="Hides everything outside the artboard, as an export does."
 					isActive={preferences.cropsToArtboard}
 					onClick={() => setPreferences({ cropsToArtboard: !preferences.cropsToArtboard })}
 				/>
@@ -419,6 +428,7 @@ export const OptionsBar = () => {
 				<IconButton
 					icon="pixel"
 					label="Pixel preview"
+					about="Shows the artboard at its real pixel size, unsmoothed."
 					isActive={preferences.showsPixels}
 					onClick={() => setPreferences({ showsPixels: !preferences.showsPixels })}
 				/>

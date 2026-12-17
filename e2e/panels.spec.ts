@@ -286,3 +286,42 @@ test("coming back shows the document that was open, and never another one first"
 	expect(seen.views).toHaveLength(1);
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("preferences are searched, changed and reset in one window", async ({ page }) => {
+	await openEditor(page);
+	await page.keyboard.press("Control+,");
+	const window = page.getByRole("dialog");
+	await expect(window).toContainText("Preferences");
+	// A page at a time, until something is searched for.
+	await expect(window.getByText("Show New document")).toBeVisible();
+	await expect(window.getByText("Snap to grid")).toHaveCount(0);
+	await window.getByLabel("Search preferences").fill("snap");
+	await expect(window.getByText("Snap to grid")).toBeVisible();
+	await expect(window.getByText("Show New document")).toHaveCount(0);
+	await window.getByRole("switch", { name: "Snap to grid" }).click();
+	expect(await read(page, (s) => s.preferences.snapsToGrid)).toBe(true);
+
+	await window.getByLabel("Search preferences").fill("zzz");
+	await expect(window).toContainText("No matching settings.");
+	await window.getByRole("button", { name: "Canvas" }).click();
+	await window.getByRole("button", { name: "Reset Canvas" }).click();
+	expect(await read(page, (s) => s.preferences.snapsToGrid)).toBe(false);
+	await expect(window.getByRole("button", { name: "Reset Canvas" })).toBeDisabled();
+});
+
+test("the save status opens a menu, and saves only when asked to", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.name = "Mine";
+		}),
+	);
+	let downloads = 0;
+	page.on("download", () => downloads++);
+	await page.getByRole("button", { name: "Autosaved" }).click();
+	await expect(page.getByRole("menu")).toContainText("Saved in this browser as you work.");
+	expect(downloads).toBe(0);
+	const saving = page.waitForEvent("download");
+	await page.getByRole("menuitem", { name: /Save to file/ }).click();
+	expect((await saving).suggestedFilename()).toContain("Mine");
+});

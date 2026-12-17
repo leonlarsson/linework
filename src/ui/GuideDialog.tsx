@@ -422,8 +422,8 @@ const ExportChapter = () => (
 		<Topic title="File → Export">
 			<ul>
 				<li>
-					<b>PNG</b> and <b>SVG</b> export the frame at the playhead. SVG stays sharp at any size
-					and opens in other drawing tools.
+					<b>PNG</b> and <b>SVG</b> export one frame: the one at the playhead, or another picked in
+					the dialog. SVG stays sharp at any size and opens in other drawing tools.
 				</li>
 
 				<li>

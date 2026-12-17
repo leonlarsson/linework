@@ -46,8 +46,12 @@ import {
 	Icon,
 	IconButton,
 	InlineText,
+	Menu,
+	MenuGroupLabel,
 	MenuItem,
+	MenuPopup,
 	MenuSeparator,
+	MenuTrigger,
 	ResizeHandle,
 	SubMenu,
 	Toaster,
@@ -58,6 +62,7 @@ import { LayersPanel } from "./LayersPanel";
 import { NewDialog } from "./NewDialog";
 import { OptionsBar } from "./OptionsBar";
 import { PasteSvgDialog } from "./PasteSvgDialog";
+import { PreferencesDialog } from "./PreferencesDialog";
 import { StatusBar } from "./StatusBar";
 import { TextDialog } from "./TextDialog";
 import { Timeline } from "./Timeline";
@@ -278,36 +283,35 @@ const TIMELINE_HEIGHTS = { min: 96, max: 700 };
 const SaveStatus = () => {
 	const isInFile = useEditor((s) => s.doc === s.docOnFile);
 	const isKeptInBrowser = useEditor((s) => s.isKeptInBrowser);
+	const setDialog = useEditor((s) => s.setDialog);
 	const status = !isKeptInBrowser
-		? {
-				icon: "warning" as const,
-				label: "Not saved",
-				detail: "Browser storage is full or disabled. Click to save to a file.",
-			}
+		? { label: "Not saved", detail: "Browser storage is full or disabled." }
 		: isInFile
-			? {
-					icon: "check" as const,
-					label: "Saved",
-					detail: "No unsaved changes.",
-				}
-			: {
-					icon: "save" as const,
-					label: "Autosaved",
-					detail: "Saved in this browser. Click to save to a file.",
-				};
+			? { label: "Saved", detail: "No unsaved changes." }
+			: { label: "Autosaved", detail: "Saved in this browser as you work." };
+	// A menu, not a button that saves: a download shouldn't come from clicking a status.
 	return (
-		<Tooltip label={status.detail}>
-			<button
-				type="button"
-				className={styles.saveStatus}
-				data-warns={!isKeptInBrowser || undefined}
-				onClick={saveDocToFile}
-			>
-				{!isKeptInBrowser && <Icon name={status.icon} size={12} />}
+		<span className={styles.saveStatus} data-warns={!isKeptInBrowser || undefined}>
+			<Menu>
+				<MenuTrigger>
+					{!isKeptInBrowser && <Icon name="warning" size={12} />}
 
-				<span>{status.label}</span>
-			</button>
-		</Tooltip>
+					<span>{status.label}</span>
+				</MenuTrigger>
+
+				<MenuPopup align="end">
+					<MenuGroupLabel>{status.detail}</MenuGroupLabel>
+
+					<MenuItem
+						label="Save to file…"
+						shortcut={formatForDisplay("Mod+S")}
+						onClick={saveDocToFile}
+					/>
+
+					<MenuItem label="All documents…" onClick={() => setDialog("new")} />
+				</MenuPopup>
+			</Menu>
+		</span>
 	);
 };
 
@@ -407,7 +411,7 @@ export const AppShell = () => {
 			if (isGone) {
 				return;
 			}
-			if (asksWhatToMake) {
+			if (asksWhatToMake || useEditor.getState().preferences.opensNewOnStart) {
 				// Nothing was open last: ask what to make, over the starter that's open.
 				useEditor.getState().setDialog("new");
 			}
@@ -562,6 +566,8 @@ export const AppShell = () => {
 			<NewDialog />
 
 			<KeysDialog />
+
+			<PreferencesDialog />
 
 			<GuideDialog />
 

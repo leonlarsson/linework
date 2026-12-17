@@ -152,6 +152,8 @@
 
 .card:hover .cardThumb {
 	outline: 1px solid var(--text-muted);
+	/* Inside the picture: the list clips anything drawn outside its edge. */
+	outline-offset: -1px;
 }
 
 .thumb {
@@ -220,6 +222,8 @@
 /* Hovered like a template card: an outline on its picture. */
 .row:hover .rowThumb {
 	outline: 1px solid var(--text-muted);
+	/* Inside the picture: the list clips anything drawn outside its edge. */
+	outline-offset: -1px;
 }
 
 .rowName {

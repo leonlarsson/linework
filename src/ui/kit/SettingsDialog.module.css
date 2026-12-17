@@ -1,0 +1,121 @@
+/* A settings window: pages on the left, one setting per row on the right. */
+.columns {
+	display: grid;
+	grid-template-columns: 190px minmax(0, 1fr);
+	gap: 20px;
+	height: min(420px, calc(100dvh - 200px));
+}
+
+.nav {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-height: 0;
+}
+
+/* The search keeps its own height at the top of the list. */
+.search {
+	display: grid;
+	flex: none;
+}
+
+.pages {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+/* A page in the list: the window's own row, not a kit button. */
+.page {
+	all: unset;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	height: 28px;
+	padding: 0 8px;
+	border-radius: var(--radius-sm);
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.page:hover {
+	background: color-mix(in srgb, var(--text) 6%, transparent);
+	color: var(--text);
+}
+
+.page[aria-current="page"] {
+	background: var(--selected);
+	color: var(--text);
+}
+
+.page:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.foot {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin-top: auto;
+}
+
+.note,
+.empty {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: 11px;
+	line-height: 1.45;
+}
+
+.content {
+	display: flex;
+	flex-direction: column;
+	gap: 20px;
+	min-height: 0;
+	overflow-y: auto;
+	padding-right: 4px;
+}
+
+.pageBody {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.pageTitle {
+	margin: 0;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.groupTitle {
+	margin: 0 0 4px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--border);
+	color: var(--text-muted);
+	font-size: 11px;
+	font-weight: 600;
+}
+
+/* Fields keep the inspector's proportions, so they don't stretch across the window. */
+.row {
+	max-width: 360px;
+}
+
+.pageActions {
+	display: flex;
+}

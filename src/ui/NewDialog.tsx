@@ -50,8 +50,7 @@ const MAX_SIDE = 8192;
 const DRAWINGS = STARTERS.filter((starter) => starter.id !== "blank" && starter.id !== "sprite");
 
 /**
- * A small picture of a document, filling its card (or shown whole, when it's shaped much unlike
- * the card). It's drawn three times as large as it shows and brought down smoothly, since
+ * A small picture of a document: its whole artboard, centred in the card. It's drawn three times as large as it shows and brought down smoothly, since
  * fine lines and glows drawn straight at thumbnail size come out as blocks.
  */
 const Thumbnail = ({ doc }: { doc: TDoc }) => {
@@ -70,10 +69,8 @@ const Thumbnail = ({ doc }: { doc: TDoc }) => {
 			if (width === 0 || height === 0) {
 				return;
 			}
-			// A drawing shaped much unlike the card is shown whole, so nothing is cut mid-shape.
-			const shapes = [width / doc.width, height / doc.height];
-			const isUnlike = Math.max(...shapes) / Math.min(...shapes) > 1.4;
-			const cover = isUnlike ? Math.min(...shapes) : Math.max(...shapes);
+			// The whole artboard: nothing is cut by the card.
+			const cover = Math.min(width / doc.width, height / doc.height);
 			const picture = renderToCanvas(
 				buildDisplayList(doc, doc.animation.duration * 0.3),
 				cover * OVERSAMPLING,

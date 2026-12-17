@@ -355,6 +355,7 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 						size="sm"
 						icon="target"
 						label="Center origin"
+						about="Moves the origin to the middle of the shape."
 						onClick={() => changeShapes(shapeIds, (draft) => centerOrigin(draft))}
 					/>
 				}
@@ -645,6 +646,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						<IconButton
 							icon="smooth"
 							label="Smooth"
+							about="Curves the line through the selected points."
 							isActive={[...taken].every((id) => isPointSmooth(shape, id))}
 							onClick={() => smoothSelection(true)}
 						/>
@@ -654,6 +656,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						<IconButton
 							icon="link"
 							label="Connect points"
+							about="Joins two selected points with a line."
 							shortcut="F"
 							disabled={pointIds.length !== 2}
 							onClick={connectSelection}
@@ -670,6 +673,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						<IconButton
 							icon="minus"
 							label="Dissolve points"
+							about="Removes the points but keeps the line."
 							shortcut="X"
 							disabled={pointIds.length === 0}
 							onClick={dissolveSelection}
@@ -678,6 +682,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						<IconButton
 							icon="scissors"
 							label="Subdivide"
+							about="Adds a point in the middle of each selected edge."
 							shortcut="U"
 							onClick={subdivideSelection}
 						/>

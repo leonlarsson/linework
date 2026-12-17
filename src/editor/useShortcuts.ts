@@ -344,6 +344,11 @@ const shortcuts = (): IShortcut[] => [
 		options: { meta: { name: "Export", group: "File" } },
 	},
 	{
+		hotkey: "Mod+,",
+		callback: () => editor().setDialog("preferences"),
+		options: { meta: { name: "Preferences", group: "Edit" } },
+	},
+	{
 		hotkey: "F1",
 		callback: () => editor().setDialog("guide"),
 		options: { meta: { name: "Guide", group: "Help" } },

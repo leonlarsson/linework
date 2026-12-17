@@ -4,8 +4,8 @@
 
 .popup {
 	display: flex;
-	align-items: baseline;
-	gap: 8px;
+	flex-direction: column;
+	gap: 2px;
 	max-width: min(260px, calc(100vw - 16px));
 	padding: 4px 8px;
 	/* A long word has no spaces to wrap at: it breaks anywhere rather than run off the page. */
@@ -41,4 +41,15 @@
 	font-weight: 400;
 	color: var(--text-muted);
 	white-space: nowrap;
+}
+
+.line {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.about {
+	color: var(--text-muted);
+	font-weight: 400;
 }

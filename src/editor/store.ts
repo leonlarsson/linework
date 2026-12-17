@@ -95,12 +95,41 @@ export interface IPreferences {
 	/** Folded to its header: still there, taking a row. */
 	isLayersFolded: boolean;
 	isTimelineFolded: boolean;
+	/** Shows the New document window on every start, not only when nothing was open last. */
+	opensNewOnStart: boolean;
 }
 
 /** The panels' sizes before anyone drags them, and what a double-click on an edge goes back to. */
 export const PANEL_SIZES = { sidePanelWidth: 288, layersHeight: 300, timelineHeight: 200 };
 
-export type TDialog = "export" | "new" | "keys" | "guide" | "text" | "commands" | "pasteSvg" | null;
+/** Every preference as it is before anyone changes it. */
+export const DEFAULT_PREFERENCES: IPreferences = {
+	snapsToGrid: false,
+	snapsToPoints: true,
+	gridSize: 16,
+	showsGrid: false,
+	showsPixels: false,
+	cropsToArtboard: false,
+	showsTimeline: true,
+	showsLayers: true,
+	showsInspector: true,
+	playsInFrames: false,
+	...PANEL_SIZES,
+	isLayersFolded: false,
+	isTimelineFolded: false,
+	opensNewOnStart: false,
+};
+
+export type TDialog =
+	| "export"
+	| "new"
+	| "keys"
+	| "guide"
+	| "text"
+	| "commands"
+	| "pasteSvg"
+	| "preferences"
+	| null;
 
 export const MIN_ZOOM = 0.05;
 export const MAX_ZOOM = 64;
@@ -220,21 +249,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			facetLightAngle: -120,
 			facetContrast: 0.4,
 		},
-		preferences: {
-			snapsToGrid: false,
-			snapsToPoints: true,
-			gridSize: 16,
-			showsGrid: false,
-			showsPixels: false,
-			cropsToArtboard: false,
-			showsTimeline: true,
-			showsLayers: true,
-			showsInspector: true,
-			playsInFrames: false,
-			...PANEL_SIZES,
-			isLayersFolded: false,
-			isTimelineFolded: false,
-		},
+		preferences: DEFAULT_PREFERENCES,
 		dialog: null,
 		status: null,
 		unfoldedGroupIds: [],

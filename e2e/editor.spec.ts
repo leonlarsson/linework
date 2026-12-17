@@ -201,3 +201,55 @@ test("a link to a template opens it, and a wrong one opens the editor as usual",
 	expect(new URL(page.url()).pathname).toBe("/");
 	expect(await read(page, (s) => s.doc.name)).toBe("Prism");
 });
+
+test("a still export shows the frame picked in the dialog", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) => s.setDialog("export"));
+	const dialog = page.getByRole("dialog");
+	const frame = dialog.getByRole("textbox", { name: "Frame" });
+	await expect(frame).toHaveValue("0");
+	await frame.fill("12");
+	await frame.press("Enter");
+	await expect(frame).toHaveValue("12");
+	// A loop has no one frame to pick.
+	await dialog.getByText("GIF", { exact: true }).click();
+	await expect(dialog.getByRole("textbox", { name: "Frame" })).toHaveCount(0);
+});
+
+test("subdividing an edge selects only the new point", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	await page.keyboard.press("p");
+	const a = await onCanvas(page, [100, 256]);
+	const b = await onCanvas(page, [400, 256]);
+	await page.mouse.click(a.x, a.y);
+	await page.waitForTimeout(700);
+	await page.mouse.click(b.x, b.y);
+	await page.keyboard.press("Escape");
+	const edgeId = await read(page, (s) => s.doc.shapes[0].edges[0].id);
+	await act(
+		page,
+		(s, edgeId) => {
+			s.setTool("edit");
+			s.select({ pointIds: [], edgeIds: [edgeId], surfaceKeys: [] });
+		},
+		edgeId,
+	);
+	await page.keyboard.press("u");
+	expect(
+		await read(page, (s) => [s.selection.pointIds.length, s.selection.edgeIds.length]),
+	).toEqual([1, 0]);
+	// Dragging it moves it alone: the ends stay where they were.
+	const middle = await onCanvas(page, [250, 256]);
+	await page.mouse.move(middle.x, middle.y);
+	await page.mouse.down();
+	await page.mouse.move(middle.x, middle.y + 60, { steps: 6 });
+	await page.mouse.up();
+	const ys = await read(page, (s) => s.doc.shapes[0].points.map((point) => Math.round(point.y)));
+	expect(ys.filter((y) => y === 256)).toHaveLength(2);
+});

@@ -683,7 +683,8 @@ export const subdivideSelection = () => {
 	editShape(editing.id, (shape) => {
 		made = subdivideEdges(shape, edgeIds);
 	});
-	state.select({ pointIds: [...state.selection.pointIds, ...made] });
+	// Only the new points: an edge left selected would drag its far end along with them.
+	state.select({ pointIds: made, edgeIds: [], surfaceKeys: [] });
 };
 
 /** Takes the selected points out of their lines without breaking the lines. */
