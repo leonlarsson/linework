@@ -1,5 +1,5 @@
 import { isOutlineProperty, pointProperty, surfaceProperty } from "#/doc/animatable";
-import { isStraightEdge } from "#/doc/bezier";
+import { curveOfEdge, isStraightEdge, type TCurve } from "#/doc/bezier";
 import { combineShapes, type ICombined, type TBooleanKind } from "#/doc/boolean";
 import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
@@ -42,7 +42,7 @@ import type { TDoc, TEase, TEaseCurve, TPaint, TShape, TTrack } from "#/doc/sche
 import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
-import { centerOf, isEmptyBounds, scaleOf } from "#/lib/math";
+import { applyMatrix, centerOf, isEmptyBounds, scaleOf, type TVec } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
@@ -820,6 +820,44 @@ export const outlineStroke = () => {
  * Moves the selected shapes' outlines out by `distance` (in, when it's negative), as new
  * shapes beside them or in their place.
  */
+/**
+ * What Offset path would make of the selection, as curves on the page: shown over the artwork
+ * while its dialog is open.
+ */
+export const offsetPreview = (distance: number, join: TShape["stroke"]["join"]): TCurve[] => {
+	const state = editor();
+	if (state.selection.editingId || distance === 0) {
+		return [];
+	}
+	const scene = sceneOf(state.doc, state.time);
+	return unlocked(selectedShapes(state))
+		.filter((shape) => shape.picture === null)
+		.flatMap((shape) => {
+			const outline = offsetOfShape(shape, distance, join);
+			const posed = scene.byId.get(shape.id);
+			if (!outline || !posed) {
+				return [];
+			}
+			const at = new Map(outline.points.map((point) => [point.id, [point.x, point.y] as TVec]));
+			return outline.edges.flatMap((edge) => {
+				const a = at.get(edge.a);
+				const b = at.get(edge.b);
+				if (!a || !b) {
+					return [];
+				}
+				const [p0, p1, p2, p3] = curveOfEdge(edge, a, b);
+				return [
+					[
+						applyMatrix(posed.matrix, p0),
+						applyMatrix(posed.matrix, p1),
+						applyMatrix(posed.matrix, p2),
+						applyMatrix(posed.matrix, p3),
+					] as TCurve,
+				];
+			});
+		});
+};
+
 export const offsetSelection = (
 	distance: number,
 	join: TShape["stroke"]["join"],

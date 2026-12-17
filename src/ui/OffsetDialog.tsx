@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { TStroke } from "#/doc/schema";
-import { offsetSelection } from "#/editor/commands";
+import { offsetPreview, offsetSelection } from "#/editor/commands";
 import { useEditor } from "#/editor/store";
+import { setOverlay } from "#/editor/toolOverlay";
 
 import { Dialog, NumberField, SegmentedField, SwitchField } from "./kit";
 
@@ -16,6 +17,11 @@ const OffsetForm = ({ onClose }: { onClose: () => void }) => {
 	const [distance, setDistance] = useState(10);
 	const [join, setJoin] = useState<TStroke["join"]>("round");
 	const [keepsOriginal, setKeepsOriginal] = useState(true);
+	// The outline it would make is drawn over the artwork as the settings change.
+	useEffect(() => {
+		setOverlay({ curves: offsetPreview(distance, join) });
+		return () => setOverlay({ curves: [] });
+	}, [distance, join]);
 	return (
 		<Dialog
 			open
@@ -25,6 +31,7 @@ const OffsetForm = ({ onClose }: { onClose: () => void }) => {
 				}
 			}}
 			title="Offset path"
+			showsArtwork
 			closeLabel="Cancel"
 			confirm={{
 				label: "Offset",

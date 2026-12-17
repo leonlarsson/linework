@@ -24,6 +24,11 @@ interface IDialogProps {
 	confirm?: { label: string; onConfirm: () => void; disabled?: boolean; keepOpen?: boolean };
 	/** Room for two columns, e.g. settings on the left and a preview on the right. */
 	wide?: boolean;
+	/**
+	 * For a dialog whose settings are previewed on the artwork: nothing dims behind it, and it
+	 * opens at the side of the window instead of over the middle.
+	 */
+	showsArtwork?: boolean;
 }
 
 /**
@@ -40,6 +45,7 @@ export const Dialog = ({
 	closeLabel,
 	confirm,
 	wide,
+	showsArtwork,
 }: IDialogProps) => {
 	const dragHandle = useDialogDrag();
 	// Focus starts on the panel itself: no control is ringed before the keyboard is used.
@@ -55,12 +61,13 @@ export const Dialog = ({
 			}}
 		>
 			<BaseDialog.Portal>
-				<BaseDialog.Backdrop className={styles.backdrop} />
+				<BaseDialog.Backdrop className={styles.backdrop} data-clear={showsArtwork || undefined} />
 
 				<BaseDialog.Popup
 					ref={popup}
 					className={styles.popup}
 					data-wide={wide || undefined}
+					data-aside={showsArtwork || undefined}
 					initialFocus={popup}
 					finalFocus={(closeType) => closeType === "keyboard"}
 				>

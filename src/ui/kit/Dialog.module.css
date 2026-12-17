@@ -39,6 +39,18 @@
 		opacity 120ms ease-out;
 }
 
+/* Its settings are previewed on the artwork: nothing dims, and it stands at the canvas's corner. */
+.backdrop[data-clear] {
+	background: transparent;
+}
+
+.popup[data-aside] {
+	top: 88px;
+	left: 60px;
+	width: 300px;
+	transform: translate(var(--drag-x, 0px), var(--drag-y, 0px));
+}
+
 .popup[data-wide] {
 	width: 760px;
 }
