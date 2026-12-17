@@ -814,3 +814,110 @@ test("keyframes are boxed, copied, given a custom curve and fitted to a shorter 
 	expect(await timesOf()).toEqual([0, 0.5, 1]);
 	await expect(page.getByRole("button", { name: /Fit \d+ keyframe/ })).toHaveCount(0);
 });
+
+test("text wraps in a box, follows a line, and keeps a font from a file across a reload", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("t");
+	const at = await onCanvas(page, [256, 120]);
+	await page.mouse.click(at.x, at.y);
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("textbox").first().fill("The quick brown fox jumps over the lazy dog");
+	// A font from a file becomes the font in hand.
+	await dialog
+		.getByLabel("Font file")
+		.setInputFiles("node_modules/@fontsource/anton/files/anton-latin-400-normal.woff");
+	await expect(dialog.getByRole("combobox", { name: "Font" })).toContainText(
+		"anton-latin-400-normal",
+	);
+	await dialog.getByRole("button", { name: "Place text" }).click();
+	const heightOf = () =>
+		read(page, (s) => {
+			const ys = s.doc.shapes[0].points.map((point) => point.y);
+			return Math.max(...ys) - Math.min(...ys);
+		});
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(1);
+	const oneLine = await heightOf();
+
+	// Wrapping breaks the one line into several.
+	await page.getByRole("switch", { name: "Wrap lines" }).click();
+	expect(await read(page, (s) => s.doc.shapes[0].text?.boxWidth)).toBeGreaterThan(0);
+	expect(await heightOf()).toBeGreaterThan(oneLine * 2);
+
+	// On a line: the letters follow it, and the text takes the line's place.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			const text = doc.shapes[0];
+			doc.shapes.push({
+				...structuredClone(JSON.parse(JSON.stringify(text))),
+				id: "line",
+				name: "Line",
+				text: null,
+				fill: null,
+				surfaces: {},
+				points: [
+					{ id: "a", x: 60, y: 400, isDot: false, cornerRadius: null },
+					{ id: "b", x: 450, y: 400, isDot: false, cornerRadius: null },
+				],
+				edges: [
+					{
+						id: "ab",
+						a: "a",
+						b: "b",
+						handleA: [80, -260],
+						handleB: [-80, -260],
+						color: null,
+						width: null,
+						isHidden: false,
+					},
+				],
+				origin: [256, 300],
+				transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+			});
+		}),
+	);
+	await act(page, (s) =>
+		s.select({
+			shapeIds: s.doc.shapes.map((shape) => shape.id),
+			editingId: null,
+			pointIds: [],
+			edgeIds: [],
+			surfaceKeys: [],
+		}),
+	);
+	await page.getByRole("menuitem", { name: "Object" }).click();
+	await page.getByRole("menuitem", { name: "Put text on path" }).click();
+	const onPath = await read(page, (s) => s.doc.shapes[0]);
+	expect(onPath.text?.onPath?.curves).toHaveLength(1);
+	expect(onPath.text?.boxWidth).toBeNull();
+	expect(onPath.transform.x).toBe(0);
+	// It spans the arc now, far wider than the wrapped box.
+	const xs = onPath.points.map((point) => point.x);
+	expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(300);
+	// One undo step takes it off again.
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes[0].text?.onPath)).toBeNull();
+	await page.keyboard.press("Control+Shift+z");
+
+	// After a reload the font is still a choice, and the text is retyped in it.
+	await page.waitForTimeout(800);
+	await page.reload();
+	await page.waitForFunction(() => "__editorStore" in globalThis);
+	await page.keyboard.press("Escape");
+	await act(page, (s) =>
+		s.select({
+			shapeIds: [s.doc.shapes[0].id],
+			editingId: null,
+			pointIds: [],
+			edgeIds: [],
+			surfaceKeys: [],
+		}),
+	);
+	await expect(page.getByRole("combobox", { name: "Font" })).toContainText(
+		"anton-latin-400-normal",
+	);
+	await page.getByRole("button", { name: "Release from path" }).click();
+	expect(await read(page, (s) => s.doc.shapes[0].text?.onPath)).toBeNull();
+});

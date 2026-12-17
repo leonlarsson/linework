@@ -125,6 +125,8 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 		letterSpacing: letterSpacing / 100,
 		lineHeight,
 		align,
+		boxWidth: was?.boxWidth ?? null,
+		onPath: was?.onPath ?? null,
 	};
 	const layout = font
 		? layoutText(font, {
@@ -133,10 +135,12 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 				letterSpacing: letterSpacing / 100,
 				lineHeight,
 				align,
+				boxWidth: text.boxWidth,
+				onPath: text.onPath,
 			})
 		: null;
 	const missing = layout ? [...new Set(layout.missing)] : [];
-	// A font from a file is only known while the page stays open.
+	// A font from a file this browser no longer has.
 	const isFontGone = !choices.some((choice) => choice.id === fontId);
 
 	return (

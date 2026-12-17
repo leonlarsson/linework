@@ -53,7 +53,12 @@ import {
 import { pickFilesToImport } from "#/editor/importing";
 import { openDocFromFile, saveDocToFile } from "#/editor/persistence";
 import { selectedShapes, useEditor } from "#/editor/store";
-import { convertTextToShapes } from "#/editor/text";
+import {
+	convertTextToShapes,
+	putTextOnPath,
+	releaseTextFromPath,
+	textAndLineOf,
+} from "#/editor/text";
 import { fitArtboard, zoomIn, zoomOut, zoomToActualSize } from "#/editor/view";
 
 import { MenuBar, MenuBarMenu, MenuCheckboxItem, MenuItem, MenuSeparator, SubMenu } from "./kit";
@@ -364,6 +369,18 @@ const ObjectMenu = () => {
 			/>
 
 			<MenuItem label="Offset path…" disabled={none} onClick={() => setDialog("offset")} />
+
+			<MenuItem
+				label="Put text on path"
+				disabled={textAndLineOf(shapes) === null}
+				onClick={putTextOnPath}
+			/>
+
+			<MenuItem
+				label="Release text from path"
+				disabled={!shapes.some((shape) => shape.text?.onPath && !shape.isLocked)}
+				onClick={releaseTextFromPath}
+			/>
 
 			<MenuItem
 				label="Convert to shapes"

@@ -29,7 +29,13 @@ import {
 	weldSelection,
 } from "#/editor/commands";
 import { editedShape, type ISelection, selectedShapes, useEditor } from "#/editor/store";
-import { changeText, convertTextToShapes, fontChoices, loadFont } from "#/editor/text";
+import {
+	changeText,
+	convertTextToShapes,
+	fontChoices,
+	loadFont,
+	releaseTextFromPath,
+} from "#/editor/text";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import { editShape } from "#/editor/tools/shared";
 
@@ -386,7 +392,48 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 				onChange={(align) => change({ align })}
 			/>
 
+			{text.onPath ? (
+				<SliderField
+					label="Path offset"
+					hint="Moves the text along its line."
+					value={Math.round(text.onPath.offset * 100)}
+					min={-100}
+					max={100}
+					step={1}
+					suffix="%"
+					onChange={(value) =>
+						text.onPath && change({ onPath: { ...text.onPath, offset: value / 100 } })
+					}
+				/>
+			) : (
+				<>
+					<SwitchField
+						label="Wrap lines"
+						hint="Breaks lines between words at the box width."
+						checked={text.boxWidth !== null}
+						onChange={(wraps) => change({ boxWidth: wraps ? Math.round(text.size * 6) : null })}
+					/>
+
+					<NumberField
+						label="Box width"
+						disabled={text.boxWidth === null}
+						value={text.boxWidth ?? Math.round(text.size * 6)}
+						min={1}
+						max={20000}
+						step={1}
+						suffix="px"
+						onChange={(boxWidth) => change({ boxWidth })}
+					/>
+				</>
+			)}
+
 			<FieldRow>
+				{text.onPath && (
+					<Button size="sm" onClick={releaseTextFromPath}>
+						Release from path
+					</Button>
+				)}
+
 				<Tooltip label="Makes each letter a plain shape with points to edit. The words can't be retyped after.">
 					<Button size="sm" onClick={() => void convertTextToShapes()}>
 						Convert to shapes

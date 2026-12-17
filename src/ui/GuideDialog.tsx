@@ -196,6 +196,13 @@ const DrawChapter = () => (
 				To edit the letters' points, use <b>Object → Convert to shapes</b>. Each letter becomes a
 				regular shape in a group, and the words can no longer be retyped.
 			</p>
+
+			<p>
+				<b>Wrap lines</b> in the Text section breaks lines between words at a box width.{" "}
+				<b>Object → Put text on path</b>, with a text and a line selected, sets the letters along
+				the line; <b>Path offset</b> slides them along it. A font added from a file is kept in this
+				browser for later visits.
+			</p>
 		</Topic>
 
 		<Topic title="Editing points">

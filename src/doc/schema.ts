@@ -252,6 +252,21 @@ export const TextSchema = z.object({
 	/** From one line's baseline to the next, as a multiple of the size. */
 	lineHeight: z.number().min(0.1).max(10).default(1.15),
 	align: z.enum(["left", "center", "right"]).default("center"),
+	/** The width lines are wrapped at, in the shape's own units; null leaves every line as typed. */
+	boxWidth: z.number().min(1).max(100000).nullable().default(null),
+	/**
+	 * A line the letters follow instead of standing in rows: its curves (each four positions, in
+	 * the shape's own space), as they were when the text was put on it.
+	 */
+	onPath: z
+		.object({
+			curves: z.array(z.tuple([VecSchema, VecSchema, VecSchema, VecSchema])).min(1),
+			isClosed: z.boolean().default(false),
+			/** Where the text starts, moved along the line by this share of its length. */
+			offset: z.number().min(-1).max(1).default(0),
+		})
+		.nullable()
+		.default(null),
 });
 export type TText = z.output<typeof TextSchema>;
 

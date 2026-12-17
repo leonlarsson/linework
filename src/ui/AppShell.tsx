@@ -28,6 +28,7 @@ import {
 import { importFiles, importFromPaste } from "#/editor/importing";
 import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
+import { restoreFonts } from "#/editor/text";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
 import { APP_NAME } from "#/lib/app";
@@ -406,6 +407,8 @@ export const AppShell = () => {
 	usePlayback();
 
 	useEffect(() => {
+		// Fonts brought in on earlier visits are choices again.
+		void restoreFonts();
 		// Kept documents are read in a moment; nothing is saved until the open one is known.
 		let stop = () => {};
 		let isGone = false;

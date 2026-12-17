@@ -3,7 +3,7 @@ import { STARTERS } from "#/doc/starters";
 import { pickFilesToImport } from "./importing";
 import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
-import { convertTextToShapes } from "./text";
+import { convertTextToShapes, putTextOnPath, releaseTextFromPath } from "./text";
 import { type ICommand, shortcutCommands } from "./useShortcuts";
 
 /**
@@ -29,6 +29,8 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Guide", group: "Help", run: () => editor().setDialog("guide") },
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
+	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Release text from path", group: "Arrange", run: releaseTextFromPath },
 	flip("Toggle layers", "showsLayers"),
 	flip("Toggle inspector", "showsInspector"),
 	flip("Toggle timeline", "showsTimeline"),

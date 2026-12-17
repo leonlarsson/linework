@@ -6,14 +6,19 @@ import groteskUrl from "@fontsource/space-grotesk/files/space-grotesk-latin-700-
 import type { Font } from "opentype.js";
 
 import { isOutlineProperty } from "#/doc/animatable";
+import { flattenCurve, type TCurve } from "#/doc/bezier";
+import { bakeCorners } from "#/doc/corners";
+import { chainsOf } from "#/doc/displayList";
 import { newId } from "#/doc/ids";
 import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
 import type { TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
+import { indexShape } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
-import type { TVec } from "#/lib/math";
+import { distance, type TVec } from "#/lib/math";
 
+import { keepFont, keptFont, keptFontNames } from "./fontStore";
 import { editor, NO_SELECTION, selectedShapes, shapeById } from "./store";
 import { notify } from "./toasts";
 import { textSpot } from "./tools/text";
@@ -44,9 +49,22 @@ const fonts = keepOnHotReload("fonts", () => ({
 	loading: new Map<string, Promise<Font>>(),
 	/** The fonts read so far, to set text without waiting. */
 	ready: new Map<string, Font>(),
-	/** Fonts brought in from files, for as long as the page is open. */
+	/** Fonts brought in from files, on this visit or an earlier one. */
 	own: [] as IFontChoice[],
 }));
+
+/** The fonts kept in this browser from earlier visits become choices again; their files are read when used. */
+export const restoreFonts = () =>
+	keptFontNames().then(
+		(kept) => {
+			for (const choice of kept) {
+				if (!fonts.own.some((own) => own.id === choice.id)) {
+					fonts.own.push(choice);
+				}
+			}
+		},
+		() => undefined,
+	);
 
 export const fontChoices = (): IFontChoice[] => [
 	...BUILT_IN.map(({ id, label }) => ({ id, label })),
@@ -63,7 +81,9 @@ const parseFont = async (data: ArrayBuffer) => {
 
 /** Whether a font can be had: one of the app's own, or one brought in while the page has been open. */
 export const hasFont = (id: string) =>
-	BUILT_IN.some((font) => font.id === id) || fonts.loading.has(id);
+	BUILT_IN.some((font) => font.id === id) ||
+	fonts.loading.has(id) ||
+	fonts.own.some((own) => own.id === id);
 
 /** A font already read, or null while it's still on its way (`loadFont` fetches it). */
 export const fontNow = (id: string): Font | null => fonts.ready.get(id) ?? null;
@@ -76,10 +96,17 @@ export const loadFont = (id: string): Promise<Font> => {
 	}
 	const builtIn = BUILT_IN.find((font) => font.id === id) ?? BUILT_IN[0];
 	if (builtIn.id !== id) {
-		return loadFont(builtIn.id).then((font) => {
-			fonts.ready.set(id, font);
-			return font;
-		});
+		// One of the user's own: kept in this browser, or else gone, and the first built-in stands in.
+		const loading = keptFont(id)
+			.then((kept) => (kept ? parseFont(kept.data) : loadFont(builtIn.id)))
+			.catch(() => loadFont(builtIn.id))
+			.then((font) => {
+				fonts.ready.set(id, font);
+				return font;
+			});
+		fonts.loading.set(id, loading);
+		loading.catch(() => fonts.loading.delete(id));
+		return loading;
 	}
 	const loading = fetch(builtIn.url)
 		.then((response) => response.arrayBuffer())
@@ -97,11 +124,14 @@ export const loadFont = (id: string): Promise<Font> => {
 /** A font from a file (TTF, OTF or WOFF) as a choice of its own. Null when it can't be read. */
 export const addFontFile = async (file: File): Promise<IFontChoice | null> => {
 	try {
-		const font = await parseFont(await file.arrayBuffer());
+		const data = await file.arrayBuffer();
+		const font = await parseFont(data);
 		const choice = {
 			id: `own:${file.name}`,
 			label: file.name.replace(/\.[^.]+$/, ""),
 		};
+		// Kept for later visits; without room for it, it lasts as long as the page.
+		keepFont({ ...choice, data }).catch(() => undefined);
 		fonts.loading.set(choice.id, Promise.resolve(font));
 		fonts.ready.set(choice.id, font);
 		if (!fonts.own.some((own) => own.id === choice.id)) {
@@ -128,6 +158,10 @@ export interface ITextOptions {
 	lineHeight: number;
 	/** Which side of x = 0 the lines are set from; centred on it when left out. */
 	align?: TText["align"];
+	/** Lines longer than this are broken between words. */
+	boxWidth?: number | null;
+	/** A line the letters follow, on one row. */
+	onPath?: TText["onPath"];
 }
 
 export interface ILetter {
@@ -147,15 +181,154 @@ export interface ITextLayout {
 	missing: string[];
 }
 
+/** How wide a run of text is set. */
+const widthOf = (font: Font, text: string, options: ITextOptions) => {
+	const scale = options.size / font.unitsPerEm;
+	const glyphs = font.stringToGlyphs(text);
+	let width = 0;
+	glyphs.forEach((glyph, i) => {
+		const next = glyphs[i + 1];
+		width += ((glyph.advanceWidth ?? 0) + (next ? font.getKerningValue(glyph, next) : 0)) * scale;
+		if (next) {
+			width += options.letterSpacing * options.size;
+		}
+	});
+	return width;
+};
+
+/** A typed line as the lines that fit the box: broken between words, never inside one. */
+const wrapLine = (font: Font, line: string, options: ITextOptions, width: number) => {
+	const lines: string[] = [];
+	let current = "";
+	for (const word of line.split(" ")) {
+		const longer = current === "" ? word : `${current} ${word}`;
+		if (current !== "" && widthOf(font, longer, options) > width) {
+			lines.push(current);
+			current = word;
+		} else {
+			current = longer;
+		}
+	}
+	lines.push(current);
+	return lines;
+};
+
+/** A line to set letters along: its length, and the place and direction at a distance along it. */
+const measurePath = (onPath: NonNullable<TText["onPath"]>) => {
+	const spots: TVec[] = [];
+	for (const curve of onPath.curves) {
+		const flat = flattenCurve(curve as TCurve, 24);
+		spots.push(...(spots.length > 0 ? flat.slice(1) : flat));
+	}
+	const lengths = [0];
+	for (let i = 1; i < spots.length; i++) {
+		lengths.push(lengths[i - 1] + distance(spots[i - 1], spots[i]));
+	}
+	const total = lengths[lengths.length - 1];
+	const at = (along: number) => {
+		const s = onPath.isClosed && total > 0 ? ((along % total) + total) % total : along;
+		// Past either end, the line runs on straight.
+		let i = 1;
+		while (i < spots.length - 1 && lengths[i] < s) {
+			i += 1;
+		}
+		const from = spots[i - 1];
+		const to = spots[i];
+		const span = lengths[i] - lengths[i - 1] || 1;
+		const t = (s - lengths[i - 1]) / span;
+		return {
+			spot: [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t] as TVec,
+			angle: Math.atan2(to[1] - from[1], to[0] - from[0]),
+		};
+	};
+	return { total, at, spots };
+};
+
+const tidy = (value: number) => Math.round(value * 1000) / 1000;
+
+/** The letters of one row, each turned to follow the line under it. */
+const layoutOnPath = (font: Font, options: ITextOptions): ITextLayout => {
+	const onPath = options.onPath as NonNullable<TText["onPath"]>;
+	const scale = options.size / font.unitsPerEm;
+	const path = measurePath(onPath);
+	const line = options.text.replace(/\s*\n\s*/g, " ");
+	const glyphs = font.stringToGlyphs(line);
+	const characters = [...line];
+	const width = widthOf(font, line, options);
+	const align = options.align ?? "center";
+	const start =
+		(align === "left" ? 0 : align === "right" ? path.total - width : (path.total - width) / 2) +
+		onPath.offset * path.total;
+	const letters: ILetter[] = [];
+	const missing: string[] = [];
+	let x = 0;
+	glyphs.forEach((glyph, i) => {
+		const advance = (glyph.advanceWidth ?? 0) * scale;
+		const next = glyphs[i + 1];
+		const character = characters[i] ?? "";
+		const { spot, angle } = path.at(start + x + advance / 2);
+		x += advance + (next ? font.getKerningValue(glyph, next) * scale : 0);
+		if (next) {
+			x += options.letterSpacing * options.size;
+		}
+		if (glyph.index === 0 && character.trim() !== "") {
+			missing.push(character);
+			return;
+		}
+		const cos = Math.cos(angle);
+		const sin = Math.sin(angle);
+		const place = (px: number, py: number) =>
+			`${tidy(spot[0] + px * cos - py * sin)} ${tidy(spot[1] + px * sin + py * cos)}`;
+		// Drawn around the middle of its own width, then turned and put on the line.
+		const d = glyph
+			.getPath(-advance / 2, 0, options.size)
+			.commands.map((command) => {
+				switch (command.type) {
+					case "M":
+					case "L":
+						return `${command.type}${place(command.x, command.y)}`;
+					case "C":
+						return `C${place(command.x1, command.y1)} ${place(command.x2, command.y2)} ${place(command.x, command.y)}`;
+					case "Q":
+						return `Q${place(command.x1, command.y1)} ${place(command.x, command.y)}`;
+					default:
+						return "Z";
+				}
+			})
+			.join("");
+		if (d !== "") {
+			letters.push({ character, d });
+		}
+	});
+	const xs = path.spots.map((spot) => spot[0]);
+	const ys = path.spots.map((spot) => spot[1]);
+	const left = Math.min(...xs) - options.size;
+	const top = Math.min(...ys) - options.size;
+	return {
+		letters,
+		x: left,
+		y: top,
+		width: Math.max(...xs) + options.size - left,
+		height: Math.max(...ys) + options.size - top,
+		missing,
+	};
+};
+
 /** Where every letter of the text goes: each line set from x = 0 by its alignment, the first baseline at y = 0. */
 export const layoutText = (font: Font, options: ITextOptions): ITextLayout => {
+	if (options.onPath) {
+		return layoutOnPath(font, options);
+	}
 	const scale = options.size / font.unitsPerEm;
 	const letters: ILetter[] = [];
 	const missing: string[] = [];
 	let minX = Number.POSITIVE_INFINITY;
 	let maxX = Number.NEGATIVE_INFINITY;
 	const align = options.align ?? "center";
-	const lines = options.text.split("\n");
+	const { boxWidth } = options;
+	const lines = options.text
+		.split("\n")
+		.flatMap((line) => (boxWidth ? wrapLine(font, line, options, boxWidth) : [line]));
 	lines.forEach((line, lineIndex) => {
 		const glyphs = font.stringToGlyphs(line);
 		const characters = [...line];
@@ -200,6 +373,8 @@ const optionsOf = (text: TText): ITextOptions => ({
 	letterSpacing: text.letterSpacing,
 	lineHeight: text.lineHeight,
 	align: text.align,
+	boxWidth: text.boxWidth,
+	onPath: text.onPath,
 });
 
 /** Any paint will do to find which surfaces of an outline are holes. */
@@ -301,7 +476,7 @@ const setText = (shapeId: string, text: TText, font: Font) => {
 				shape.transform.x += along * Math.cos(turn);
 				shape.transform.y += along * Math.sin(turn);
 			}
-			if (layout.width > 0 && layout.height > 0) {
+			if (layout.width > 0 && layout.height > 0 && !text.onPath) {
 				// Around its new middle, without the words moving on the page.
 				moveOrigin(shape, middleOf(layout));
 			}
@@ -336,6 +511,73 @@ export const changeText = (shapeId: string, changes: Partial<TText>) => {
 			setText(shapeId, text, loaded);
 		}
 	});
+};
+
+/** The text and the line of a selection that is one of each, for putting the one on the other. */
+export const textAndLineOf = (shapes: TShape[]) => {
+	const [text, ...moreText] = shapes.filter((shape) => shape.text);
+	const [line, ...moreLines] = shapes.filter(
+		(shape) => !shape.text && !shape.picture && shape.edges.length > 0,
+	);
+	return text && line && moreText.length === 0 && moreLines.length === 0 && shapes.length === 2
+		? { text, line }
+		: null;
+};
+
+/**
+ * Sets the selected text along the selected line. The text keeps the line as it is now; the
+ * line itself stays a shape of its own, to hide, delete or put the text on again once changed.
+ */
+export const putTextOnPath = () => {
+	const state = editor();
+	const pair = textAndLineOf(selectedShapes(state));
+	if (!pair?.text.text || pair.text.isLocked) {
+		notify("Select a text and a line", "The text is set along the line.");
+		return;
+	}
+	const baked = structuredClone(pair.line);
+	bakeCorners(baked);
+	// The longest line the shape draws.
+	const [chain] = chainsOf(baked.edges, indexShape(baked)).sort(
+		(a, b) => b.curves.length - a.curves.length,
+	);
+	if (!chain) {
+		return;
+	}
+	const { id } = pair.text;
+	// The text takes the line's place, turn and size, so the line's own space is the text's.
+	state.commit(
+		(doc) => {
+			const shape = doc.shapes.find((candidate) => candidate.id === id);
+			if (shape) {
+				shape.transform = { ...pair.line.transform };
+				shape.origin = [...pair.line.origin];
+				doc.animation.tracks = doc.animation.tracks.filter(
+					(track) =>
+						!(
+							track.shapeId === id &&
+							["x", "y", "rotation", "scaleX", "scaleY"].includes(track.property)
+						),
+				);
+			}
+		},
+		{ coalesce: `text-${id}` },
+	);
+	changeText(id, {
+		onPath: { curves: chain.curves, isClosed: chain.isClosed, offset: 0 },
+		boxWidth: null,
+	});
+	state.endCoalescing();
+	state.select({ ...NO_SELECTION, shapeIds: [id] });
+};
+
+/** Sets a text that follows a line in rows again, where it is. */
+export const releaseTextFromPath = () => {
+	for (const shape of selectedShapes(editor())) {
+		if (shape.text?.onPath && !shape.isLocked) {
+			changeText(shape.id, { onPath: null });
+		}
+	}
 };
 
 /** The letters of a text shape as shapes of their own, looking as the text did. */

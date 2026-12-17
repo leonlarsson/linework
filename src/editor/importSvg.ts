@@ -455,7 +455,8 @@ const maskOf = (element: Element, matrix: TMatrix, context: IImportContext): TSh
 const groupNameOf = (element: Element, context: IImportContext) => {
 	const own =
 		element.getAttribute("data-name") ??
-		element.getAttribute("inkscape:label") ??
+		// A layer's name as drawing programs write it: a `label` attribute in a namespace of theirs.
+		[...element.attributes].find((attribute) => attribute.localName === "label")?.value ??
 		element.getAttribute("id");
 	if (own && own.length <= 40) {
 		return own;
