@@ -95,6 +95,8 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Exports (`render/exports.ts`):** every format draws the display list, cropped to the artboard. GIF and video are made at a frame rate picked in the export dialog (`frameRatesOf`), not the document's: frames are spread evenly over the loop, a GIF's on whole hundredths of a second (50 a second at most). Video is encoded by the browser's own `VideoEncoder` and wrapped by `mediabunny`, loaded only when a video is made: MP4 (H.264) where the browser can, WebM otherwise. A still (PNG, SVG) is of the frame picked in the dialog, which starts at the playhead. In the editor, the `cropsToArtboard` preference draws the canvas as an export would.
 
+**Combining shapes (`doc/boolean.ts`):** Unite, Subtract, Intersect and Exclude work on the areas shapes enclose (their filled surfaces, or all of them when none is filled). `combineShapes()` puts every shape's edges into one network, cuts them wherever two shapes cross or touch (curves are cut exactly, never flattened), asks of each piece of the plane which shapes it lies in, and keeps the edges with the result on one side only. The command (`combineSelection()`) works the shapes' transforms into their points first; the bottom shape keeps its id and look and takes the outline.
+
 **Add a menu command:** a function in `editor/commands.ts` that works on the store, a line in the menu it belongs to (`ui/AppMenuBar.tsx`), and its key in `editor/useShortcuts.ts` if it has one. A command that can't apply right now is shown disabled.
 
 **The command palette (`editor/palette.ts`, `ui/Commands.tsx`):** Ctrl+K lists every shortcut in `useShortcuts.ts` (they are one list, `shortcuts()`, read by both the keys and the palette), the commands without a key listed in `palette.ts`, and the layers whose names match. A new shortcut shows up there by itself; a command with no key is added to `withoutKeys()`.
@@ -120,7 +122,6 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 `TODO.md` holds what's planned next, in order.
 
 - Text is placed as outlines (`editor/text.ts`): it can't be retyped afterwards, and `<text>` in an imported SVG is left out. WOFF2 font files can't be read.
-- Boolean operations between shapes.
 - Imported SVGs lose what shapes here can't hold: clip paths, masks, patterns, filters, and a gradient's exact placement (its direction and stops are kept, spread over the shape).
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - Groups don't hold other groups, and an imported SVG's own `<g>` groups aren't kept (the whole file becomes one group).

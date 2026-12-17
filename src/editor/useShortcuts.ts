@@ -2,6 +2,7 @@ import { type Hotkey, useHotkeys } from "@tanstack/react-hotkeys";
 
 import {
 	arrange,
+	combineSelection,
 	connectSelection,
 	copySelection,
 	cutSelection,
@@ -247,6 +248,26 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+Shift+J",
 		callback: splitShapes,
 		options: { meta: { name: "Split shape", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+U",
+		callback: () => combineSelection("unite"),
+		options: { meta: { name: "Unite", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+S",
+		callback: () => combineSelection("subtract"),
+		options: { meta: { name: "Subtract", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+I",
+		callback: () => combineSelection("intersect"),
+		options: { meta: { name: "Intersect", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+X",
+		callback: () => combineSelection("exclude"),
+		options: { meta: { name: "Exclude", group: "Arrange" } },
 	},
 	{
 		hotkey: "F",

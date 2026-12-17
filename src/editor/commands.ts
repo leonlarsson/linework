@@ -1,5 +1,6 @@
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
+import { combineShapes, type TBooleanKind } from "#/doc/boolean";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
 import { groupsForCopies, membersOf, nextGroupName } from "#/doc/groups";
 import { newId } from "#/doc/ids";
@@ -28,7 +29,7 @@ import {
 import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
 import { displayListToSvg } from "#/doc/svg";
-import { edgeIdsOfSurfaceKey, topologyOf } from "#/doc/topology";
+import { edgeIdsOfSurfaceKey, freshTopologyOf, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
@@ -558,6 +559,70 @@ export const joinShapes = () => {
 	});
 	state.select({ ...NO_SELECTION, shapeIds: [target.id] });
 	notify(`Joined ${shapes.length} shapes into ${target.name}`);
+};
+
+const COMBINED: Record<TBooleanKind, string> = {
+	unite: "United",
+	subtract: "Subtracted",
+	intersect: "Intersected",
+	exclude: "Excluded",
+};
+
+/**
+ * Combines the selected shapes by the areas they enclose into the bottom one, which keeps its
+ * look: all of them together, the bottom one less the others, only where all overlap, or only
+ * where an odd number do.
+ */
+export const combineSelection = (kind: TBooleanKind) => {
+	const state = editor();
+	const shapes = unlocked(selectedShapes(state)).filter((shape) => shape.picture === null);
+	if (shapes.length < 2) {
+		return;
+	}
+	const [target, ...others] = shapes;
+	// Everything in the page's own space, where the shapes can be compared.
+	const placed = shapes.map((shape) => {
+		const copy = structuredClone(shape);
+		transformPoints(copy, matrixOfShape(copy));
+		return copy;
+	});
+	const result = combineShapes(placed, kind);
+	if (!result) {
+		const isOpen = placed.some((shape) => freshTopologyOf(shape).surfaces.length === 0);
+		notify(
+			isOpen ? "Nothing to combine" : "Nothing left",
+			isOpen
+				? "Every shape needs a closed area. Close open lines first."
+				: "The shapes don't overlap that way.",
+		);
+		return;
+	}
+	const ids = new Set(others.map((shape) => shape.id));
+	state.commit((doc) => {
+		const into = doc.shapes.find((shape) => shape.id === target.id);
+		if (!into) {
+			return;
+		}
+		const paint = into.fill ?? Object.values(into.surfaces)[0] ?? null;
+		applyTransform(into);
+		into.points = result.points;
+		into.edges = result.edges;
+		// Holes stay empty: with any, the fill goes on the surfaces that are part of the result.
+		into.fill = result.isWhole ? paint : null;
+		into.surfaces =
+			paint && !result.isWhole
+				? Object.fromEntries(result.filledKeys.map((key) => [key, paint]))
+				: {};
+		doc.shapes = doc.shapes.filter((shape) => !ids.has(shape.id));
+		// The points the keyframes moved are gone with the old outline.
+		doc.animation.tracks = doc.animation.tracks.filter(
+			(track) =>
+				!ids.has(track.shapeId) &&
+				!(track.shapeId === target.id && track.property.startsWith("pt:")),
+		);
+	});
+	state.select({ ...NO_SELECTION, shapeIds: [target.id] });
+	notify(`${COMBINED[kind]} ${shapes.length} shapes into ${target.name}`);
 };
 
 /**

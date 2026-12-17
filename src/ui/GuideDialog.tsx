@@ -212,6 +212,16 @@ const DrawChapter = () => (
 			</ul>
 		</Topic>
 
+		<Topic title="Combining shapes">
+			<p>
+				Select two or more closed shapes and pick one from the <b>Object</b> menu or the options
+				bar. <b>Unite</b> makes one shape covering all of them. <b>Subtract</b> cuts the shapes on
+				top out of the bottom one. <b>Intersect</b> keeps only where they all overlap.{" "}
+				<b>Exclude</b> keeps everything except where they overlap. The result takes the look of the
+				bottom shape, and curves stay curves.
+			</p>
+		</Topic>
+
 		<Topic title="Snapping">
 			<p>
 				In the bar under the menus, the magnet button snaps to points and lines. The grid button

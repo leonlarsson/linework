@@ -6,6 +6,7 @@ import {
 	arrange,
 	centerOrigins,
 	clearKeyframes,
+	combineSelection,
 	connectSelection,
 	copySelection,
 	curveSelection,
@@ -295,6 +296,38 @@ const ObjectMenu = () => {
 				disabled={!shapes.some((shape) => !shape.isLocked && partsOfShape(shape).length > 1)}
 				onClick={splitShapes}
 			/>
+
+			<MenuSeparator />
+
+			<MenuItem
+				label="Unite"
+				shortcut={keys("Mod+Alt+U")}
+				disabled={count < 2}
+				onClick={() => combineSelection("unite")}
+			/>
+
+			<MenuItem
+				label="Subtract"
+				shortcut={keys("Mod+Alt+S")}
+				disabled={count < 2}
+				onClick={() => combineSelection("subtract")}
+			/>
+
+			<MenuItem
+				label="Intersect"
+				shortcut={keys("Mod+Alt+I")}
+				disabled={count < 2}
+				onClick={() => combineSelection("intersect")}
+			/>
+
+			<MenuItem
+				label="Exclude"
+				shortcut={keys("Mod+Alt+X")}
+				disabled={count < 2}
+				onClick={() => combineSelection("exclude")}
+			/>
+
+			<MenuSeparator />
 
 			<MenuItem label="Center origin" disabled={none} onClick={centerOrigins} />
 

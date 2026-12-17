@@ -1,6 +1,7 @@
 import {
 	align,
 	arrange,
+	combineSelection,
 	connectSelection,
 	curveSelection,
 	dissolveSelection,
@@ -127,6 +128,40 @@ const SelectOptions = () => {
 					label="Send to back"
 					disabled={count === 0}
 					onClick={() => arrange("back")}
+				/>
+			</IconButtonGroup>
+
+			<IconButtonGroup>
+				<IconButton
+					icon="unite"
+					label="Unite"
+					about="Makes the selected shapes one shape, covering all of them."
+					disabled={count < 2}
+					onClick={() => combineSelection("unite")}
+				/>
+
+				<IconButton
+					icon="subtract"
+					label="Subtract"
+					about="Cuts the shapes on top out of the bottom one."
+					disabled={count < 2}
+					onClick={() => combineSelection("subtract")}
+				/>
+
+				<IconButton
+					icon="intersect"
+					label="Intersect"
+					about="Keeps only where all the selected shapes overlap."
+					disabled={count < 2}
+					onClick={() => combineSelection("intersect")}
+				/>
+
+				<IconButton
+					icon="exclude"
+					label="Exclude"
+					about="Keeps everything except where the selected shapes overlap."
+					disabled={count < 2}
+					onClick={() => combineSelection("exclude")}
 				/>
 			</IconButtonGroup>
 

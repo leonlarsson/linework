@@ -554,3 +554,45 @@ test("one undo takes back a pen point together with the curve dragged out of it"
 		await read(page, (s) => [s.doc.shapes[0].points.length, s.doc.shapes[0].edges.length]),
 	).toEqual([3, 2]);
 });
+
+test("shapes are united and subtracted from the options bar, and undo brings them back", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	const draw = async (key: string, from: [number, number], to: [number, number]) => {
+		await page.keyboard.press(key);
+		const start = await onCanvas(page, from);
+		const end = await onCanvas(page, to);
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move(end.x, end.y, { steps: 5 });
+		await page.mouse.up();
+	};
+	await draw("r", [80, 120], [300, 340]);
+	await draw("o", [200, 60], [440, 300]);
+	await page.keyboard.press("v");
+	// One shape can't be combined: the buttons wait for a second.
+	await expect(page.getByRole("button", { name: "Unite", exact: true })).toBeDisabled();
+	await page.keyboard.press("Control+a");
+	await page.getByRole("button", { name: "Subtract", exact: true }).click();
+	let shapes = await read(page, (s) => s.doc.shapes);
+	expect(shapes).toHaveLength(1);
+	expect(shapes[0].name).toBe("Rectangle");
+	// The rectangle with a bite out of it: its bitten corner is now an arc.
+	expect(shapes[0].edges.some((edge) => edge.handleA !== null)).toBe(true);
+	expect(shapes[0].edges.some((edge) => edge.handleA === null && edge.handleB === null)).toBe(true);
+
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(2);
+	await page.keyboard.press("Control+a");
+	await page.keyboard.press("Control+Alt+u");
+	shapes = await read(page, (s) => s.doc.shapes);
+	expect(shapes).toHaveLength(1);
+	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([shapes[0].id]);
+});
