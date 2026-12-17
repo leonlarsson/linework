@@ -18,7 +18,7 @@ import { copiesOfPosed, hitInShape } from "../hitTest";
 import { editor, NO_SELECTION } from "../store";
 import { setOverlay, toolOverlay } from "../toolOverlay";
 
-import { pickableAt } from "./shared";
+import { pickableAt, sceneNow } from "./shared";
 import type { IPointer, ITool } from "./types";
 
 /**
@@ -122,6 +122,19 @@ const ownSurfaceAt = (posed: IGradientGeometry["posed"], at: TVec) => {
 	return null;
 };
 
+/** The shape whose paint is in hand, as posed. */
+const geometryTarget = (state: ReturnType<typeof editor>) => {
+	const target = gradientTargetOf(state);
+	return target ? (sceneNow().byId.get(target.shapeId) ?? null) : null;
+};
+
+/** Whether a spot is in any surface of a shape, filled or not. */
+const isInside = (posed: IGradientGeometry["posed"], at: TVec) =>
+	copiesOfPosed(posed).some(
+		(copy) =>
+			hitInShape(copy, at, 0, { surfaces: "all", points: false, edges: false })?.kind === "surface",
+	);
+
 const onDown = (pointer: IPointer) => {
 	const state = editor();
 	gestureCount++;
@@ -162,7 +175,9 @@ const onDown = (pointer: IPointer) => {
 		drag = null;
 		return;
 	}
-	const [hit] = pickableAt(pointer.doc);
+	// A press inside the shape in hand is for it, filled or not, whatever lies over or under it.
+	const inHand = geometryTarget(state);
+	const [hit] = inHand && isInside(inHand, pointer.doc) ? [inHand] : pickableAt(pointer.doc);
 	if (!hit || hit.base.picture) {
 		if (!state.selection.editingId) {
 			state.select(NO_SELECTION);

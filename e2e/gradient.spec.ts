@@ -29,12 +29,27 @@ test("the Gradient tool lays a gradient and moves its ends and stops on the canv
 	);
 	await page.keyboard.press("r");
 	await drag(page, [100, 100], [400, 300]);
+	// A filled shape lies under the rectangle, which has no fill yet: the drag is still for the
+	// rectangle, as it's the one selected.
 	await act(page, (s) =>
 		s.commit((doc) => {
-			doc.shapes[0].fill = { kind: "solid", color: "#ff3366" };
+			const under = structuredClone(JSON.parse(JSON.stringify(doc.shapes[0])));
+			under.id = "under";
+			under.fill = { kind: "solid", color: "#224466" };
+			doc.shapes[0].fill = null;
+			doc.shapes.unshift(under);
 		}),
 	);
 	await page.keyboard.press("l");
+	await drag(page, [175, 150], [325, 250]);
+	expect(await read(page, (s) => s.doc.shapes[0].fill?.kind)).toBe("solid");
+	expect(await read(page, (s) => s.doc.shapes[1].fill?.kind)).toBe("linear");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes.shift();
+			doc.shapes[0].fill = { kind: "solid", color: "#ff3366" };
+		}),
+	);
 	expect(await read(page, (s) => s.tool)).toBe("gradient");
 
 	// A drag across the shape: a gradient from where it starts to where it ends, in one undo step.
