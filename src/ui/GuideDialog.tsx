@@ -257,12 +257,20 @@ const DrawChapter = () => (
 			<p>
 				<b>Wrap lines</b> in the Text section breaks lines between words at a box width. With the
 				Select tool, drag the bar beside a selected text to set that width on the canvas;
-				double-click the bar to stop wrapping. <b>Object → Put text on path</b>, with a text and a
-				line selected, sets the letters along the line; <b>Path offset</b> slides them along it. The
-				text follows its line from then on: move, resize or reshape the line and the letters go with
-				it. Animate the line (keyframes on its points, a wiggle, a spin) and the text rides it. Hide
-				the line to show the text alone. A font added from a file is kept in this browser for later
-				visits.
+				double-click the bar to stop wrapping. A font added from a file is kept in this browser for
+				later visits.
+			</p>
+
+			<p>
+				<b>Text on a path.</b> Click a line with the Text tool and what you type is set along it.
+				For a text that's already there, <b>Put on path</b> in its Text section waits for a click on
+				a line, and <b>Object → Put text on path</b> does the same for a text and a line selected
+				together. <b>Path offset</b> slides the letters along the line. The text follows its line
+				from then on: move, resize or reshape the line and the letters go with it. Animate the line
+				(keyframes on its points, a wiggle, a spin) and the text rides it. A selected text shows its
+				line dashed on the canvas and names it under <b>Path</b>; the line names its text in turn.
+				Hide the line to show the text alone. <b>Release from path</b> sets the words in rows again
+				where they were.
 			</p>
 		</Topic>
 

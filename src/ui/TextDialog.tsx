@@ -14,7 +14,7 @@ import {
 	loadFont,
 	placeText,
 } from "#/editor/text";
-import { textTargetId } from "#/editor/tools/text";
+import { textLineId, textTargetId } from "#/editor/tools/text";
 
 import {
 	ColorField,
@@ -87,11 +87,19 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 		return shape?.text ? { id: shape.id, text: shape.text } : null;
 	});
 	const was = target?.text;
+	// The line the Text tool was clicked on: new text is set along it.
+	const [line] = useState(() => {
+		const shape = target ? undefined : shapeById(useEditor.getState().doc, textLineId());
+		return shape ? { id: shape.id, name: shape.name } : null;
+	});
 
 	const [content, setContent] = useState(was?.content ?? "Hello");
 	const [fontId, setFontId] = useState(was?.fontId ?? DEFAULT_FONT_ID);
 	// Until a size is chosen, a sixth of the artboard's height: readable on any artboard.
-	const [size, setSize] = useState(was?.size ?? Math.max(Math.round(artboardHeight / 6), 8));
+	// Along a line the letters start smaller, so a few words fit an ordinary line.
+	const [size, setSize] = useState(
+		was?.size ?? Math.max(Math.round(artboardHeight / (line ? 18 : 6)), 8),
+	);
 	const [letterSpacing, setLetterSpacing] = useState(Math.round((was?.letterSpacing ?? 0) * 100));
 	const [lineHeight, setLineHeight] = useState(was?.lineHeight ?? 1.15);
 	const [align, setAlign] = useState<TText["align"]>(was?.align ?? "center");
@@ -151,7 +159,7 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 					onClose();
 				}
 			}}
-			title={target ? "Edit text" : "Text"}
+			title={target ? "Edit text" : line ? "Text on a path" : "Text"}
 			closeLabel="Cancel"
 			wide
 			confirm={{
@@ -162,7 +170,7 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 						changeText(target.id, text);
 						useEditor.getState().endCoalescing();
 					} else {
-						void placeText({ ...text, color });
+						void placeText({ ...text, color }, line?.id ?? null);
 					}
 				},
 			}}
@@ -255,6 +263,10 @@ const TextForm = ({ onClose }: { onClose: () => void }) => {
 
 				<div className={styles.side}>
 					<Preview layout={layout} color={color} />
+
+					{line && (
+						<Hint>{`Set along “${line.name}”. Moving or reshaping that line moves the text.`}</Hint>
+					)}
 
 					{!font && <Hint>Loading font…</Hint>}
 

@@ -6,7 +6,7 @@ import groteskUrl from "@fontsource/space-grotesk/files/space-grotesk-latin-700-
 import type { Font } from "opentype.js";
 
 import { isOutlineProperty } from "#/doc/animatable";
-import { lineOfShape } from "#/doc/displayList";
+import { lineOfShape, sceneOf } from "#/doc/displayList";
 import { newId } from "#/doc/ids";
 import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
@@ -14,9 +14,10 @@ import type { TDoc, TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
 import { measurePath, sizedCurves, startOnPath } from "#/doc/textOnPath";
 import { keepOnHotReload } from "#/lib/hot";
-import type { TVec } from "#/lib/math";
+import { isEmptyBounds, type TVec } from "#/lib/math";
 
 import { keepFont, keptFont, keptFontNames } from "./fontStore";
+import { boundsOfShape } from "./hitTest";
 import {
 	editor,
 	NO_SELECTION,
@@ -388,8 +389,14 @@ interface IPlaceTextOptions extends TText {
 	color: string;
 }
 
-/** Puts text in the document as a shape of its own, and selects it. */
-export const placeText = async ({ color, ...text }: IPlaceTextOptions) => {
+/**
+ * Puts text in the document as a shape of its own, and selects it. Given a line, the text is
+ * set along it, in the same undo step.
+ */
+export const placeText = async (
+	{ color, ...text }: IPlaceTextOptions,
+	lineId: string | null = null,
+) => {
 	const font = await loadFont(text.fontId);
 	const { layout, points, edges, surfaces } = outlineOf(font, text);
 	if (edges.length === 0) {
@@ -411,11 +418,17 @@ export const placeText = async ({ color, ...text }: IPlaceTextOptions) => {
 		transform: { x: at[0] - middle[0], y: at[1] - middle[1], rotation: 0, scaleX: 1, scaleY: 1 },
 	});
 	shape.stroke.enabled = false;
-	state.commit((doc) => {
-		doc.shapes.push(shape);
-	});
+	state.commit(
+		(doc) => {
+			doc.shapes.push(shape);
+		},
+		{ coalesce: `text-${shape.id}` },
+	);
 	state.setTool("select");
 	state.select({ ...NO_SELECTION, shapeIds: [shape.id] });
+	if (lineId === null || !putTextOnLine(shape.id, lineId)) {
+		state.endCoalescing();
+	}
 	if (layout.missing.length > 0) {
 		notify(
 			"Some characters were left out",
@@ -502,9 +515,7 @@ export const changeText = (shapeId: string, changes: Partial<TText>) => {
 /** The text and the line of a selection that is one of each, for putting the one on the other. */
 export const textAndLineOf = (shapes: TShape[]) => {
 	const [text, ...moreText] = shapes.filter((shape) => shape.text);
-	const [line, ...moreLines] = shapes.filter(
-		(shape) => !shape.text && !shape.picture && shape.edges.length > 0,
-	);
+	const [line, ...moreLines] = shapes.filter(canCarryText);
 	return text && line && moreText.length === 0 && moreLines.length === 0 && shapes.length === 2
 		? { text, line }
 		: null;
@@ -642,30 +653,38 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 setDocFollower(textsOnTheirLines);
 setDocOpened(bringTextsUpToDate);
 
+/** Whether a shape can carry a text along it: anything drawn with lines, but not a text or an image. */
+export const canCarryText = (shape: TShape) =>
+	!shape.text && !shape.picture && shape.edges.length > 0;
+
+/** The texts set along a line, for showing the line what it carries. */
+export const textsOnLine = (doc: TDoc, lineId: string) =>
+	doc.shapes.filter((shape) => shape.text?.onPath?.lineId === lineId);
+
 /**
- * Sets the selected text along the selected line. The line stays a shape of its own, to
- * change, hide or delete: the text follows it for as long as it's there.
+ * Sets a text along a line. The line stays a shape of its own, to change, hide or delete: the
+ * text follows it for as long as it's there. Returns whether it did.
  */
-export const putTextOnPath = () => {
+export const putTextOnLine = (textId: string, lineId: string) => {
 	const state = editor();
-	const pair = textAndLineOf(selectedShapes(state));
-	if (!pair?.text.text || pair.text.isLocked) {
-		notify("Select a text and a line", "The text is set along the line.");
-		return;
+	const text = shapeById(state.doc, textId);
+	const line = shapeById(state.doc, lineId);
+	if (!text?.text || text.isLocked || !line || !canCarryText(line)) {
+		return false;
 	}
-	const chain = lineOfShape(pair.line);
+	const chain = lineOfShape(line);
 	if (!chain) {
-		return;
+		return false;
 	}
-	const { id } = pair.text;
+	const id = text.id;
 	// The text takes the line's place, turn and size, so the line's own space is the text's.
 	state.commit(
 		(doc) => {
 			const shape = doc.shapes.find((candidate) => candidate.id === id);
 			if (shape) {
 				// The line's place and turn, not its size: the letters keep theirs.
-				shape.transform = { ...pair.line.transform, scaleX: 1, scaleY: 1 };
-				shape.origin = [...pair.line.origin];
+				shape.transform = { ...line.transform, scaleX: 1, scaleY: 1 };
+				shape.origin = [...line.origin];
 				doc.animation.tracks = doc.animation.tracks.filter(
 					(track) =>
 						!(
@@ -679,8 +698,8 @@ export const putTextOnPath = () => {
 	);
 	changeText(id, {
 		onPath: {
-			lineId: pair.line.id,
-			curves: sizedCurves(chain.curves, pair.line),
+			lineId: line.id,
+			curves: sizedCurves(chain.curves, line),
 			isClosed: chain.isClosed,
 			offset: 0,
 			width: 0,
@@ -690,14 +709,53 @@ export const putTextOnPath = () => {
 	});
 	state.endCoalescing();
 	state.select({ ...NO_SELECTION, shapeIds: [id] });
+	return true;
+};
+
+/** Sets the selected text along the selected line. */
+export const putTextOnPath = () => {
+	const pair = textAndLineOf(selectedShapes(editor()));
+	if (!pair || !putTextOnLine(pair.text.id, pair.line.id)) {
+		notify("Select a text and a line", "The text is set along the line.");
+	}
+};
+
+/** The middle of the box around a shape as it's drawn now, on the page. */
+const middleOnPage = (shapeId: string): TVec | null => {
+	const state = editor();
+	const posed = sceneOf(state.doc, state.time).byId.get(shapeId);
+	if (!posed) {
+		return null;
+	}
+	const box = boundsOfShape(posed);
+	return isEmptyBounds(box) ? null : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
 };
 
 /** Sets a text that follows a line in rows again, where it is. */
 export const releaseTextFromPath = () => {
-	for (const shape of selectedShapes(editor())) {
-		if (shape.text?.onPath && !shape.isLocked) {
-			changeText(shape.id, { onPath: null });
+	const state = editor();
+	for (const shape of selectedShapes(state)) {
+		if (!shape.text?.onPath || shape.isLocked) {
+			continue;
 		}
+		const { id } = shape;
+		const was = middleOnPage(id);
+		changeText(id, { onPath: null });
+		// Its rows are laid out around the line's own start: put them back where the words were.
+		const now = middleOnPage(id);
+		if (was && now && fontNow(shape.text.fontId)) {
+			state.commit(
+				(doc) => {
+					const text = doc.shapes.find((candidate) => candidate.id === id);
+					if (text) {
+						text.transform.x += was[0] - now[0];
+						text.transform.y += was[1] - now[1];
+					}
+				},
+				{ coalesce: `text-${id}` },
+			);
+		}
+		state.endCoalescing();
 	}
 };
 

@@ -507,6 +507,20 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 		}
 	}
 
+	// The line a selected text is set along, so what the text follows shows.
+	for (const id of state.selection.editingId ? [] : state.selection.shapeIds) {
+		const lineId = scene.byId.get(id)?.base.text?.onPath?.lineId;
+		const line = lineId ? scene.byId.get(lineId) : undefined;
+		if (line && !line.base.isHidden && !state.selection.shapeIds.includes(line.base.id)) {
+			edgePath(ctx, state, line, undefined, true);
+			ctx.setLineDash([4, 3]);
+			ctx.strokeStyle = withAlpha(tokens.accent, 0.8);
+			ctx.lineWidth = 1;
+			ctx.stroke();
+			ctx.setLineDash([]);
+		}
+	}
+
 	// What's pointed at in the layers list: the same outline, on every shape of a group's row.
 	for (const id of overlay.pointedIds) {
 		const pointed = scene.byId.get(id);

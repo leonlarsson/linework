@@ -88,3 +88,15 @@
 	flex-wrap: wrap;
 	gap: 4px;
 }
+
+/* A shape named in a field: a button as wide as the control column, its name cut with an ellipsis. */
+.shapeLink {
+	display: block;
+	min-width: 0;
+	flex: 1;
+}
+
+.gone {
+	color: var(--text-muted);
+	font-size: 12px;
+}

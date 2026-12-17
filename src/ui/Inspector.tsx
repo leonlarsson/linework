@@ -36,16 +36,27 @@ import {
 	turnSelection,
 	weldSelection,
 } from "#/editor/commands";
-import { editedShape, type ISelection, selectedShapes, useEditor } from "#/editor/store";
+import {
+	editedShape,
+	type ISelection,
+	NO_SELECTION,
+	selectedShapes,
+	useEditor,
+} from "#/editor/store";
 import {
 	changeText,
 	convertTextToShapes,
 	fontChoices,
 	loadFont,
+	putTextOnPath,
 	releaseTextFromPath,
+	textAndLineOf,
+	textsOnLine,
 } from "#/editor/text";
+import { setOverlay } from "#/editor/toolOverlay";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import { editShape } from "#/editor/tools/shared";
+import { pickLineForText } from "#/editor/tools/text";
 
 import { EffectsSection } from "./EffectsSection";
 import { KeyButton } from "./KeyButton";
@@ -328,8 +339,61 @@ const TEXT_ALIGNMENTS: { value: TText["align"]; label: string }[] = [
 ];
 
 /** A text shape's words and how they're set. Its outline is drawn again as they change. */
+/** A button that names a shape and selects it, outlining it on the canvas while pointed at. */
+const ShapeLink = ({ shape }: { shape: TShape }) => (
+	<span
+		className={styles.shapeLink}
+		data-shape-link=""
+		onPointerEnter={() => setOverlay({ pointedIds: [shape.id] })}
+		onPointerLeave={() => setOverlay({ pointedIds: [] })}
+	>
+		<Button
+			size="sm"
+			block
+			onClick={() => {
+				setOverlay({ pointedIds: [] });
+				useEditor.getState().select({ ...NO_SELECTION, shapeIds: [shape.id] });
+			}}
+		>
+			{shape.name}
+		</Button>
+	</span>
+);
+
+/** What a text and a line selected together can become. */
+const TextAndLineSection = () => (
+	<Section title="Text on a path" id="text-and-line">
+		<FieldRow>
+			<Tooltip label="Sets the text along the line. It follows the line from then on.">
+				<Button size="sm" onClick={putTextOnPath}>
+					Put text on path
+				</Button>
+			</Tooltip>
+		</FieldRow>
+	</Section>
+);
+
+/** The texts a line carries, each a click away. */
+const CarriedTextSection = ({ texts }: { texts: TShape[] }) => (
+	<Section title="Text on this path" id="carried-text">
+		{texts.map((text) => (
+			<Field
+				key={text.id}
+				label="Text"
+				hint="Follows this line. Moving or reshaping the line moves it."
+			>
+				<ShapeLink shape={text} />
+			</Field>
+		))}
+	</Section>
+);
+
 const TextSection = ({ shape }: { shape: TShape }) => {
 	const text = shape.text;
+	const lineId = text?.onPath?.lineId ?? null;
+	const line = useEditor((s) =>
+		lineId ? s.doc.shapes.find((one) => one.id === lineId) : undefined,
+	);
 	const fontId = text?.fontId;
 	// At hand before the first key is pressed, so typing changes the document in step.
 	useEffect(() => {
@@ -400,6 +464,15 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 				onChange={(align) => change({ align })}
 			/>
 
+			{text.onPath && (
+				<Field
+					label="Path"
+					hint="The line this text is set along. Moving or reshaping it moves the text."
+				>
+					{line ? <ShapeLink shape={line} /> : <span className={styles.gone}>Line deleted</span>}
+				</Field>
+			)}
+
 			{text.onPath ? (
 				<SliderField
 					label="Path offset"
@@ -436,10 +509,16 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 			)}
 
 			<FieldRow>
-				{text.onPath && (
+				{text.onPath ? (
 					<Button size="sm" onClick={releaseTextFromPath}>
 						Release from path
 					</Button>
+				) : (
+					<Tooltip label="Then click a line: the text is set along it and follows it.">
+						<Button size="sm" onClick={() => pickLineForText(shape.id)}>
+							Put on path
+						</Button>
+					</Tooltip>
 				)}
 
 				<Tooltip label="Makes each letter a plain shape with points to edit. The words can't be retyped after.">
@@ -1275,6 +1354,12 @@ export const Inspector = () => {
 				)}
 
 				{first.text && shapes.length === 1 && <TextSection shape={first} />}
+
+				{!editing && textAndLineOf(shapes) && <TextAndLineSection />}
+
+				{!editing && shapes.length === 1 && textsOnLine(doc, first.id).length > 0 && (
+					<CarriedTextSection texts={textsOnLine(doc, first.id)} />
+				)}
 
 				{group && !editing && <GroupSection group={group} />}
 
