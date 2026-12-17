@@ -25,8 +25,9 @@ import {
 	takePaste,
 	toggleEditing,
 } from "#/editor/commands";
+import type { IFileHandle } from "#/editor/fileHandles";
 import { importFiles, importFromPaste } from "#/editor/importing";
-import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
+import { openStored, saveDocAs, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { restoreFonts } from "#/editor/text";
 import { setOverlay } from "#/editor/toolOverlay";
@@ -292,12 +293,18 @@ const TIMELINE_HEIGHTS = { min: 96, max: 700 };
 const SaveStatus = () => {
 	const isInFile = useEditor((s) => s.doc === s.docOnFile);
 	const isKeptInBrowser = useEditor((s) => s.isKeptInBrowser);
+	const fileName = useEditor((s) => s.fileName);
 	const setDialog = useEditor((s) => s.setDialog);
 	const status = !isKeptInBrowser
 		? { label: "Not saved", detail: "Browser storage is full or disabled." }
 		: isInFile
-			? { label: "Saved", detail: "No unsaved changes." }
-			: { label: "Autosaved", detail: "Saved in this browser as you work." };
+			? { label: "Saved", detail: fileName ? `Saved to ${fileName}.` : "No unsaved changes." }
+			: {
+					label: "Autosaved",
+					detail: fileName
+						? `Saved in this browser as you work. Save writes to ${fileName}.`
+						: "Saved in this browser as you work.",
+				};
 	// A menu, not a button that saves: a download shouldn't come from clicking a status.
 	return (
 		<span className={styles.saveStatus} data-warns={!isKeptInBrowser || undefined}>
@@ -312,9 +319,15 @@ const SaveStatus = () => {
 					<MenuGroupLabel>{status.detail}</MenuGroupLabel>
 
 					<MenuItem
-						label="Save to file…"
+						label="Save"
 						shortcut={formatForDisplay("Mod+S")}
-						onClick={saveDocToFile}
+						onClick={() => void saveDocToFile()}
+					/>
+
+					<MenuItem
+						label="Save as…"
+						shortcut={formatForDisplay("Mod+Shift+S")}
+						onClick={() => void saveDocAs()}
 					/>
 
 					<MenuItem label="All documents…" onClick={() => setDialog("new")} />
@@ -502,7 +515,26 @@ export const AppShell = () => {
 						onDrop={(event) => {
 							event.preventDefault();
 							setDropping(false);
-							void importFiles([...event.dataTransfer.files]);
+							// Where the browser hands over the files themselves, a dropped document is
+							// saved back to its file. They must be asked for now, while the drop lasts.
+							const files = [...event.dataTransfer.files];
+							const asked = [...event.dataTransfer.items]
+								.filter((item) => item.kind === "file")
+								.map((item) => {
+									const get = (item as { getAsFileSystemHandle?: () => Promise<unknown> })
+										.getAsFileSystemHandle;
+									return get ? get.call(item).catch(() => null) : null;
+								});
+							void Promise.all(asked).then((handles) =>
+								importFiles(
+									files,
+									handles.map((handle) =>
+										handle && (handle as { kind?: string }).kind === "file"
+											? (handle as IFileHandle)
+											: null,
+									),
+								),
+							);
 						}}
 					>
 						<Viewport onContextMenu={setMenuAt} />

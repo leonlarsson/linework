@@ -206,7 +206,11 @@ export interface IEditorState {
 	docOnFile: TDoc | null;
 	/** False when the last try to keep the document in this browser failed (storage full or off). */
 	isKeptInBrowser: boolean;
-	setSaved: (saved: Partial<Pick<IEditorState, "docOnFile" | "isKeptInBrowser">>) => void;
+	/** The name of the file Save writes back to, where the browser was given one for this document. */
+	fileName: string | null;
+	setSaved: (
+		saved: Partial<Pick<IEditorState, "docOnFile" | "isKeptInBrowser" | "fileName">>,
+	) => void;
 	/** The groups shown open in the layer list. Any other is folded to its row. */
 	unfoldedGroupIds: string[];
 	/** The group being worked inside: only what's in it can be picked. Read it with `enteredGroupOf()`. */
@@ -329,6 +333,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		enteredGroupId: null,
 		docOnFile: null,
 		isKeptInBrowser: true,
+		fileName: null,
 		setSaved: (saved) => set(saved),
 
 		commit: (recipe, options) => {
@@ -418,6 +423,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				time: 0,
 				isPlaying: false,
 				soloIds: null,
+				fileName: null,
 			});
 			following.opened(doc);
 		},

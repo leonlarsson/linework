@@ -4,6 +4,7 @@ import type { TGroup, TShape } from "#/doc/schema";
 import { svgInText } from "#/doc/svgText";
 
 import { isOwnCopy, noteOutsidePaste } from "./commands";
+import type { IFileHandle } from "./fileHandles";
 import { shapesFromSvg } from "./importSvg";
 import { FILE_ENDING, openDocFile } from "./persistence";
 import { editor, NO_SELECTION } from "./store";
@@ -185,15 +186,15 @@ const importPicture = async (file: File) => {
 };
 
 /** Brings files in, each by what it is. */
-export const importFiles = async (files: File[]) => {
-	for (const file of files) {
+export const importFiles = async (files: File[], handles: (IFileHandle | null)[] = []) => {
+	for (const [at, file] of files.entries()) {
 		const name = file.name.toLowerCase();
 		if (file.type === "image/svg+xml" || name.endsWith(".svg")) {
 			await importSvg(file);
 		} else if (file.type.startsWith("image/")) {
 			await importPicture(file);
 		} else if (name.endsWith(FILE_ENDING) || name.endsWith(".json")) {
-			await openDocFile(file);
+			await openDocFile(file, handles[at] ?? null);
 		} else {
 			notify(`Can't import ${file.name}`, "Supported files: SVG, PNG, JPEG, WebP, GIF.", "error");
 		}

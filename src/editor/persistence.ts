@@ -6,6 +6,14 @@ import { APP_NAME } from "#/lib/app";
 import { downloadBlob, fileNameOf } from "#/lib/download";
 
 import { ask } from "./ask";
+import {
+	filePickers,
+	forgetHandle,
+	type IFileHandle,
+	keepHandle,
+	keptHandle,
+	writeToHandle,
+} from "./fileHandles";
 import { deleteStored, readAllStored, readStored, writeStored } from "./library";
 import { editor, type IPreferences, useEditor } from "./store";
 import { notify } from "./toasts";
@@ -84,7 +92,7 @@ const saveNow = async () => {
 		saving.hasWarned = true;
 		notify(
 			"Couldn't save in this browser",
-			"Browser storage is full or disabled. Use File → Save to file to keep your work.",
+			"Browser storage is full or disabled. Use File → Save to keep your work.",
 			"error",
 		);
 	}
@@ -119,6 +127,7 @@ export const startDoc = async (doc: TDoc, { isFresh = false, then }: IStartOptio
 		await saveNow();
 	}
 	then?.();
+	return opened.id;
 };
 
 /** What the list of documents shows for each. */
@@ -152,6 +161,7 @@ export const openKeptDoc = async (id: string) => {
 	editor().openDoc(doc);
 	// Whether a file has it isn't remembered between visits.
 	editor().setSaved({ docOnFile: null });
+	void showFileOf(doc.id);
 	write(OPEN_KEY, doc.id);
 	fitArtboard();
 };
@@ -184,6 +194,7 @@ export const deleteKeptDoc = (doc: TDoc, then: () => void) => {
 			await deleteStored(doc.id).catch(() => {
 				notify(`Couldn't delete ${doc.name}`, "Nothing was changed.", "error");
 			});
+			forgetHandle(doc.id);
 			then();
 		},
 	});
@@ -297,6 +308,7 @@ const readStoredOnce = async () => {
 	fresh.doc = null;
 	editor().openDoc(doc);
 	editor().setSaved({ docOnFile: null });
+	void showFileOf(doc.id);
 	return false;
 };
 
@@ -326,17 +338,73 @@ export const startAutosave = () => {
 	};
 };
 
-export const saveDocToFile = () => {
+const FILE_TYPES = [
+	{ description: `${APP_NAME} document`, accept: { "application/json": [".json"] } },
+];
+
+const textOf = (doc: TDoc) => JSON.stringify(doc, null, "\t");
+
+/** Shows which file Save writes to for the document in hand, if this browser knows one. */
+const showFileOf = async (docId: string) => {
+	const handle = await keptHandle(docId);
+	if (editor().doc.id === docId) {
+		editor().setSaved({ fileName: handle?.name ?? null });
+	}
+};
+
+/**
+ * Save: back to the file the document was opened from or last saved to, where the browser
+ * can write to one. Without such a file it asks where to save, like Save as.
+ */
+export const saveDocToFile = async () => {
 	const { doc } = editor();
-	editor().setSaved({ docOnFile: doc });
-	downloadBlob(
-		new Blob([JSON.stringify(doc, null, "\t")], { type: "application/json" }),
-		`${fileNameOf(doc.name)}${FILE_ENDING}`,
-	);
+	const handle = await keptHandle(doc.id);
+	if (handle) {
+		try {
+			if (await writeToHandle(handle, textOf(doc))) {
+				editor().setSaved({ docOnFile: doc, fileName: handle.name });
+				notify(`Saved to ${handle.name}`);
+				return;
+			}
+		} catch {
+			// The file is gone or can't be written: ask where to save instead.
+		}
+	}
+	await saveDocAs();
+};
+
+/** Save as: asks where to save, and saves there from then on. A browser that can't, downloads. */
+export const saveDocAs = async () => {
+	const { doc } = editor();
+	const suggestedName = `${fileNameOf(doc.name)}${FILE_ENDING}`;
+	const pick = filePickers().showSaveFilePicker;
+	if (!pick) {
+		editor().setSaved({ docOnFile: doc });
+		downloadBlob(new Blob([textOf(doc)], { type: "application/json" }), suggestedName);
+		return;
+	}
+	let handle: IFileHandle;
+	try {
+		handle = await pick({ suggestedName, types: FILE_TYPES });
+	} catch {
+		// Closed without choosing.
+		return;
+	}
+	try {
+		if (!(await writeToHandle(handle, textOf(doc)))) {
+			return;
+		}
+	} catch {
+		notify(`Couldn't save to ${handle.name}`, "Nothing was changed.", "error");
+		return;
+	}
+	keepHandle(doc.id, handle);
+	editor().setSaved({ docOnFile: doc, fileName: handle.name });
+	notify(`Saved to ${handle.name}`);
 };
 
 /** Reads a document file and opens it, beside whatever else is kept here. */
-export const openDocFile = async (file: File) => {
+export const openDocFile = async (file: File, handle: IFileHandle | null = null) => {
 	let doc: TDoc | null = null;
 	try {
 		doc = repairDoc(JSON.parse(await file.text()));
@@ -348,11 +416,28 @@ export const openDocFile = async (file: File) => {
 		return;
 	}
 	const opened = doc;
-	await startDoc(opened, { then: () => notify(`Opened ${opened.name}`) });
+	const id = await startDoc(opened, { then: () => notify(`Opened ${opened.name}`) });
+	if (handle) {
+		// Save goes back to this file.
+		keepHandle(id, handle);
+		editor().setSaved({ fileName: handle.name });
+	}
 };
 
 /** Asks for a document file and opens it. */
-export const openDocFromFile = () => {
+export const openDocFromFile = async () => {
+	const pick = filePickers().showOpenFilePicker;
+	if (pick) {
+		try {
+			const [handle] = await pick({ types: FILE_TYPES });
+			if (handle) {
+				await openDocFile(await handle.getFile(), handle);
+			}
+		} catch {
+			// Closed without choosing.
+		}
+		return;
+	}
 	const input = document.createElement("input");
 	input.type = "file";
 	input.accept = ".json,application/json";

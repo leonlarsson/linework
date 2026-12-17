@@ -288,7 +288,7 @@ export const NewDialog = () => {
 								className={styles.size}
 								onClick={() => {
 									close();
-									openDocFromFile();
+									void openDocFromFile();
 								}}
 							>
 								<span className={styles.sizeGlyph}>

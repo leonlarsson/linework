@@ -310,6 +310,11 @@ test("preferences are searched, changed and reset in one window", async ({ page 
 });
 
 test("the save status opens a menu, and saves only when asked to", async ({ page }) => {
+	// A browser that can't write to files: Save downloads.
+	await page.addInitScript(() => {
+		Reflect.deleteProperty(window, "showSaveFilePicker");
+		Reflect.deleteProperty(window, "showOpenFilePicker");
+	});
 	await openEditor(page);
 	await act(page, (s) =>
 		s.commit((doc) => {
@@ -322,8 +327,107 @@ test("the save status opens a menu, and saves only when asked to", async ({ page
 	await expect(page.getByRole("menu")).toContainText("Saved in this browser as you work.");
 	expect(downloads).toBe(0);
 	const saving = page.waitForEvent("download");
-	await page.getByRole("menuitem", { name: /Save to file/ }).click();
+	await page.getByRole("menuitem", { name: /^Save(?! as)/ }).click();
 	expect((await saving).suggestedFilename()).toContain("Mine");
+});
+
+test("Save writes back to the file a document was saved to or opened from", async ({ page }) => {
+	// Stand-ins for the browser's file pickers: they hand out real files, from the page's own
+	// private folder, so nothing has to be clicked in a window of the browser's.
+	await page.addInitScript(() => {
+		const picks = { save: 0, open: 0 };
+		const fileOf = async (name: string) =>
+			(await navigator.storage.getDirectory()).getFileHandle(name, { create: true });
+		Object.assign(window, {
+			__picks: picks,
+			showSaveFilePicker: async (options: { suggestedName: string }) => {
+				picks.save += 1;
+				return fileOf(options.suggestedName);
+			},
+			showOpenFilePicker: async () => {
+				picks.open += 1;
+				return [await fileOf("from-disk.linework.json")];
+			},
+		});
+	});
+	await openEditor(page);
+	const nameIn = (file: string) =>
+		page.evaluate(async (name) => {
+			try {
+				const folder = await navigator.storage.getDirectory();
+				const handle = await folder.getFileHandle(name);
+				const text = await (await handle.getFile()).text();
+				return text === "" ? null : (JSON.parse(text).name as string);
+			} catch {
+				// Not there yet, or being written right now.
+				return null;
+			}
+		}, file);
+	const picks = () =>
+		page.evaluate(() => (window as unknown as { __picks: { save: number; open: number } }).__picks);
+	// Renamed by its field in the top bar, like anyone would.
+	const rename = async (name: string) => {
+		await page.evaluate((next) => {
+			const store = (
+				globalThis as unknown as {
+					__editorStore: {
+						getState: () => { commit: (recipe: (doc: { name: string }) => void) => void };
+					};
+				}
+			).__editorStore;
+			store.getState().commit((doc) => {
+				doc.name = next;
+			});
+		}, name);
+	};
+	await rename("First");
+	await page.locator("canvas").first().hover();
+	// The first Save asks where; the next goes to that same file without asking.
+	await page.keyboard.press("Control+s");
+	await expect.poll(() => nameIn("First.linework.json")).toBe("First");
+	await expect(page.getByRole("button", { name: "Saved", exact: true })).toBeVisible();
+	await rename("Second");
+	await expect(page.getByRole("button", { name: "Autosaved" })).toBeVisible();
+	await page.keyboard.press("Control+s");
+	await expect.poll(() => nameIn("First.linework.json")).toBe("Second");
+	expect((await picks()).save).toBe(1);
+	// The status says which file.
+	await page.getByRole("button", { name: "Saved", exact: true }).click();
+	await expect(page.getByRole("menu")).toContainText("Saved to First.linework.json.");
+	await page.keyboard.press("Escape");
+	// After a reload Save still knows the file.
+	await page.waitForTimeout(700);
+	await page.reload();
+	await page.waitForFunction(() => "__editorStore" in globalThis);
+	await page.keyboard.press("Escape");
+	await expect.poll(() => read(page, (s) => s.fileName)).toBe("First.linework.json");
+	await rename("Second, later");
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+s");
+	await expect.poll(() => nameIn("First.linework.json")).toBe("Second, later");
+	expect((await picks()).save).toBe(0);
+	// Save as picks another file, and Save follows it there.
+	await rename("Third");
+	await page.keyboard.press("Control+Shift+s");
+	await expect.poll(() => nameIn("Third.linework.json")).toBe("Third");
+	expect(await nameIn("First.linework.json")).toBe("Second, later");
+	// A document opened from a file is saved back to that file.
+	await page.evaluate(async () => {
+		const folder = await navigator.storage.getDirectory();
+		const from = await folder.getFileHandle("Third.linework.json");
+		const text = (await (await from.getFile()).text()).replace('"Third"', '"On disk"');
+		const to = await folder.getFileHandle("from-disk.linework.json", { create: true });
+		const writable = await to.createWritable();
+		await writable.write(text);
+		await writable.close();
+	});
+	await page.keyboard.press("Control+o");
+	await expect.poll(() => read(page, (s) => s.doc.name)).toBe("On disk");
+	await expect.poll(() => read(page, (s) => s.fileName)).toBe("from-disk.linework.json");
+	await rename("On disk, changed");
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+s");
+	await expect.poll(() => nameIn("from-disk.linework.json")).toBe("On disk, changed");
 });
 
 test("the timeline lists the selected shapes, folds their tracks and searches them", async ({

@@ -60,7 +60,7 @@ import {
 	weldSelection,
 } from "#/editor/commands";
 import { pickFilesToImport } from "#/editor/importing";
-import { openDocFromFile, saveDocToFile } from "#/editor/persistence";
+import { openDocFromFile, saveDocAs, saveDocToFile } from "#/editor/persistence";
 import { enteredGroupOf, selectedShapes, useEditor } from "#/editor/store";
 import {
 	convertTextToShapes,
@@ -81,7 +81,7 @@ const FileMenu = () => {
 		<MenuBarMenu label="File">
 			<MenuItem label="New…" onClick={() => setDialog("new")} />
 
-			<MenuItem label="Open…" shortcut={keys("Mod+O")} onClick={openDocFromFile} />
+			<MenuItem label="Open…" shortcut={keys("Mod+O")} onClick={() => void openDocFromFile()} />
 
 			<MenuItem label="Import…" onClick={pickFilesToImport} />
 
@@ -89,7 +89,9 @@ const FileMenu = () => {
 
 			<MenuSeparator />
 
-			<MenuItem label="Save to file" shortcut={keys("Mod+S")} onClick={saveDocToFile} />
+			<MenuItem label="Save" shortcut={keys("Mod+S")} onClick={() => void saveDocToFile()} />
+
+			<MenuItem label="Save as…" shortcut={keys("Mod+Shift+S")} onClick={() => void saveDocAs()} />
 
 			<MenuItem label="Export…" shortcut={keys("Mod+E")} onClick={() => setDialog("export")} />
 		</MenuBarMenu>

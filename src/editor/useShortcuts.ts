@@ -40,7 +40,7 @@ import {
 	unlockAll,
 	weldSelection,
 } from "./commands";
-import { openDocFromFile, saveDocToFile } from "./persistence";
+import { openDocFromFile, saveDocAs, saveDocToFile } from "./persistence";
 import { editor, type TToolId } from "./store";
 import { TOOLS, toolOf } from "./tools";
 import { fitArtboard, spaceGesture, zoomIn, zoomOut, zoomToActualSize } from "./view";
@@ -420,12 +420,17 @@ const shortcuts = (): IShortcut[] => [
 	},
 	{
 		hotkey: "Mod+S",
-		callback: saveDocToFile,
-		options: { meta: { name: "Save to file", group: "File" } },
+		callback: () => void saveDocToFile(),
+		options: { meta: { name: "Save", group: "File" } },
+	},
+	{
+		hotkey: "Mod+Shift+S",
+		callback: () => void saveDocAs(),
+		options: { meta: { name: "Save as…", group: "File" } },
 	},
 	{
 		hotkey: "Mod+O",
-		callback: openDocFromFile,
+		callback: () => void openDocFromFile(),
 		options: { meta: { name: "Open", group: "File" } },
 	},
 	{

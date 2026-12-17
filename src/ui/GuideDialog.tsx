@@ -40,9 +40,11 @@ const StartChapter = () => (
 		<Topic title="Documents">
 			<p>
 				Documents are saved in this browser as you work. <b>File → New…</b> lists them. From there
-				you can open, duplicate or delete a document. To download a file you can back up or share,
-				click <b>Autosaved</b> at the top right or choose <b>File → Save to file</b>. Click the name
-				to rename the document.
+				you can open, duplicate or delete a document. For a file you can back up or share, click{" "}
+				<b>Autosaved</b> at the top right or choose <b>File → Save</b>. In browsers that can write
+				to your files, Save goes back to the file the document was opened from or last saved to, and{" "}
+				<b>Save as…</b> picks another; elsewhere it downloads a copy. Click the name to rename the
+				document.
 			</p>
 		</Topic>
 
@@ -174,8 +176,8 @@ const StartChapter = () => (
 
 		<Topic title="Saving and templates">
 			<p>
-				The document is saved in this browser as you work. <b>File → Save to file</b> saves a copy
-				you can open anywhere. <b>File → New…</b> offers a blank artboard and templates you can take
+				The document is saved in this browser as you work. <b>File → Save</b> saves it to a file you
+				can open anywhere. <b>File → New…</b> offers a blank artboard and templates you can take
 				apart.
 			</p>
 		</Topic>

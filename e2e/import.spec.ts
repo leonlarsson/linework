@@ -214,6 +214,11 @@ test("the guide opens from Help, and playback runs between frames unless told no
 test("a path of several pieces splits into a shape for each, and a saved document opens again", async ({
 	page,
 }) => {
+	// A browser that can't write to files: Save downloads, Open asks for a file.
+	await page.addInitScript(() => {
+		Reflect.deleteProperty(window, "showSaveFilePicker");
+		Reflect.deleteProperty(window, "showOpenFilePicker");
+	});
 	await openEditor(page);
 	await startBlank(page);
 	// Two squares and a ring in one path: the ring's hole stays with it.
