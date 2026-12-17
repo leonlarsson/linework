@@ -91,10 +91,12 @@ const StartChapter = () => (
 
 		<Topic title="Selecting">
 			<p>
-				A click selects the top shape. To select a shape underneath, hold <Kbd>Alt</Kbd> and click
-				again. Each click goes one shape deeper. <Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the
-				keyboard. Right-click to list every shape under the pointer by name; each is outlined on the
-				canvas as you point at its name.
+				A click selects the top shape. With <b>Auto-select</b> off (in the bar above the canvas), a
+				drag moves what's already selected wherever it starts, and <Kbd>Ctrl</Kbd> selects for one
+				press: for a shape picked in the layers that something else covers. To select a shape
+				underneath, hold <Kbd>Alt</Kbd> and click again. Each click goes one shape deeper.{" "}
+				<Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the keyboard. Right-click to list every shape
+				under the pointer by name; each is outlined on the canvas as you point at its name.
 			</p>
 
 			<ul>

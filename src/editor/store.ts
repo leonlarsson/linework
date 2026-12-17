@@ -108,6 +108,8 @@ export interface IToolOptions {
 export interface IPreferences {
 	snapsToGrid: boolean;
 	snapsToPoints: boolean;
+	/** Auto-select: a press on the canvas with the Select tool selects what's under it. Off, it moves what's already selected, wherever it lands. */
+	selectsOnClick: boolean;
 	gridSize: number;
 	showsGrid: boolean;
 	/** Draws the artboard at its own pixel size, enlarged without smoothing. */
@@ -148,6 +150,7 @@ export const PANEL_SIZES = { sidePanelWidth: 288, layersHeight: 300, timelineHei
 export const DEFAULT_PREFERENCES: IPreferences = {
 	snapsToGrid: false,
 	snapsToPoints: true,
+	selectsOnClick: true,
 	gridSize: 16,
 	showsGrid: false,
 	showsPixels: false,

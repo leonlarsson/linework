@@ -12,6 +12,7 @@ const CANVAS: TKey[] = [
 	"gridSize",
 	"snapsToGrid",
 	"snapsToPoints",
+	"selectsOnClick",
 	"cropsToArtboard",
 	"showsPixels",
 	"showsOutlines",
@@ -133,6 +134,17 @@ export const PreferencesDialog = () => {
 							"Snap to points and lines",
 							"Points land on other points and edges nearby.",
 							"align magnet edges",
+						),
+					],
+				},
+				{
+					title: "Select tool",
+					rows: [
+						toggle(
+							"selectsOnClick",
+							"Auto-select",
+							"A press on the canvas selects what's under it. Off, it moves what's already selected wherever it lands, and Ctrl selects for one press.",
+							"click pick layer drag move",
 						),
 					],
 				},

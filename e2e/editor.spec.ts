@@ -1015,3 +1015,63 @@ test("text wraps in a box, follows a line, and keeps a font from a file across a
 	await page.getByRole("button", { name: "Release from path" }).click();
 	expect(await read(page, (s) => s.doc.shapes[0].text?.onPath)).toBeNull();
 });
+
+test("with auto-select off, a drag moves the selection wherever it starts", async ({ page }) => {
+	await openEditor(page, "/template/neon-street");
+	const idOf = (name: string) =>
+		page.evaluate(
+			(wanted) =>
+				(
+					globalThis as unknown as {
+						__editorStore: { getState: () => { doc: { shapes: { id: string; name: string }[] } } };
+					}
+				).__editorStore
+					.getState()
+					.doc.shapes.find((shape) => shape.name === wanted)?.id ?? "",
+			name,
+		);
+	const fish = await idOf("Fish");
+	const xOfFish = () =>
+		read(page, (s) => s.doc.shapes.find((shape) => shape.name === "Fish")?.transform.x ?? 0);
+	// The dark over the whole picture is locked, so a click goes to what's under it.
+	const onFish = await onCanvas(page, [912, 208]);
+	const dark = await idOf("Dark at the edges");
+	await page.mouse.click(onFish.x, onFish.y);
+	const picked = await read(page, (s) => s.selection.shapeIds);
+	expect(picked.length).toBeGreaterThan(0);
+	expect(picked).not.toContain(dark);
+
+	// Only the fish, as picked in the layers; then a drag that starts on something else.
+	await act(
+		page,
+		(s, id) =>
+			s.select({ shapeIds: [id], pointIds: [], edgeIds: [], surfaceKeys: [], editingId: null }),
+		fish,
+	);
+	await page.getByRole("switch", { name: "Auto-select" }).click();
+	expect(await read(page, (s) => s.preferences.selectsOnClick)).toBe(false);
+	const before = await xOfFish();
+	const elsewhere = await onCanvas(page, [200, 200]);
+	await page.mouse.move(elsewhere.x, elsewhere.y);
+	await page.mouse.down();
+	await page.mouse.move(elsewhere.x + 30, elsewhere.y, { steps: 4 });
+	await page.mouse.up();
+	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([fish]);
+	expect(await xOfFish()).toBeGreaterThan(before + 5);
+
+	// Ctrl selects for one press; with auto-select back on, a press selects again.
+	await page.keyboard.down("Control");
+	await page.mouse.click(elsewhere.x, elsewhere.y);
+	await page.keyboard.up("Control");
+	expect(await read(page, (s) => s.selection.shapeIds)).not.toContain(fish);
+	await act(
+		page,
+		(s, id) =>
+			s.select({ shapeIds: [id], pointIds: [], edgeIds: [], surfaceKeys: [], editingId: null }),
+		fish,
+	);
+	await page.getByRole("switch", { name: "Auto-select" }).click();
+	await page.mouse.click(elsewhere.x, elsewhere.y);
+	expect(await read(page, (s) => s.selection.shapeIds)).not.toContain(fish);
+	expect((await read(page, (s) => s.selection.shapeIds)).length).toBeGreaterThan(0);
+});

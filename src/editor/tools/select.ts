@@ -241,6 +241,27 @@ const onDown = (pointer: IPointer) => {
 		return;
 	}
 
+	// Without auto-select a press moves what's already selected, wherever it lands; Ctrl
+	// selects for that one press, and Shift and a double click work as ever.
+	if (
+		!state.preferences.selectsOnClick &&
+		!pointer.mod &&
+		!pointer.shift &&
+		pointer.clickCount < 2 &&
+		state.selection.shapeIds.length > 0
+	) {
+		drag = {
+			kind: "move",
+			from: pointer.doc,
+			starts: startsOf(state.selection.shapeIds),
+			hasMoved: false,
+			toOwn: null,
+			key,
+			isAlt: pointer.alt,
+			hasPicked: true,
+		};
+		return;
+	}
 	const inside = enteredGroupOf(state);
 	const [hit] = pickableAt(pointer.doc);
 	if (!hit) {

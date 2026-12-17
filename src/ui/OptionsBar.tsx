@@ -145,8 +145,23 @@ const SelectOptions = () => {
 	const groups = useEditor((s) => s.doc.groups);
 	const inside = useEditor((s) => enteredGroupOf(s));
 	const insideName = groups.find((group) => group.id === inside)?.name;
+	const selectsOnClick = useEditor((s) => s.preferences.selectsOnClick);
+	const setPreferences = useEditor((s) => s.setPreferences);
 	return (
 		<>
+			<Tooltip
+				label="Auto-select"
+				about="A press on the canvas selects what's under it. Off, it moves what's already selected wherever it lands, and Ctrl selects for one press."
+			>
+				<span>
+					<Toggle
+						label="Auto-select"
+						checked={selectsOnClick}
+						onChange={(checked) => setPreferences({ selectsOnClick: checked })}
+					/>
+				</span>
+			</Tooltip>
+
 			{insideName !== undefined && (
 				<>
 					<span className={styles.inside}>

@@ -2233,17 +2233,23 @@ export const createStreetDoc = (): TDoc => {
 	// The edges of the picture fall away into the dark.
 	put(
 		-1,
-		patch("Dark at the edges", box(0, 0, PAGE_WIDTH, PAGE_HEIGHT), {
-			kind: "radial",
-			stops: [
-				{ offset: 0, color: "#02030800" },
-				{ offset: 0.6, color: "#02030800" },
-				{ offset: 1, color: "#020308b3" },
-			],
-			gradientCenter: [0.5, 0.52],
-			gradientRadius: 0.62,
-			span: "shape",
-		}),
+		patch(
+			"Dark at the edges",
+			box(0, 0, PAGE_WIDTH, PAGE_HEIGHT),
+			{
+				kind: "radial",
+				stops: [
+					{ offset: 0, color: "#02030800" },
+					{ offset: 0.6, color: "#02030800" },
+					{ offset: 1, color: "#020308b3" },
+				],
+				gradientCenter: [0.5, 0.52],
+				gradientRadius: 0.62,
+				span: "shape",
+				// Locked: it lies over the whole picture, and a click is meant for what's under it.
+			},
+			{ isLocked: true },
+		),
 	);
 
 	scene.sort((a, b) => b.depth - a.depth);
