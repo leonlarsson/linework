@@ -13,11 +13,11 @@
 	top: 0;
 	z-index: 2;
 	display: flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 8px;
 	flex: none;
-	height: 34px;
-	padding: 9px 10px 8px;
+	height: 32px;
+	padding: 0 10px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
 }
@@ -26,20 +26,21 @@
 .subheader {
 	display: flex;
 	flex: none;
-	align-items: baseline;
+	align-items: center;
 	gap: 8px;
-	padding: 9px 10px 8px;
+	height: 32px;
+	padding: 0 10px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
 }
 
 .search {
 	position: sticky;
-	top: 34px;
+	top: 32px;
 	z-index: 2;
 	display: flex;
 	flex: none;
-	padding: 6px 8px;
+	padding: 4px 10px 4px 0;
 	border-bottom: 1px solid var(--border);
 	background: var(--surface);
 }
@@ -61,9 +62,9 @@
 }
 
 .kind {
-	color: var(--accent);
+	color: var(--text-muted);
 	font-size: 11px;
-	font-weight: 600;
+	font-weight: 400;
 }
 
 .title {

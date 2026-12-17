@@ -34,6 +34,7 @@ const rememberIsOpen = (id: string, isOpen: boolean) => {
 
 interface ISectionProps {
 	title: string;
+	/** Not drawn: a section is named by its title alone. Kept so callers needn't change. */
 	icon?: TIconName;
 	/** The section's fields. */
 	children: ReactNode;
@@ -49,17 +50,10 @@ interface ISectionProps {
 }
 
 /**
- * A panel section that folds: a header (chevron, icon, title, action) over its fields, with a
+ * A panel section that folds: a header (chevron, title, action) over its fields, with a
  * hairline to the next section. Clicking the header folds it; Enter and Space do too.
  */
-export const Section = ({
-	title,
-	icon,
-	children,
-	action,
-	defaultOpen = true,
-	id,
-}: ISectionProps) => {
+export const Section = ({ title, children, action, defaultOpen = true, id }: ISectionProps) => {
 	// Kept with the id it belongs to: the same spot in a panel may show another section next.
 	const [fold, setFold] = useState(() => ({ id, isOpen: readIsOpen(id) ?? defaultOpen }));
 	let isOpen = fold.isOpen;
@@ -93,19 +87,13 @@ export const Section = ({
 						<Icon name="chevronRight" size={12} />
 					</span>
 
-					{icon && (
-						<span className={styles.icon}>
-							<Icon name={icon} size={12} />
-						</span>
-					)}
-
 					<h3 className={styles.title}>{title}</h3>
 				</Collapsible.Trigger>
 
 				{action && <div className={styles.action}>{action}</div>}
 			</header>
 
-			<Collapsible.Panel className={styles.body}>
+			<Collapsible.Panel className={styles.body} data-section-body="">
 				{isTitleFound ? <PanelFilter query="">{children}</PanelFilter> : children}
 			</Collapsible.Panel>
 		</Collapsible.Root>

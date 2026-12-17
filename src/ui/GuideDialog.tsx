@@ -12,7 +12,7 @@ type TChapter = "start" | "draw" | "look" | "animate" | "import" | "export" | "i
 const CHAPTERS: { value: TChapter; label: string }[] = [
 	{ value: "start", label: "Start here" },
 	{ value: "draw", label: "Draw" },
-	{ value: "look", label: "Fill & look" },
+	{ value: "look", label: "Fill and style" },
 	{ value: "animate", label: "Animate" },
 	{ value: "import", label: "Import" },
 	{ value: "export", label: "Export" },
@@ -29,106 +29,105 @@ const Topic = ({ title, children }: { title: string; children: ReactNode }) => (
 
 const StartChapter = () => (
 	<>
-		<Topic title="The idea">
+		<Topic title="Shapes">
 			<p>
-				A <b>shape</b> is points joined by lines, straight or curved. Wherever lines close a loop
-				there's a <b>surface</b>, which can be filled. Everything about a shape (where it is, its
-				colours, its line, each of its points) can change over time with keyframes, and effects make
-				it move by itself.
+				A shape is a set of points joined by straight or curved lines. Where lines close a loop,
+				they form a surface that you can fill. You can animate a shape's position, colors, stroke
+				and individual points with keyframes. Effects add looping motion without keyframes.
 			</p>
 		</Topic>
 
-		<Topic title="Your documents">
+		<Topic title="Documents">
 			<p>
-				Documents are saved in this browser as you work. <b>File → New…</b> lists them, to open,
-				duplicate or delete. Click the status beside the document's name, or{" "}
-				<b>File → Save to file</b>, to get a file you can keep or send. Click the name to rename it.
+				Documents are saved in this browser as you work. <b>File → New…</b> lists them. From there
+				you can open, duplicate or delete a document. To download a file you can back up or share,
+				click <b>Autosaved</b> at the top right or choose <b>File → Save to file</b>. Click the name
+				to rename the document.
 			</p>
 		</Topic>
 
-		<Topic title="Finding things">
+		<Topic title="Search and groups">
 			<p>
-				<Kbd>Ctrl</Kbd> <Kbd>K</Kbd> searches everything that has a name: commands, switches of the
-				view, starters and layers. Type a few letters and press <Kbd>Enter</Kbd>. The layers list
-				and the inspector each have a search box of their own (<Kbd>Ctrl</Kbd> <Kbd>F</Kbd> for the
-				layers): the list keeps the layers of that name, the inspector the settings.
+				<Kbd>Ctrl+K</Kbd> searches commands, view options, templates and layers. Type a few letters
+				and press <Kbd>Enter</Kbd>. The layers list and the inspector each have their own search
+				box. <b>Search layers</b> (<Kbd>Ctrl+F</Kbd>) filters the layers by name.{" "}
+				<b>Search settings</b> filters the inspector.
 			</p>
 
 			<p>
-				<Kbd>Ctrl</Kbd> <Kbd>G</Kbd> makes a <b>group</b> of the selected shapes: one row in the
-				layers that folds, and hides, locks and drags everything in it. A click on the canvas takes
-				the whole group; hold <Kbd>Ctrl</Kbd> to take one shape. <Kbd>Ctrl</Kbd> <Kbd>Shift</Kbd>{" "}
-				<Kbd>G</Kbd> takes the group apart.
-			</p>
-
-			<p>
-				A click takes the top shape. To reach one it covers, hold <Kbd>Alt</Kbd> and click again:
-				each click goes one deeper. <Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the keyboard, and
-				a right-click lists everything under the pointer by name.
-			</p>
-
-			<p>
-				Drag a panel's edge to resize it, and double-click the edge to put it back. The layers and
-				the timeline fold to their top bars with the arrow at the end of each.
+				<Kbd>Ctrl+G</Kbd> groups the selected shapes. A group is one row in the layers list that you
+				can fold. Hiding, locking or dragging it affects every shape inside. Click a grouped shape
+				on the canvas to select the whole group. Hold <Kbd>Ctrl</Kbd> and click to select a single
+				shape. <Kbd>Ctrl+Shift+G</Kbd> ungroups.
 			</p>
 		</Topic>
 
-		<Topic title="The screen">
+		<Topic title="Selecting">
+			<p>
+				A click selects the top shape. To select a shape underneath, hold <Kbd>Alt</Kbd> and click
+				again. Each click goes one shape deeper. <Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the
+				keyboard. Right-click to list every shape under the pointer by name.
+			</p>
+		</Topic>
+
+		<Topic title="Layout">
 			<ul>
 				<li>
-					<b>Left:</b> the tools. The two colour squares under them are the brush: the line and fill
-					colour of what you draw next.
+					The tools are on the left. The two color squares below them are the brush: the stroke and
+					fill color of the next shape you draw.
 				</li>
 
 				<li>
-					<b>Under the menus:</b> the settings of the tool in hand, and snapping at the right end.
+					The options for the active tool are under the menus, with snapping at the right end.
 				</li>
 
 				<li>
-					<b>Right:</b> the layers (every shape, the top one first) and the inspector. With nothing
-					selected the inspector shows the document and the brush; with a shape selected, that
-					shape.
+					The layers (every shape, topmost first) and the inspector are on the right. With nothing
+					selected, the inspector shows the document and the brush. With a shape selected, it shows
+					that shape.
+				</li>
+
+				<li>The timeline is at the bottom. The status bar below it describes the active tool.</li>
+			</ul>
+
+			<p>
+				Drag a panel's edge to resize it. Double-click the edge to reset its size. To fold the
+				layers or the timeline down to its top bar, click the arrow at the end of the bar.
+			</p>
+		</Topic>
+
+		<Topic title="Two modes">
+			<p>
+				The <b>Select</b> tool <Kbd>V</Kbd> works on whole shapes: move, rotate, scale, align and
+				reorder them. Press <Kbd>Tab</Kbd> or double-click a shape to edit its points. In this mode
+				you select points, edges and surfaces. Press <Kbd>Tab</Kbd> again to exit.
+			</p>
+		</Topic>
+
+		<Topic title="Navigating the canvas">
+			<ul>
+				<li>Scroll the wheel to zoom toward the pointer.</li>
+
+				<li>
+					Hold <Kbd>Space</Kbd> and drag to pan. Tap <Kbd>Space</Kbd> to play or pause.
 				</li>
 
 				<li>
-					<b>Bottom:</b> the timeline, and under it a line that says what the tool in hand does.
+					<Kbd>Ctrl+0</Kbd> fits the artboard. <Kbd>Ctrl+1</Kbd> shows it at actual size.
+				</li>
+
+				<li>Right-click the canvas for the commands that apply there.</li>
+
+				<li>
+					<Kbd>?</Kbd> lists every shortcut.
 				</li>
 			</ul>
 		</Topic>
 
-		<Topic title="Two ways of working">
+		<Topic title="Saving and templates">
 			<p>
-				With the <b>Select</b> tool <Kbd>V</Kbd> you work on whole shapes: move, turn and resize
-				them, align them, restack them. Press <Kbd>Tab</Kbd> (or double click a shape) to{" "}
-				<b>edit its points</b>: then you pick points, edges and surfaces. <Kbd>Tab</Kbd> again takes
-				you back.
-			</p>
-		</Topic>
-
-		<Topic title="Getting around">
-			<ul>
-				<li>The wheel zooms towards the pointer.</li>
-
-				<li>
-					Hold <Kbd>Space</Kbd> and drag to pan (a tap on <Kbd>Space</Kbd> plays and pauses).
-				</li>
-
-				<li>
-					<Kbd>Ctrl 0</Kbd> fits the artboard, <Kbd>Ctrl 1</Kbd> shows it at its real size.
-				</li>
-
-				<li>Right click the canvas for the commands that apply there.</li>
-
-				<li>
-					<Kbd>?</Kbd> lists every key.
-				</li>
-			</ul>
-		</Topic>
-
-		<Topic title="Your work">
-			<p>
-				The document is kept in this browser as you work. <b>File → Save to file</b> keeps a copy
-				you can open anywhere; <b>File → New</b> has a blank artboard and finished pieces to take
+				The document is saved in this browser as you work. <b>File → Save to file</b> saves a copy
+				you can open anywhere. <b>File → New…</b> offers a blank artboard and templates you can take
 				apart.
 			</p>
 		</Topic>
@@ -139,80 +138,82 @@ const DrawChapter = () => (
 	<>
 		<Topic title="The pen">
 			<p>
-				<Kbd>P</Kbd>. Click for corners, press and drag for a curve. Click a point or a line that's
-				already there to end on it: that's how lines connect, and a closed loop becomes a surface.{" "}
-				<Kbd>Enter</Kbd> or <Kbd>Esc</Kbd> ends the line in the open. Hold <Kbd>Shift</Kbd> for
-				straight angles, <Kbd>Ctrl</Kbd> to stop it snapping.
+				<Kbd>P</Kbd>. Click to add a corner. Click and drag to add a curve. Click an existing point
+				or line to end on it. This connects the lines, and a closed loop becomes a surface.{" "}
+				<Kbd>Enter</Kbd> or <Kbd>Esc</Kbd> ends the line without connecting it. Hold{" "}
+				<Kbd>Shift</Kbd> to constrain the angle. Hold <Kbd>Ctrl</Kbd> to turn off snapping.
 			</p>
 
 			<p>
-				While you draw you're editing that shape, so the next line joins the same shape. Press{" "}
-				<Kbd>Tab</Kbd> first to start a new one.
+				While you draw, you are editing that shape, so the next line is added to the same shape.
+				Press <Kbd>Tab</Kbd> first to start a new shape.
 			</p>
 		</Topic>
 
-		<Topic title="Other ways to draw">
+		<Topic title="Other drawing tools">
 			<ul>
 				<li>
-					<b>Pencil</b> <Kbd>B</Kbd>: freehand, smoothed into curves.
+					<b>Pencil</b> <Kbd>B</Kbd>: draws freehand and smooths the result into curves.
 				</li>
 
 				<li>
-					<b>Dot</b> <Kbd>D</Kbd>: single dots, or a row of them along a drag.
+					<b>Dot</b> <Kbd>D</Kbd>: click for a single dot, or drag for a row of dots.
 				</li>
 
 				<li>
 					<b>Rectangle</b> <Kbd>R</Kbd>, <b>Ellipse</b> <Kbd>O</Kbd>, <b>Polygon</b> <Kbd>Y</Kbd>,{" "}
-					<b>Star</b> <Kbd>S</Kbd>, <b>Grid</b> <Kbd>M</Kbd>: drag one out. <Kbd>Shift</Kbd> keeps
-					it even, <Kbd>Alt</Kbd> draws from the middle. Corners, spokes, rows and columns are in
-					the bar under the menus.
+					<b>Star</b> <Kbd>S</Kbd>, <b>Grid</b> <Kbd>M</Kbd>: drag to draw. Hold <Kbd>Shift</Kbd>{" "}
+					for equal width and height. Hold <Kbd>Alt</Kbd> to draw from the center. Set corners,
+					spokes, rows and columns in the bar under the menus.
 				</li>
 			</ul>
 		</Topic>
 
 		<Topic title="Text">
 			<p>
-				<Kbd>T</Kbd>, then click where it should go. Type, choose a font (five come with the app, or
-				use a TTF, OTF or WOFF file of your own), a size and a colour. The text is placed as shapes
-				made of the font's outlines, one per letter unless you say otherwise.
+				<Kbd>T</Kbd>, then click where the text should go. Type the text, then choose a font, a size
+				and a color. The app includes five fonts, and you can load your own TTF, OTF or WOFF file.
+				The text is placed as outline shapes, one per letter by default.
 			</p>
 
 			<p>
-				From then on a letter is a shape like any other: fill it, bend its points, give it effects
-				and keyframes. The words can't be retyped afterwards, so place them again to change them.
+				Each letter is then a regular shape. You can fill it, edit its points, and add effects and
+				keyframes. Placed text can't be retyped. To change the wording, place the text again.
 			</p>
 		</Topic>
 
 		<Topic title="Editing points">
 			<p>
-				<Kbd>Tab</Kbd> on a selected shape, or the <b>Edit points</b> tool <Kbd>A</Kbd>.
+				Press <Kbd>Tab</Kbd> with a shape selected, or use the <b>Edit points</b> tool <Kbd>A</Kbd>.
 			</p>
 
 			<ul>
-				<li>Drag points and edges. Drop a point on another to join them.</li>
+				<li>Drag points and edges to move them. Drop a point on another point to join them.</li>
 
 				<li>
-					<Kbd>Alt</Kbd>-drag an edge to bend it. Double click an edge for a new point, a point to
-					smooth it.
+					<Kbd>Alt</Kbd>-drag an edge to bend it. Double-click an edge to add a point. Double-click
+					a point to smooth it.
 				</li>
 
 				<li>
-					<Kbd>F</Kbd> connects two picked points with a line, <Kbd>U</Kbd> cuts the picked edges in
-					half, <Kbd>X</Kbd> removes points but keeps the line, <Kbd>W</Kbd> welds points that
-					touch.
+					<Kbd>F</Kbd> connects two selected points with a line (<b>Connect points</b>).{" "}
+					<Kbd>U</Kbd> splits the selected edges in half (<b>Subdivide</b>). <Kbd>X</Kbd> removes
+					the selected points and keeps the line (<b>Dissolve points</b>). <Kbd>W</Kbd> merges
+					points that touch (<b>Weld points</b>).
 				</li>
 
 				<li>
-					<Kbd>Ctrl A</Kbd> picks everything, <Kbd>Ctrl I</Kbd> the opposite of what's picked,{" "}
-					<Kbd>Ctrl L</Kbd> everything connected to it.
+					<Kbd>Ctrl+A</Kbd> selects all. <Kbd>Ctrl+I</Kbd> inverts the selection. <Kbd>Ctrl+L</Kbd>{" "}
+					runs <b>Select connected</b>, which selects everything joined to the selection.
 				</li>
 			</ul>
 		</Topic>
 
 		<Topic title="Snapping">
 			<p>
-				The magnet (in the bar under the menus) snaps to points and lines; the grid button snaps to
-				a grid whose size is beside it. Small grids are how icons get crisp, even spacing.
+				In the bar under the menus, the magnet button snaps to points and lines. The grid button
+				turns on <b>Snap to grid</b>, and the field next to it sets the grid size. A small grid
+				gives icons crisp, even spacing.
 			</p>
 		</Topic>
 	</>
@@ -223,13 +224,13 @@ const LookChapter = () => (
 		<Topic title="Filling surfaces">
 			<ul>
 				<li>
-					<b>Fill surfaces</b> tool <Kbd>G</Kbd>: click a surface to pour the brush's fill into it,
-					drag across several. <Kbd>Shift</Kbd> empties one.
+					<b>Fill surfaces</b> tool <Kbd>G</Kbd>: click a surface to apply the brush's fill, or drag
+					across several. <Kbd>Shift</Kbd>-click removes a fill.
 				</li>
 
 				<li>
-					Or edit the shape's points, click a surface, and set its fill in the inspector: a colour,
-					a gradient, halftone dots or a hatch.
+					Or edit the shape's points, click a surface, and set its fill in the inspector: a color, a
+					gradient, halftone dots or a hatch.
 				</li>
 
 				<li>
@@ -238,47 +239,47 @@ const LookChapter = () => (
 				</li>
 
 				<li>
-					<b>Facets</b> shades each surface a little differently, as if lit from one side: a flat
-					drawing reads as cut and folded.
+					<b>Facets</b> shades each surface slightly differently, as if lit from one side. This
+					makes a flat drawing look cut and folded.
 				</li>
 			</ul>
 		</Topic>
 
-		<Topic title="Lines">
+		<Topic title="Strokes">
 			<p>
-				<b>Stroke</b> has the width, the ends and corners, dashes, and <b>trim</b>: only the part of
-				the line between the two trims is drawn, which is how a line draws itself on when you
-				keyframe them. One edge can have a colour and width of its own (edit points, click the
-				edge).
+				<b>Stroke</b> sets the width, caps, corners, dashes and <b>trim</b>. Trim draws only the
+				part of the line between its start and end values. Keyframe the trim to make a line draw
+				itself. A single edge can have its own color and width: edit the points, then click the
+				edge.
 			</p>
 		</Topic>
 
-		<Topic title="The rest of the look">
+		<Topic title="Other style settings">
 			<ul>
 				<li>
-					<b>Glow</b>: a soft light around the shape, in its own colours or one you choose.
+					<b>Glow</b> adds a soft light around the shape, in the shape's colors or one you choose.
 				</li>
 
 				<li>
-					<b>Dots</b>: a dot on every point, on line ends, or on the points you mark.
+					<b>Dots</b> puts a dot on every point, on line ends, or on the points you mark.
 				</li>
 
 				<li>
-					<b>Symmetry</b>: mirrors the shape, or repeats it around its origin. Move the origin to
-					move the mirror.
+					<b>Symmetry</b> mirrors the shape, or repeats it around its origin. Move the origin to
+					move the mirror axis.
 				</li>
 
 				<li>
-					<b>Appearance</b>: opacity, how it blends with what's under it, and a hue shift for all
-					its colours at once.
+					<b>Appearance</b> has opacity, blend mode, and a hue shift that applies to all of the
+					shape's colors.
 				</li>
 			</ul>
 		</Topic>
 
 		<Topic title="The brush">
 			<p>
-				With nothing selected, the inspector shows the brush: what the next shape will look like.
-				The <b>Eyedropper</b> <Kbd>I</Kbd> loads a shape's look into it.
+				With nothing selected, the inspector shows the brush. The brush is the style of the next
+				shape you draw. The <b>Eyedropper</b> <Kbd>I</Kbd> copies a shape's style to the brush.
 			</p>
 		</Topic>
 	</>
@@ -288,65 +289,67 @@ const AnimateChapter = () => (
 	<>
 		<Topic title="The loop">
 			<p>
-				Every document is one loop. Its <b>Length</b> and <b>FPS</b> (frames a second) are at the
-				right end of the timeline's bar. <Kbd>Space</Kbd> plays it. In the editor it plays as
-				smoothly as your screen allows; the film button plays it frame by frame instead, which is
-				what a sprite sheet will look like. GIF and video exports choose their own frame rate.
+				Every document is one loop. Set its <b>Length</b> and <b>FPS</b> (frames per second) at the
+				right end of the timeline's bar. <Kbd>Space</Kbd> plays the loop. Playback in the editor is
+				as smooth as your screen allows. Turn on <b>Play in whole frames</b> (the film button) to
+				preview the loop the way a sprite sheet shows it. GIF and video exports set their own frame
+				rate.
 			</p>
 		</Topic>
 
-		<Topic title="Effects: movement with no keyframes">
+		<Topic title="Effects">
 			<p>
-				At the bottom of the inspector, <b>Effects</b> adds movement that loops by itself: pulse,
-				breathe, spin, sway, float, wiggle, wave, flowing dashes, a line that draws itself on, a hue
-				cycle and more. Each goes round a whole number of times per loop, so the loop never jumps.
+				<b>Effects</b>, at the bottom of the inspector, adds motion that loops automatically: pulse,
+				breathe, spin, sway, float, wiggle, wave, flowing dashes, a line that draws itself, a hue
+				cycle and more. Each effect repeats a whole number of times per loop, so the loop is
+				seamless.
 			</p>
 		</Topic>
 
 		<Topic title="Keyframes">
 			<ol>
-				<li>Select a shape and put the playhead where the change should start.</li>
+				<li>Select a shape and move the playhead to where the change should start.</li>
 
 				<li>
-					Press <Kbd>K</Kbd> (position, rotation and scale), or click the diamond beside any
-					property in the inspector.
+					Press <Kbd>K</Kbd> to keyframe position, rotation and scale, or click the diamond next to
+					any property in the inspector.
 				</li>
 
 				<li>
-					Move the playhead, then change the shape. A property that has keyframes gets a new one
-					whenever you change it.
+					Move the playhead, then change the shape. A property that already has keyframes gets a new
+					one each time you change it.
 				</li>
 			</ol>
 
 			<p>
-				The red dot in the timeline is <b>Auto-key</b>: with it on, every change sets a keyframe,
-				whether the property had any or not.
+				The red dot in the timeline is <b>Auto-key</b>. When it is on, every change adds a keyframe,
+				even for a property that has none yet.
 			</p>
 		</Topic>
 
-		<Topic title="Moving points">
+		<Topic title="Animating points">
 			<p>
-				Points have keyframes too. Edit a shape's points, press <Kbd>K</Kbd> to keyframe where they
-				are, move the playhead, and drag them somewhere else: the shape changes form in between.
+				Points have keyframes too. Edit a shape's points and press <Kbd>K</Kbd> to keyframe their
+				positions. Move the playhead, then drag the points. The shape morphs between the keyframes.
 			</p>
 		</Topic>
 
 		<Topic title="The timeline">
 			<ul>
-				<li>Click or drag on a lane to move the playhead.</li>
+				<li>Click or drag on a track to move the playhead.</li>
 
 				<li>
-					Click a diamond to pick it (<Kbd>Shift</Kbd> adds), drag to move it in time,{" "}
-					<Kbd>Delete</Kbd> removes it.
+					Click a keyframe to select it (<Kbd>Shift</Kbd>-click adds to the selection). Drag it to
+					move it in time. <Kbd>Delete</Kbd> removes it.
 				</li>
 
 				<li>
-					<b>Ease</b> sets how the picked keyframes get to the next ones: evenly, gently, with a
-					bounce, or not at all until the next one.
+					<b>Ease</b> sets how the selected keyframes move to the next ones: at a constant speed,
+					with a smooth start and stop, with a bounce, or with a hold until the next keyframe.
 				</li>
 
 				<li>
-					<Kbd>,</Kbd> and <Kbd>.</Kbd> step a frame back and forward.
+					<Kbd>,</Kbd> and <Kbd>.</Kbd> step one frame back and forward.
 				</li>
 			</ul>
 		</Topic>
@@ -355,60 +358,60 @@ const AnimateChapter = () => (
 
 const ImportChapter = () => (
 	<>
-		<Topic title="How">
+		<Topic title="How to import">
 			<p>
-				<b>File → Import SVGs or pictures…</b>, or drop the files on the canvas.
+				Choose <b>File → Import…</b>, or drop files on the canvas.
 			</p>
 
 			<p>
-				Or paste: copy an SVG file, a picture, a screenshot, or SVG code (from a file, or out of a
-				web page's HTML) and press <Kbd>Ctrl</Kbd> <Kbd>V</Kbd> on the canvas.{" "}
-				<b>File → Paste SVG code…</b> is a box for the same code. Copying shapes here puts them on
-				the clipboard as SVG too, to paste into anything else that draws.
+				You can also paste. Copy an SVG file, an image, a screenshot or SVG code (from a file or a
+				web page's HTML), then press <Kbd>Ctrl+V</Kbd> on the canvas. <b>File → Paste SVG code…</b>{" "}
+				opens a text box for the same code. Shapes you copy here are also put on the clipboard as
+				SVG, so you can paste them into other apps.
 			</p>
 		</Topic>
 
 		<Topic title="SVG">
 			<p>
-				Every path, rectangle, circle, line and polygon of the file becomes a shape of its own, with
-				its fill, its line and its place, fitted onto the artboard. They're ordinary shapes from
-				then on: edit their points, restyle them, give them effects and keyframes.
+				Each path, rectangle, circle, line and polygon in the file becomes its own shape. It keeps
+				its fill, stroke and position, and the artwork is scaled to fit the artboard. Imported
+				shapes are regular shapes: edit their points, restyle them, and add effects and keyframes.
 			</p>
 
 			<ul>
-				<li>Shapes are named after the ids in the file, where it has them.</li>
+				<li>Shapes are named after the ids in the file, if it has any.</li>
 
-				<li>Holes stay holes: a ring is one shape whose middle surface is left empty.</li>
+				<li>Holes are preserved. A ring is one shape whose inner surface has no fill.</li>
 
 				<li>
-					An icon is often one path with several pieces. <b>Object → Split into parts</b> makes each
-					piece a shape of its own, so they can move one by one.
+					An icon is often a single path made of several parts. <b>Object → Split shape</b> makes
+					each part its own shape, so you can move them separately.
 				</li>
 
 				<li>
-					Text and pictures inside an SVG are left out (you're told how many). Turn text into
-					outlines where the SVG was made, and it comes in as shapes.
+					Text and images inside an SVG are skipped, and a message says how many. Convert text to
+					outlines in the app that made the SVG, and it imports as shapes.
 				</li>
 
-				<li>Icons that draw in "the current colour" take the brush's line colour.</li>
+				<li>Icons that use currentColor get the brush's stroke color.</li>
 			</ul>
 		</Topic>
 
-		<Topic title="Pictures">
+		<Topic title="Images">
 			<p>
-				A PNG, JPEG, WebP or GIF becomes one shape that carries the picture. Move, turn, resize and
-				fade it like any other; it can have a glow, effects and keyframes too. It has no lines to
-				edit.
+				A PNG, JPEG, WebP or GIF becomes one shape that holds the image. You can move, rotate, scale
+				and fade it like any other shape, and give it a glow, effects and keyframes. It has no lines
+				to edit.
 			</p>
 
 			<p>
-				To trace over one: lower its opacity in the inspector, lock it in the layers so it can't be
-				picked by accident, and draw on top with the pen.
+				To trace an image, lower its opacity in the inspector and lock it in the layers so you can't
+				select it by accident. Then draw over it with the pen.
 			</p>
 
 			<p>
-				Pictures travel inside the document. Large ones are made smaller on the way in so the
-				document stays light enough for the browser to keep.
+				Images are stored inside the document. Large images are scaled down on import so the
+				document stays small enough to save in the browser.
 			</p>
 		</Topic>
 	</>
@@ -419,52 +422,52 @@ const ExportChapter = () => (
 		<Topic title="File → Export">
 			<ul>
 				<li>
-					<b>PNG</b> and <b>SVG</b>: the frame at the playhead. SVG stays sharp at any size and
-					opens in other drawing tools.
+					<b>PNG</b> and <b>SVG</b> export the frame at the playhead. SVG stays sharp at any size
+					and opens in other drawing tools.
 				</li>
 
 				<li>
-					<b>GIF</b>: the whole loop, plays anywhere. At most 50 frames a second, and large.
+					<b>GIF</b> exports the whole loop. It plays anywhere, but files are large. Up to 50 fps.
 				</li>
 
 				<li>
-					<b>Video</b>: the whole loop as a film, up to 60 frames a second. The smoothest, and far
-					smaller than a GIF.
+					<b>Video</b> exports the whole loop, up to 60 fps. The smoothest option, and much smaller
+					than a GIF.
 				</li>
 
 				<li>
-					<b>Animated SVG</b>: the whole loop as vectors that play by themselves in a browser.
+					<b>Animated SVG</b> exports the whole loop as vectors that play on their own in a browser.
 				</li>
 
 				<li>
-					<b>Sprite sheet</b>: every frame side by side in one PNG, for game engines.
+					<b>Sprite sheet</b> puts every frame side by side in one PNG, for game engines.
 				</li>
 			</ul>
 
 			<p>
-				<b>Scale</b> multiplies the artboard's size for the formats made of pixels: a 64 × 64 sprite
-				at 8× is 512 × 512. <b>Frame rate</b> is how many frames a second a GIF or a video gets,
-				whatever the document's own FPS.
+				<b>Scale</b> multiplies the artboard size for pixel formats. A 64 × 64 sprite at 8× is 512 ×
+				512. <b>Frame rate</b> sets the fps of a GIF or video, independent of the document's FPS.
 			</p>
 
 			<p>
-				Only what's on the artboard is exported. <b>View → Crop to the artboard</b> shows the canvas
-				that way too.
+				Only what is on the artboard is exported. <b>View → Crop to artboard</b> shows the canvas
+				the same way.
 			</p>
 		</Topic>
 
-		<Topic title="A see-through background">
+		<Topic title="Transparent background">
 			<p>
-				With nothing selected, the inspector's <b>Background</b> has <b>See-through</b>. PNG, SVG
-				and sprite sheets keep soft edges; a GIF's edges are hard, so glows are cut off.
+				With nothing selected, turn on <b>Transparent</b> in the inspector's <b>Background</b>{" "}
+				section. PNG, SVG and sprite sheets keep soft edges. A GIF has hard edges, so glows are cut
+				off.
 			</p>
 		</Topic>
 
 		<Topic title="Smaller, smoother files">
 			<p>
-				GIFs and sprite sheets grow with the artboard's size, the scale, the loop's length and the
-				frame rate. A short loop at a higher rate usually looks better than a long one at a low
-				rate. For a long or busy loop, video is the one to pick.
+				GIFs and sprite sheets grow with the artboard size, the scale, the loop length and the frame
+				rate. A short loop at a high frame rate usually looks better than a long loop at a low one.
+				For a long or detailed loop, export a video.
 			</p>
 		</Topic>
 	</>
@@ -474,62 +477,64 @@ const IconChapter = () => (
 	<>
 		<Topic title="1. An artboard the icon's size">
 			<p>
-				<b>File → New → Blank</b>. With nothing selected, the inspector's <b>Artboard</b> has
-				presets: 64 or 128 suits an icon. Turn on <b>See-through</b> under <b>Background</b>.
+				Choose <b>File → New… → Blank</b>. With nothing selected, the inspector's <b>Artboard</b>{" "}
+				section has size presets. 64 or 128 suits an icon. Turn on <b>Transparent</b> under{" "}
+				<b>Background</b>.
 			</p>
 		</Topic>
 
 		<Topic title="2. Something to start from">
 			<p>
-				Have the icon as an SVG? Import it and it's already shapes. Only have a picture of it?
-				Import that, lower its opacity, lock it, and trace over it.
+				If you have the icon as an SVG, import it. It arrives as editable shapes. If you only have
+				an image of it, import the image, lower its opacity, lock it, and trace over it.
 			</p>
 		</Topic>
 
 		<Topic title="3. A grid to draw on">
 			<p>
 				In the bar under the menus, turn on the grid button and set <b>Grid</b> to an eighth or a
-				sixteenth of the artboard. Points now land on it, so spacing comes out even.
+				sixteenth of the artboard. Points snap to the grid, which keeps spacing even.
 			</p>
 		</Topic>
 
 		<Topic title="4. The brush">
 			<p>
-				With nothing selected, set the brush's <b>Stroke</b>: a width around a twelfth of the
-				artboard, round ends and corners for a friendly icon, square for a technical one. Turn its
-				glow off for a clean icon.
+				With nothing selected, set the brush's <b>Stroke</b>. Use a width of about a twelfth of the
+				artboard. Round caps and corners look friendly, square ones look technical. Turn off the
+				brush's glow for a clean icon.
 			</p>
 		</Topic>
 
 		<Topic title="5. Draw it">
 			<p>
-				Rectangles <Kbd>R</Kbd> and ellipses <Kbd>O</Kbd> for the big forms, the pen <Kbd>P</Kbd>{" "}
-				for the rest. End lines on points that are already there so the outline closes. Fill what
-				should be solid with <Kbd>G</Kbd>.
+				Use rectangles <Kbd>R</Kbd> and ellipses <Kbd>O</Kbd> for the large forms and the pen{" "}
+				<Kbd>P</Kbd> for the rest. End lines on existing points so the outline closes. Fill the
+				solid areas with <Kbd>G</Kbd>.
 			</p>
 		</Topic>
 
-		<Topic title="6. Make it move">
+		<Topic title="6. Animate it">
 			<ul>
 				<li>
-					A line that draws itself: select the shape, <b>Effects → Draw on</b>.
+					A line that draws itself: select the shape and add <b>Effects → Draw on</b>.
 				</li>
 
 				<li>
-					A part that turns or bobs: <b>Spin</b>, <b>Sway</b> or <b>Float</b>. Move the shape's
-					origin to choose what it turns around.
+					A part that rotates or bobs: add <b>Spin</b>, <b>Sway</b> or <b>Float</b>. Move the
+					shape's origin to set the point it rotates around.
 				</li>
 
 				<li>
-					Something exact, like a tick that pops in: keyframe its scale from 0 to 100% and pick the
-					ease that overshoots.
+					Precise motion, such as a check mark that pops in: keyframe its scale from 0 to 100% and
+					choose the ease that overshoots.
 				</li>
 			</ul>
 		</Topic>
 
 		<Topic title="7. Export">
 			<p>
-				<b>SVG</b> for the still icon, <b>Animated SVG</b> or <b>GIF</b> for the moving one.
+				Export <b>SVG</b> for the still icon, and <b>Animated SVG</b> or <b>GIF</b> for the animated
+				one.
 			</p>
 		</Topic>
 	</>

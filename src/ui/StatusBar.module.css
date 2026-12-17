@@ -4,8 +4,8 @@
 	gap: 14px;
 	height: 26px;
 	min-width: 0;
-	padding: 0 4px 0 10px;
-	border-top: 1px solid var(--border);
+	padding: 0 10px;
+	border-top: 1px solid var(--divider);
 	background: var(--panel-header);
 	color: var(--text-muted);
 	font-size: 11px;
@@ -20,17 +20,12 @@
 }
 
 .mode {
-	padding: 0 5px;
-	border-radius: var(--radius-sm);
-	background: var(--accent-soft);
-	color: var(--accent);
+	color: var(--text);
 	font-size: 11px;
-	line-height: 15px;
 	font-weight: 600;
 }
 
 .mode[data-editing] {
-	background: var(--amber-soft);
 	color: var(--amber);
 }
 
@@ -38,7 +33,7 @@
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	color: var(--text-faint);
+	color: var(--text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -48,11 +43,10 @@
 	flex: none;
 	align-items: center;
 	gap: 6px;
-	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
 }
 
 .sizeLabel {
 	font-size: 11px;
-	font-weight: 600;
+	font-weight: 400;
 }

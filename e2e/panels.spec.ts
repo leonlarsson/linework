@@ -27,7 +27,7 @@ test("nothing in the side panel runs past its edge, at any width", async ({ page
 
 test("panels resize by their edges and remember it", async ({ page }) => {
 	await openEditor(page);
-	const edge = page.getByRole("separator", { name: "Resize the side panel" });
+	const edge = page.getByRole("separator", { name: "Resize side panel" });
 	const box = await edge.boundingBox();
 	if (!box) {
 		throw new Error("no edge to drag");
@@ -47,15 +47,15 @@ test("panels resize by their edges and remember it", async ({ page }) => {
 	await page.keyboard.press("ArrowLeft");
 	expect(await read(page, (s) => s.preferences.sidePanelWidth)).toBe(304);
 
-	await page.getByRole("button", { name: "Fold the timeline to this bar" }).click();
-	await expect(page.getByRole("separator", { name: "Resize the timeline" })).toHaveCount(0);
+	await page.getByRole("button", { name: "Collapse timeline" }).click();
+	await expect(page.getByRole("separator", { name: "Resize timeline" })).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Play" }).first()).toBeVisible();
-	await page.getByRole("button", { name: "Unfold the timeline" }).click();
+	await page.getByRole("button", { name: "Expand timeline" }).click();
 
-	await page.getByRole("button", { name: "Fold the layers" }).click();
-	await expect(page.getByLabel("Search the layers")).toHaveCount(0);
-	await page.getByRole("button", { name: "Unfold the layers" }).click();
-	await expect(page.getByLabel("Search the layers")).toBeVisible();
+	await page.getByRole("button", { name: "Collapse layers" }).click();
+	await expect(page.getByLabel("Search layers")).toHaveCount(0);
+	await page.getByRole("button", { name: "Expand layers" }).click();
+	await expect(page.getByLabel("Search layers")).toBeVisible();
 });
 
 test("the layers are searched by name", async ({ page }) => {
@@ -69,14 +69,14 @@ test("the layers are searched by name", async ({ page }) => {
 	expect(await page.locator("[data-layer-row]").count()).toBeLessThan(80);
 
 	await page.keyboard.press("Control+f");
-	await expect(page.getByLabel("Search the layers")).toBeFocused();
+	await expect(page.getByLabel("Search layers")).toBeFocused();
 	await page.keyboard.type("lantern");
 	await expect(page.getByText(`${named} of ${total}`)).toBeVisible();
-	await page.getByRole("button", { name: "Select every layer found" }).click();
+	await page.getByRole("button", { name: "Select matching layers" }).click();
 	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(named);
 
-	await page.getByLabel("Search the layers").press("Escape");
-	await expect(page.getByLabel("Search the layers")).toHaveValue("");
+	await page.getByLabel("Search layers").press("Escape");
+	await expect(page.getByLabel("Search layers")).toHaveValue("");
 });
 
 test("the inspector is searched by section and by setting", async ({ page }) => {
@@ -86,16 +86,16 @@ test("the inspector is searched by section and by setting", async ({ page }) => 
 		s.select({ ...s.selection, shapeIds: shape ? [shape.id] : [] });
 	});
 	const inspector = page.locator("aside");
-	await page.getByLabel("Search the settings").fill("glow");
+	await page.getByLabel("Search settings").fill("glow");
 	await expect(inspector.getByText("Radius", { exact: true })).toBeVisible();
 	await expect(inspector.getByText("Rotation", { exact: true })).toBeHidden();
 
-	await page.getByLabel("Search the settings").fill("rotation");
+	await page.getByLabel("Search settings").fill("rotation");
 	await expect(inspector.getByText("Rotation", { exact: true })).toBeVisible();
 	await expect(inspector.getByText("Position", { exact: true })).toBeHidden();
 
-	await page.getByLabel("Search the settings").fill("zzzz");
-	await expect(page.getByText("No setting is called that.")).toBeVisible();
+	await page.getByLabel("Search settings").fill("zzzz");
+	await expect(page.getByText("No matching settings.")).toBeVisible();
 });
 
 test("the command palette runs commands and finds layers", async ({ page }) => {
@@ -128,12 +128,12 @@ test("a first visit is asked what to make, and the save status follows the work"
 	await openEditor(page, "/", true);
 	const screen = page.getByRole("dialog");
 	await expect(screen).toContainText("Templates");
-	await expect(page.getByRole("button", { name: /Generate with AI/ })).toBeDisabled();
 	// Behind the open screen, so not reachable by role.
 	await expect(page.locator("button", { hasText: /^Saved$/ })).toBeVisible();
 
 	// A starter that needs no saving is replaced without a question.
 	await screen.getByRole("button", { name: /Wide/ }).click();
+	await screen.getByRole("button", { name: "Create" }).click();
 	await expect(screen).toBeHidden();
 	expect(await read(page, (s) => [s.doc.width, s.doc.height, s.doc.shapes.length])).toEqual([
 		1280, 720, 0,
@@ -157,14 +157,15 @@ test("several documents are kept: starting another loses nothing", async ({ page
 	await openEditor(page, "/", true);
 	const screen = page.getByRole("dialog");
 	// A starter that was only looked at leaves nothing behind.
-	await expect(screen).not.toContainText("Recent");
+	await expect(screen).toContainText("No recent documents");
 	await screen.getByRole("button", { name: /Square/ }).click();
+	await screen.getByRole("button", { name: "Create" }).click();
 	await expect(screen).toBeHidden();
 
 	// Named from the top bar, and changed: it's kept.
 	await page.getByRole("button", { name: "Untitled" }).click();
-	await page.getByLabel("The document's name").fill("First");
-	await page.getByLabel("The document's name").press("Enter");
+	await page.getByLabel("Document name").fill("First");
+	await page.getByLabel("Document name").press("Enter");
 	await expect.poll(() => read(page, (s) => s.doc.name)).toBe("First");
 	const firstId = await read(page, (s) => s.doc.id);
 
@@ -172,6 +173,7 @@ test("several documents are kept: starting another loses nothing", async ({ page
 	await act(page, (s) => s.setDialog("new"));
 	await expect(screen).toContainText("First");
 	await screen.getByRole("button", { name: /Wide/ }).click();
+	await screen.getByRole("button", { name: "Create" }).click();
 	await expect(screen).toBeHidden();
 	await act(page, (s) =>
 		s.commit((doc) => {
@@ -198,7 +200,7 @@ test("several documents are kept: starting another loses nothing", async ({ page
 	await screen.getByRole("button", { name: "Duplicate Second" }).click();
 	await expect(screen).toContainText("Second copy");
 	await screen.getByRole("button", { name: "Delete Second copy" }).click();
-	await page.getByRole("button", { name: "Delete it" }).click();
+	await page.getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(screen).not.toContainText("Second copy");
 	await expect(screen).toContainText("Second");
 });

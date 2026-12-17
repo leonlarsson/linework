@@ -651,10 +651,7 @@ export const splitShapes = () => {
 		}
 	});
 	state.select({ ...NO_SELECTION, shapeIds: madeIds });
-	notify(
-		`Split into ${madeIds.length} shapes`,
-		"One for each part that no line joined to the rest.",
-	);
+	notify(`Split into ${madeIds.length} shapes`, "One for each unconnected part.");
 };
 
 // ---------------------------------------------------------------- points, edges, surfaces
@@ -709,10 +706,7 @@ export const dissolveSelection = () => {
 		{ changesSurfaces: true },
 	);
 	if (count === 0) {
-		notify(
-			"Nothing to dissolve",
-			"Only points in the middle of a line, where two edges meet, can go.",
-		);
+		notify("Nothing to dissolve", "Only points with exactly two edges can be dissolved.");
 	}
 };
 
@@ -868,7 +862,7 @@ export const shadeSelectionAsFacets = (color?: string) => {
 	}
 	state.endCoalescing();
 	if (shapes.every((shape) => topologyOf(shape).surfaces.length === 0)) {
-		notify("No surfaces to shade", "Close a loop of lines first: surfaces are what lines enclose.");
+		notify("No surfaces to shade", "Close a loop of lines to make a surface first.");
 	}
 };
 
@@ -1188,10 +1182,7 @@ export const keyPoints = () => {
 			}
 		}
 	});
-	notify(
-		"Keyframed the points here",
-		"Move the playhead, move the points, and they'll travel between the two.",
-	);
+	notify("Added point keyframes", "Move the playhead, then the points, to animate between them.");
 };
 
 export const deleteSelectedKeys = () => {

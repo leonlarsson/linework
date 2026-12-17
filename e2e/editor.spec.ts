@@ -50,7 +50,7 @@ test("the pen draws lines, a closed loop is a surface, and the bucket fills it",
 test("tool keys work again after a menu was used", async ({ page }) => {
 	await openEditor(page);
 	await page.getByRole("menuitem", { name: "Select" }).click();
-	await page.getByRole("menuitem", { name: /^All/ }).click();
+	await page.getByRole("menuitem", { name: /^Select all(?! surfaces)/ }).click();
 	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(
 		await read(page, (s) => s.doc.shapes.length),
 	);
@@ -184,7 +184,7 @@ test("cropping to the artboard leaves out what's off it", async ({ page }) => {
 		});
 	await page.waitForTimeout(200);
 	expect(await cornerColor()).toEqual([255, 0, 0]);
-	await page.getByRole("button", { name: /Crop to the artboard/ }).click();
+	await page.getByRole("button", { name: /Crop to artboard/ }).click();
 	await page.waitForTimeout(200);
 	expect(await read(page, (s) => s.preferences.cropsToArtboard)).toBe(true);
 	expect(await cornerColor()).not.toEqual([255, 0, 0]);

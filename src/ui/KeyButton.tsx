@@ -27,16 +27,17 @@ export const KeyButton = ({ shapeIds, property, name }: IKeyButtonProps) => {
 	});
 	const label =
 		state === "onKey"
-			? `Remove the ${name} keyframe here`
+			? `Remove ${name} keyframe`
 			: state === "animated"
-				? `Add a ${name} keyframe here`
-				: `Animate ${name}: set a keyframe here`;
+				? `Add ${name} keyframe`
+				: `Animate ${name}`;
 	return (
 		<IconButton
 			icon={state === "onKey" ? "keyframeFilled" : "keyframe"}
 			label={label}
 			size="sm"
 			tone="amber"
+			isBare
 			isActive={state !== "none"}
 			onClick={() => {
 				for (const id of shapeIds) {

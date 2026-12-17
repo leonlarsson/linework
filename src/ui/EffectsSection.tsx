@@ -4,6 +4,7 @@ import { changeShapes } from "#/editor/change";
 
 import {
 	Hint,
+	Icon,
 	IconButton,
 	Menu,
 	MenuItem,
@@ -40,12 +41,12 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 	return (
 		<Section
 			title="Effects"
-			icon="sparkles"
+			icon="repeat"
 			id="shape-effects"
 			action={
 				<Menu>
-					<MenuTrigger iconOnly label="Add an effect" tooltip="Add an effect">
-						+
+					<MenuTrigger iconOnly chevron={false} label="Add effect" tooltip="Add effect">
+						<Icon name="plus" size={14} />
 					</MenuTrigger>
 
 					<MenuPopup align="end">
@@ -65,12 +66,7 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 				</Menu>
 			}
 		>
-			{shape.effects.length === 0 && (
-				<Hint>
-					Effects move a shape by themselves, round and round: pulse, spin, wiggle, draw on. They
-					always loop seamlessly. Add one with the + above.
-				</Hint>
-			)}
+			{shape.effects.length === 0 && <Hint>No effects.</Hint>}
 
 			{shape.effects.map((effect, index) => {
 				const info = effectInfo(effect.kind);
@@ -124,7 +120,7 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 						/>
 
 						<NumberField
-							label="Times per loop"
+							label="Repeats"
 							value={effect.cycleCount}
 							min={1}
 							max={64}
@@ -141,7 +137,7 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 						/>
 
 						<SliderField
-							label="Starts at"
+							label="Offset"
 							value={Math.round(effect.phase * 100)}
 							min={0}
 							max={100}
@@ -180,7 +176,7 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 
 						{info.hasWaveLength && (
 							<SliderField
-								label="Wave length"
+								label="Wavelength"
 								value={effect.waveLength}
 								min={4}
 								max={600}
@@ -198,9 +194,7 @@ export const EffectsSection = ({ shape, shapeIds }: IEffectsSectionProps) => {
 						)}
 
 						{effect.kind === "flow" && shape.stroke.dashLength === 0 && (
-							<Hint tone="warning">
-								Nothing to see yet: give the stroke a dash length, and the dashes will march.
-							</Hint>
+							<Hint tone="warning">Flow needs a dashed stroke. Set a dash length first.</Hint>
 						)}
 					</div>
 				);

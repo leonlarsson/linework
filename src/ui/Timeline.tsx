@@ -175,13 +175,28 @@ const KeyMark = ({ mark, ruler }: IKeyMarkProps) => {
 
 // ---------------------------------------------------------------- the ruler and the playhead
 
+/**
+ * How many frames apart the ruler's numbers are: a step an animator counts in (a quarter, a
+ * half or a whole second, then round numbers of seconds), the smallest that leaves room for
+ * the numbers.
+ */
+const labelStepOf = (frameCount: number, framesPerSecond: number) => {
+	const steps = [0.25, 0.5, 1, 2, 5, 10, 15, 30, 60]
+		.map((seconds) => seconds * framesPerSecond)
+		.filter((frames) => Number.isInteger(frames) && frames >= 1);
+	return steps.find((frames) => frameCount / frames <= 12) ?? steps[steps.length - 1] ?? 1;
+};
+
 const Ruler = () => {
 	const duration = useEditor((s) => s.doc.animation.duration);
 	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
 	const frameCount = Math.max(Math.round(duration * framesPerSecond), 1);
-	// About a hundred ticks at most, however long the loop.
-	const step = Math.max(Math.ceil(frameCount / 100), 1);
-	const labelEvery = step * Math.max(Math.round(frameCount / step / 8), 1);
+	const labelEvery = labelStepOf(frameCount, framesPerSecond);
+	// About a hundred ticks at most, however long the loop, on a step the numbers fall on.
+	let step = 1;
+	while (frameCount / step > 100 || labelEvery % step !== 0) {
+		step += 1;
+	}
 	const ticks: number[] = [];
 	for (let frame = 0; frame <= frameCount; frame += step) {
 		ticks.push(frame);
@@ -192,8 +207,9 @@ const Ruler = () => {
 				<span
 					key={frame}
 					className={styles.tick}
+					data-second={frame % framesPerSecond === 0 || undefined}
 					data-labelled={frame % labelEvery === 0 || undefined}
-					data-last={frame + step > frameCount || undefined}
+					data-last={frame + labelEvery > frameCount || undefined}
 					style={shareOf(frame / framesPerSecond, duration)}
 				>
 					{frame % labelEvery === 0 && <span className={styles.tickLabel}>{frame}</span>}
@@ -241,31 +257,33 @@ const EaseMenu = () => {
 	const [only] = eases.size === 1 ? [...eases] : [];
 	const name =
 		eases.size === 0
-			? "no keyframe picked"
+			? "—"
 			: only
 				? (EASES.find((ease) => ease.value === only)?.label ?? only)
 				: "mixed";
 	return (
-		<Menu>
-			<MenuTrigger label="How the picked keyframes get to the next ones">
-				<span className={styles.easeLabel}>Ease</span>
+		<span className={styles.ease}>
+			<Menu>
+				<MenuTrigger label="Easing of selected keyframes" disabled={eases.size === 0}>
+					<span className={styles.easeLabel}>Ease</span>
 
-				{name}
-			</MenuTrigger>
+					<span className={eases.size === 0 ? styles.easeNone : undefined}>{name}</span>
+				</MenuTrigger>
 
-			<MenuPopup side="top" align="start">
-				<MenuRadioGroup value={only ?? ("" as TEase)} onValueChange={setEaseOfSelectedKeys}>
-					{EASES.map((ease) => (
-						<MenuRadioItem
-							key={ease.value}
-							value={ease.value}
-							label={ease.label}
-							disabled={eases.size === 0}
-						/>
-					))}
-				</MenuRadioGroup>
-			</MenuPopup>
-		</Menu>
+				<MenuPopup side="top" align="start">
+					<MenuRadioGroup value={only ?? ("" as TEase)} onValueChange={setEaseOfSelectedKeys}>
+						{EASES.map((ease) => (
+							<MenuRadioItem
+								key={ease.value}
+								value={ease.value}
+								label={ease.label}
+								disabled={eases.size === 0}
+							/>
+						))}
+					</MenuRadioGroup>
+				</MenuPopup>
+			</Menu>
+		</span>
 	);
 };
 
@@ -284,7 +302,7 @@ const Transport = () => {
 		<div className={styles.transport}>
 			<IconButton
 				icon="skipBack"
-				label="Back to the start"
+				label="Go to start"
 				shortcut="Home"
 				onClick={() => {
 					const state = useEditor.getState();
@@ -321,11 +339,7 @@ const Transport = () => {
 
 			<IconButton
 				icon="film"
-				label={
-					playsInFrames
-						? "Playing frame by frame, as exports will look"
-						: "Play frame by frame, as exports will look (now: as smooth as the screen)"
-				}
+				label="Play in whole frames"
 				isActive={playsInFrames}
 				onClick={() => setPreferences({ playsInFrames: !playsInFrames })}
 			/>
@@ -333,23 +347,20 @@ const Transport = () => {
 			<IconButton
 				icon="record"
 				tone="hot"
-				label={
-					autoKey
-						? "Auto-key is on: every change sets a keyframe at the playhead"
-						: "Auto-key: set a keyframe at the playhead with every change"
-				}
+				label="Auto-key"
+				isBare
 				isActive={autoKey}
 				onClick={() => setAutoKey(!autoKey)}
 			/>
 
 			<Button
-				size="sm"
+				size="md"
 				variant="ghost"
 				icon="keyframe"
 				disabled={!hasSelection}
 				onClick={keySelection}
 			>
-				Keyframe
+				Add keyframe
 			</Button>
 
 			<EaseMenu />
@@ -363,7 +374,7 @@ const Transport = () => {
 				max={120}
 				step={0.25}
 				suffix="s"
-				width={104}
+				width={92}
 				onChange={(value) => {
 					commit(
 						(doc) => {
@@ -381,7 +392,7 @@ const Transport = () => {
 				value={framesPerSecond}
 				min={1}
 				max={60}
-				width={76}
+				width={72}
 				onChange={(value) => {
 					commit(
 						(doc) => {
@@ -396,7 +407,7 @@ const Transport = () => {
 
 			<IconButton
 				icon={isFolded ? "chevronUp" : "chevronDown"}
-				label={isFolded ? "Unfold the timeline" : "Fold the timeline to this bar"}
+				label={isFolded ? "Expand timeline" : "Collapse timeline"}
 				onClick={() => setPreferences({ isTimelineFolded: !isFolded })}
 			/>
 		</div>
@@ -465,7 +476,7 @@ export const Timeline = () => {
 
 			<div className={styles.body}>
 				<div className={styles.rows}>
-					<div className={styles.corner}>Frames</div>
+					<div className={styles.corner} />
 
 					<div ref={ruler} className={styles.ruler} {...scrub}>
 						<Ruler />
@@ -496,6 +507,7 @@ export const Timeline = () => {
 								<div
 									className={styles.lane}
 									data-shape=""
+									data-selected={isSelected || undefined}
 									data-loops={note ? "" : undefined}
 									{...scrub}
 								>
@@ -512,7 +524,7 @@ export const Timeline = () => {
 											<IconButton
 												size="sm"
 												icon="trash"
-												label={`Remove the keyframes of ${row.label.toLowerCase()}`}
+												label={`Clear ${row.label.toLowerCase()} keyframes`}
 												onClick={() => removeTracks(row.trackIds)}
 											/>
 										</div>
@@ -530,9 +542,8 @@ export const Timeline = () => {
 
 					{shown.length === 0 && (
 						<p className={styles.empty}>
-							Nothing moves yet. Select a shape, put the playhead somewhere and press K (or click a
-							diamond in the inspector) to set a keyframe, then move the playhead and change the
-							shape. Effects in the inspector loop by themselves.
+							No animation yet. Select a shape and press K to add a keyframe, then move the playhead
+							and change the shape. Effects are added in the inspector.
 						</p>
 					)}
 

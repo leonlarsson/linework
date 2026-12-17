@@ -46,7 +46,6 @@ import {
 	Icon,
 	IconButton,
 	InlineText,
-	Kbd,
 	MenuItem,
 	MenuSeparator,
 	ResizeHandle,
@@ -101,23 +100,16 @@ const CanvasMenu = ({
 			{isEditing ? (
 				<>
 					<MenuItem
-						label="Connect with a line"
-						icon="link"
+						label="Connect points"
 						shortcut="F"
 						disabled={pointCount !== 2}
 						onClick={connectSelection}
 					/>
 
-					<MenuItem
-						label="Subdivide edges"
-						icon="scissors"
-						shortcut="U"
-						onClick={subdivideSelection}
-					/>
+					<MenuItem label="Subdivide" shortcut="U" onClick={subdivideSelection} />
 
 					<MenuItem
-						label="Dissolve"
-						icon="minus"
+						label="Dissolve points"
 						shortcut="X"
 						disabled={pointCount === 0}
 						onClick={dissolveSelection}
@@ -125,38 +117,27 @@ const CanvasMenu = ({
 
 					<MenuSeparator />
 
-					<MenuItem label="Select what's connected" icon="link" onClick={selectConnected} />
-
-					<MenuItem label="Select every surface" icon="surface" onClick={selectAllSurfaces} />
-
 					<MenuItem
-						label="Fan surfaces into triangles"
-						icon="triangle"
-						disabled={surfaceCount === 0}
-						onClick={fanSelection}
+						label="Select connected"
+						shortcut={formatForDisplay("Mod+L")}
+						onClick={selectConnected}
 					/>
 
-					<MenuItem label="Shade as facets" icon="wand" onClick={() => shadeSelectionAsFacets()} />
+					<MenuItem label="Select all surfaces" onClick={selectAllSurfaces} />
+
+					<MenuItem label="Triangulate" disabled={surfaceCount === 0} onClick={fanSelection} />
+
+					<MenuItem label="Shade facets" onClick={() => shadeSelectionAsFacets()} />
 
 					<MenuSeparator />
 
-					<MenuItem
-						label="Keyframe the points here"
-						icon="keyframe"
-						shortcut="K"
-						onClick={keySelection}
-					/>
+					<MenuItem label="Add keyframe" shortcut="K" onClick={keySelection} />
 
-					<MenuItem
-						label="Stop editing points"
-						icon="check"
-						shortcut="Tab"
-						onClick={toggleEditing}
-					/>
+					<MenuItem label="Exit point editing" shortcut="Tab" onClick={toggleEditing} />
 				</>
 			) : (
 				<>
-					<SubMenu label="Select under the pointer" icon="layers" disabled={under.length === 0}>
+					<SubMenu label="Select under pointer" disabled={under.length === 0}>
 						{under.map((shape) => (
 							<MenuItem
 								key={shape.id}
@@ -171,7 +152,6 @@ const CanvasMenu = ({
 
 					<MenuItem
 						label="Edit points"
-						icon="edit"
 						shortcut="Tab"
 						disabled={count !== 1}
 						onClick={toggleEditing}
@@ -179,15 +159,25 @@ const CanvasMenu = ({
 
 					<MenuSeparator />
 
-					<MenuItem label="Cut" icon="cut" disabled={none} onClick={cutSelection} />
+					<MenuItem
+						label="Cut"
+						shortcut={formatForDisplay("Mod+X")}
+						disabled={none}
+						onClick={cutSelection}
+					/>
 
-					<MenuItem label="Copy" icon="copy" disabled={none} onClick={copySelection} />
+					<MenuItem
+						label="Copy"
+						shortcut={formatForDisplay("Mod+C")}
+						disabled={none}
+						onClick={copySelection}
+					/>
 
-					<MenuItem label="Paste" icon="paste" onClick={pasteClipboard} />
+					<MenuItem label="Paste" shortcut={formatForDisplay("Mod+V")} onClick={pasteClipboard} />
 
 					<MenuItem
 						label="Duplicate"
-						icon="duplicate"
+						shortcut={formatForDisplay("Mod+D")}
 						disabled={none}
 						onClick={duplicateSelection}
 					/>
@@ -196,53 +186,50 @@ const CanvasMenu = ({
 
 					<MenuItem
 						label="Bring to front"
-						icon="bringFront"
+						shortcut={formatForDisplay("Mod+Shift+]")}
 						disabled={none}
 						onClick={() => arrange("front")}
 					/>
 
 					<MenuItem
 						label="Send to back"
-						icon="sendBack"
+						shortcut={formatForDisplay("Mod+Shift+[")}
 						disabled={none}
 						onClick={() => arrange("back")}
 					/>
 
 					<MenuItem
-						label="Flip left to right"
-						icon="flipH"
+						label="Flip horizontal"
 						disabled={none}
 						onClick={() => flipSelection("horizontal")}
 					/>
 
-					<MenuItem
-						label="Shade as facets"
-						icon="wand"
-						disabled={none}
-						onClick={() => shadeSelectionAsFacets()}
-					/>
+					<MenuItem label="Shade facets" disabled={none} onClick={() => shadeSelectionAsFacets()} />
 
-					<MenuItem
-						label="Keyframe here"
-						icon="keyframe"
-						shortcut="K"
-						disabled={none}
-						onClick={keySelection}
-					/>
+					<MenuItem label="Add keyframe" shortcut="K" disabled={none} onClick={keySelection} />
 
 					<MenuSeparator />
 
-					<MenuItem label="Select all" onClick={selectAll} />
+					<MenuItem label="Select all" shortcut={formatForDisplay("Mod+A")} onClick={selectAll} />
 
-					<MenuItem label="Invert the selection" onClick={invertSelection} />
+					<MenuItem
+						label="Invert selection"
+						shortcut={formatForDisplay("Mod+I")}
+						onClick={invertSelection}
+					/>
 
-					<MenuItem label="Deselect all" disabled={none} onClick={deselectAll} />
+					<MenuItem
+						label="Deselect all"
+						shortcut={formatForDisplay("Mod+Shift+A")}
+						disabled={none}
+						onClick={deselectAll}
+					/>
 
 					<MenuSeparator />
 
 					<MenuItem
 						label="Delete"
-						icon="trash"
+						shortcut="Del"
 						tone="danger"
 						disabled={none}
 						onClick={deleteSelection}
@@ -316,7 +303,7 @@ const SaveStatus = () => {
 				data-warns={!isKeptInBrowser || undefined}
 				onClick={saveDocToFile}
 			>
-				<Icon name={status.icon} size={12} />
+				{!isKeptInBrowser && <Icon name={status.icon} size={12} />}
 
 				<span>{status.label}</span>
 			</button>
@@ -347,7 +334,7 @@ const TopBar = () => {
 				{isRenaming ? (
 					<span className={styles.docNameBox}>
 						<InlineText
-							label="The document's name"
+							label="Document name"
 							value={name}
 							startsFocused
 							onChange={(next) =>
@@ -362,7 +349,7 @@ const TopBar = () => {
 						/>
 					</span>
 				) : (
-					<Tooltip label="Rename the document">
+					<Tooltip label="Rename document">
 						<button
 							type="button"
 							className={styles.docNameButton}
@@ -376,17 +363,22 @@ const TopBar = () => {
 
 			<SaveStatus />
 
-			<Button size="sm" variant="ghost" icon="search" onClick={() => setDialog("commands")}>
-				<span className={styles.searchLabel}>Search</span>
+			<span className={styles.rule} />
 
-				<Kbd>{formatForDisplay("Mod+K")}</Kbd>
-			</Button>
+			<IconButton
+				icon="search"
+				label="Search commands"
+				shortcut={formatForDisplay("Mod+K")}
+				onClick={() => setDialog("commands")}
+			/>
 
 			<IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
 
 			<IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
 
-			<Button size="sm" variant="primary" icon="download" onClick={() => setDialog("export")}>
+			<span className={styles.rule} />
+
+			<Button variant="secondary" icon="download" onClick={() => setDialog("export")}>
 				Export
 			</Button>
 		</header>
@@ -508,7 +500,7 @@ export const AppShell = () => {
 							data-layers-folded={preferences.isLayersFolded || undefined}
 						>
 							<ResizeHandle
-								label="Resize the side panel"
+								label="Resize side panel"
 								edge="left"
 								value={preferences.sidePanelWidth}
 								min={SIDE_WIDTHS.min}
@@ -523,7 +515,7 @@ export const AppShell = () => {
 
 									{preferences.showsInspector && !preferences.isLayersFolded && (
 										<ResizeHandle
-											label="Resize the layers"
+											label="Resize layers"
 											edge="bottom"
 											value={preferences.layersHeight}
 											min={LAYERS_HEIGHTS.min}
@@ -544,7 +536,7 @@ export const AppShell = () => {
 					<div className={styles.timeline} data-folded={preferences.isTimelineFolded || undefined}>
 						{!preferences.isTimelineFolded && (
 							<ResizeHandle
-								label="Resize the timeline"
+								label="Resize timeline"
 								edge="top"
 								value={preferences.timelineHeight}
 								min={TIMELINE_HEIGHTS.min}

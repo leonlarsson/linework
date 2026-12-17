@@ -1,21 +1,19 @@
-.format {
-	margin-bottom: 14px;
-}
-
 .layout {
 	display: grid;
 	grid-template-columns: auto minmax(0, 1fr);
-	gap: 18px;
-	align-items: start;
+	gap: 20px;
+	align-items: stretch;
+	margin-top: 16px;
 }
 
 .preview {
 	display: grid;
+	flex: none;
 	place-items: center;
-	width: 280px;
-	height: 280px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
+	width: 340px;
+	height: 340px;
+	overflow: hidden;
+	border-radius: var(--radius-sm);
 	background: var(--bg);
 }
 
@@ -37,22 +35,21 @@
 	min-width: 0;
 }
 
+/* At the foot of the column, level with the preview's bottom edge. */
 .facts {
-	margin: 4px 0 0;
-	padding: 8px 10px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--surface-sunken);
+	margin: 0;
+	padding: 0;
 	color: var(--text-muted);
-	font-family: var(--font-mono);
 	font-size: 11px;
-	line-height: 1.7;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.6;
 	list-style: none;
 }
 
+/* Pushes itself and the facts under it to the foot of the column, level with the preview. */
 .progress {
 	height: 4px;
-	margin-top: 6px;
+	margin-top: auto;
 	overflow: hidden;
 	border-radius: var(--radius-sm);
 	background: var(--surface-sunken);

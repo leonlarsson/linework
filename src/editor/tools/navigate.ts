@@ -11,7 +11,7 @@ export const handTool: ITool = {
 	id: "hand",
 	name: "Hand",
 	key: "H",
-	hint: "Drag to move around. Anywhere, hold Space or the middle mouse button and drag to do the same.",
+	hint: "Drag: pan · Any tool: Space+drag or middle-button drag",
 	cursor: "grab",
 	onDown: (pointer) => {
 		pan = { from: pointer.screen, view: editor().view };
@@ -34,7 +34,7 @@ export const zoomTool: ITool = {
 	id: "zoom",
 	name: "Zoom",
 	key: "Z",
-	hint: "Click to zoom in, Alt-click to zoom out. Anywhere, Ctrl + scroll zooms.",
+	hint: "Click: zoom in · Alt+click: zoom out · Any tool: Ctrl+scroll",
 	cursor: "zoom-in",
 	onDown: (pointer) => {
 		zoomAt(pointer.screen, pointer.alt ? 0.5 : 2);

@@ -84,8 +84,8 @@ export const addFontFile = async (file: File): Promise<IFontChoice | null> => {
 		return choice;
 	} catch {
 		notify(
-			`${file.name} couldn't be read as a font`,
-			"TTF, OTF and WOFF files can. WOFF2 can't yet.",
+			`Couldn't read ${file.name}`,
+			"Use a TTF, OTF or WOFF file. WOFF2 isn't supported yet.",
 			"error",
 		);
 		return null;
@@ -191,7 +191,7 @@ export const placeText = async (options: IPlaceTextOptions) => {
 				filledShapeFromPathData(layout.letters.map((letter) => letter.d).join(" "), title, fill),
 			].flatMap((shape) => shape ?? []);
 	if (shapes.length === 0) {
-		notify("Nothing to place", "Type something the font has letters for.", "error");
+		notify("Nothing to place", "The font has no glyphs for this text.", "error");
 		return 0;
 	}
 	const state = editor();
@@ -209,11 +209,11 @@ export const placeText = async (options: IPlaceTextOptions) => {
 	state.select({ ...NO_SELECTION, shapeIds: shapes.map((shape) => shape.id) });
 	const left =
 		layout.missing.length > 0
-			? ` The font has no letter for ${[...new Set(layout.missing)].join(" ")}, so ${layout.missing.length === 1 ? "it was" : "those were"} left out.`
+			? ` Left out, not in the font: ${[...new Set(layout.missing)].join(" ")}`
 			: "";
 	notify(
-		options.isPerLetter ? `Placed ${shapes.length} letters` : "Placed the text as one shape",
-		`They're shapes now: fill, edit and animate them like any other.${left}`,
+		options.isPerLetter ? `Placed ${shapes.length} letters` : "Placed text as one shape",
+		`Edit, fill and animate it like any other shape.${left}`,
 		"success",
 	);
 	return shapes.length;

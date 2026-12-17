@@ -1,13 +1,42 @@
+/*
+ * Two columns in two rows: a blank artboard beside the templates, the ways to open a file
+ * beside the recent documents. The rows are shared, so the headings line up across.
+ */
 .screen {
-	display: flex;
-	flex-direction: column;
-	gap: 18px;
+	display: grid;
+	grid-template-columns: 224px minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	gap: 20px;
+	padding-top: 4px;
+}
+
+/* The columns are only there to group their blocks: the blocks are placed on the grid. */
+.side,
+.main {
+	display: contents;
+}
+
+.blank {
+	grid-area: 1 / 1;
+}
+
+.templates {
+	grid-area: 1 / 2;
+}
+
+.open {
+	grid-area: 2 / 1;
+}
+
+.recent {
+	grid-area: 2 / 2;
 }
 
 .block {
 	display: flex;
 	flex-direction: column;
 	gap: 8px;
+	min-width: 0;
 }
 
 .heading {
@@ -17,151 +46,220 @@
 	font-weight: 600;
 }
 
-/* Every choice on this screen is a card to press: the screen's own, not a kit button. */
-.size,
-.way,
-.starter {
+/* Artboard sizes: a list to pick one from. The screen's own rows, not kit buttons. */
+.sizes {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.size {
+	all: unset;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 28px;
+	padding: 0 8px;
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+}
+
+.size:hover {
+	background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.size[aria-pressed="true"],
+.size[aria-pressed="true"]:hover {
+	background: var(--selected);
+}
+
+.size:focus-visible,
+.card:focus-visible,
+.rowOpen:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
+/* The artboard's proportions, drawn small, in a box of one size so the names line up. */
+.sizeGlyph {
+	color: var(--text-muted);
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 18px;
+	height: 18px;
+}
+
+/* A solid shape, so it can't pass for a checkbox. */
+.sizeShape {
+	box-sizing: border-box;
+	background: var(--text-faint);
+}
+
+.size[aria-pressed="true"] .sizeShape {
+	background: var(--text);
+}
+
+.sizeName {
+	flex: 1;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.sizeMeta,
+.rowMeta {
+	color: var(--text-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+}
+
+.custom {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.custom > * {
+	width: auto;
+}
+
+.cards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.card {
 	all: unset;
 	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
-	gap: 3px;
+	gap: 2px;
 	min-width: 0;
-	padding: 10px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--surface-sunken);
 	cursor: pointer;
 }
 
-.size:hover,
-.way:hover:not(:disabled),
-.starter:hover {
-	border-color: var(--accent);
-	background: var(--accent-soft);
-}
-
-.size:focus-visible,
-.way:focus-visible,
-.starter:focus-visible {
-	outline: 1px solid var(--accent);
-	outline-offset: 1px;
-}
-
-.way:disabled {
-	cursor: default;
-	opacity: 0.55;
-}
-
-.sizes {
-	display: grid;
-	grid-template-columns: repeat(4, minmax(0, 1fr));
-	gap: 8px;
-}
-
-.size {
-	align-items: center;
-	text-align: center;
-}
-
-/* The artboard's proportions, drawn small. */
-.sizeShape {
-	max-width: 56px;
-	height: 40px;
-	margin-bottom: 5px;
-	border: 1px solid var(--text-faint);
-	border-radius: var(--radius-sm);
-}
-
-.size:hover .sizeShape {
-	border-color: var(--accent);
-}
-
-.ways,
-.starters {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
-}
-
-.wayIcon {
-	display: grid;
-	margin-bottom: 4px;
-	color: var(--accent);
-}
-
-.starter {
-	padding: 0 0 10px;
+.cardThumb {
+	display: block;
+	margin-bottom: 6px;
 	overflow: hidden;
+	border-radius: var(--radius-sm);
+	background: var(--bg);
 }
 
-/* Text under a starter's picture, in from the card's edge. */
-.inset {
-	padding: 0 10px;
+.card:hover .cardThumb {
+	outline: 1px solid var(--text-muted);
 }
 
 .thumb {
 	display: block;
 	width: 100%;
-	aspect-ratio: 16 / 10;
-	margin-bottom: 6px;
-	background: var(--bg);
+	height: 100%;
+	aspect-ratio: 4 / 3;
 }
 
-.name {
-	display: flex;
-	align-items: center;
-	gap: 6px;
+.cardName {
 	color: var(--text);
-	font-size: 13px;
+	font-size: 12px;
 	font-weight: 600;
 }
 
-.later {
-	padding: 0 5px;
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-sm);
+.empty {
+	margin: 0;
+	padding: 10px 0;
+	border-top: 1px solid var(--border);
 	color: var(--text-muted);
-	font-size: 10px;
-	font-weight: 400;
+	font-size: 12px;
 }
 
-.description {
-	color: var(--text-muted);
-	line-height: 1.45;
+/* A plain list divided by hairlines; it scrolls once there are more than a few. */
+.rows {
+	display: flex;
+	flex-direction: column;
+	max-height: 172px;
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	border-top: 1px solid var(--border);
+	list-style: none;
 }
 
-/* A document kept here: the card to open it, with its copy and delete buttons over a corner. */
-.kept {
+.row {
 	position: relative;
-	display: grid;
+	display: flex;
+	align-items: center;
+}
+
+.row + .row {
+	border-top: 1px solid var(--border);
+}
+
+.rowOpen {
+	all: unset;
+	box-sizing: border-box;
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 10px;
 	min-width: 0;
+	height: 42px;
+	cursor: pointer;
 }
 
-.kept[data-open] .starter {
-	border-color: var(--border-strong);
+.rowThumb {
+	flex: none;
+	width: 42px;
+	overflow: hidden;
+	border-radius: var(--radius-sm);
+	background: var(--bg);
 }
 
-.keptName {
+/* Hovered like a template card: an outline on its picture. */
+.row:hover .rowThumb {
+	outline: 1px solid var(--text-muted);
+}
+
+.rowName {
 	min-width: 0;
 	overflow: hidden;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
-.keptActions {
+.rowMeta {
+	flex: none;
+	white-space: nowrap;
+}
+
+.rowSize {
+	margin-left: auto;
+}
+
+.rowTime {
+	width: 84px;
+	text-align: right;
+}
+
+.rowActions {
 	position: absolute;
-	top: 6px;
-	right: 6px;
+	right: 4px;
 	display: flex;
 	gap: 2px;
-	padding: 2px;
-	border-radius: var(--radius-sm);
-	background: var(--surface-raised);
 	opacity: 0;
 }
 
-.kept:hover .keptActions,
-.kept:focus-within .keptActions {
+.row:hover .rowActions,
+.row:focus-within .rowActions {
 	opacity: 1;
+}
+
+.row:hover .rowTime,
+.row:focus-within .rowTime {
+	visibility: hidden;
 }

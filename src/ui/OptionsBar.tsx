@@ -43,42 +43,42 @@ const SelectOptions = () => {
 			<IconButtonGroup>
 				<IconButton
 					icon="alignLeft"
-					label="Align left edges"
+					label="Align left"
 					disabled={count === 0}
 					onClick={() => align("left")}
 				/>
 
 				<IconButton
 					icon="alignCenterH"
-					label="Align centres, left to right"
+					label="Align horizontal centers"
 					disabled={count === 0}
 					onClick={() => align("centerH")}
 				/>
 
 				<IconButton
 					icon="alignRight"
-					label="Align right edges"
+					label="Align right"
 					disabled={count === 0}
 					onClick={() => align("right")}
 				/>
 
 				<IconButton
 					icon="alignTop"
-					label="Align top edges"
+					label="Align top"
 					disabled={count === 0}
 					onClick={() => align("top")}
 				/>
 
 				<IconButton
 					icon="alignCenterV"
-					label="Align centres, top to bottom"
+					label="Align vertical centers"
 					disabled={count === 0}
 					onClick={() => align("centerV")}
 				/>
 
 				<IconButton
 					icon="alignBottom"
-					label="Align bottom edges"
+					label="Align bottom"
 					disabled={count === 0}
 					onClick={() => align("bottom")}
 				/>
@@ -87,14 +87,14 @@ const SelectOptions = () => {
 			<IconButtonGroup>
 				<IconButton
 					icon="distributeH"
-					label="Space evenly, left to right"
+					label="Distribute horizontally"
 					disabled={count < 3}
 					onClick={() => distribute("horizontal")}
 				/>
 
 				<IconButton
 					icon="distributeV"
-					label="Space evenly, top to bottom"
+					label="Distribute vertically"
 					disabled={count < 3}
 					onClick={() => distribute("vertical")}
 				/>
@@ -130,7 +130,7 @@ const SelectOptions = () => {
 				/>
 			</IconButtonGroup>
 
-			<Button size="sm" variant="ghost" icon="edit" disabled={count !== 1} onClick={toggleEditing}>
+			<Button variant="ghost" icon="edit" disabled={count !== 1} onClick={toggleEditing}>
 				Edit points
 			</Button>
 		</>
@@ -144,7 +144,7 @@ const EditOptions = () => {
 	const some = pointCount + edgeCount > 0;
 	if (!isEditing) {
 		return (
-			<span className={styles.hint}>Click a shape to work on its points, edges and surfaces.</span>
+			<span className={styles.hint}>Click a shape to edit its points, edges and surfaces.</span>
 		);
 	}
 	return (
@@ -152,14 +152,14 @@ const EditOptions = () => {
 			<IconButtonGroup>
 				<IconButton
 					icon="smooth"
-					label="Smooth: curve through the points"
+					label="Smooth"
 					disabled={!some}
 					onClick={() => smoothSelection(true)}
 				/>
 
 				<IconButton
 					icon="corner"
-					label="Corner: straight into the points"
+					label="Corner"
 					disabled={!some}
 					onClick={() => smoothSelection(false)}
 				/>
@@ -182,7 +182,7 @@ const EditOptions = () => {
 			<IconButtonGroup>
 				<IconButton
 					icon="link"
-					label="Connect two points with a line"
+					label="Connect points"
 					shortcut="F"
 					disabled={pointCount !== 2}
 					onClick={connectSelection}
@@ -190,7 +190,7 @@ const EditOptions = () => {
 
 				<IconButton
 					icon="merge"
-					label="Weld points that touch"
+					label="Weld points"
 					shortcut="W"
 					disabled={!some}
 					onClick={weldSelection}
@@ -198,7 +198,7 @@ const EditOptions = () => {
 
 				<IconButton
 					icon="minus"
-					label="Dissolve: remove the points, keep the line"
+					label="Dissolve points"
 					shortcut="X"
 					disabled={pointCount === 0}
 					onClick={dissolveSelection}
@@ -206,18 +206,18 @@ const EditOptions = () => {
 
 				<IconButton
 					icon="scissors"
-					label="Subdivide the edges between"
+					label="Subdivide"
 					shortcut="U"
 					disabled={!some}
 					onClick={subdivideSelection}
 				/>
 			</IconButtonGroup>
 
-			<Button size="sm" variant="ghost" icon="surface" onClick={selectAllSurfaces}>
-				Every surface
+			<Button variant="ghost" icon="surface" onClick={selectAllSurfaces}>
+				Select all surfaces
 			</Button>
 
-			<Button size="sm" variant="ghost" icon="check" onClick={toggleEditing}>
+			<Button variant="ghost" icon="check" onClick={toggleEditing}>
 				Done
 			</Button>
 		</>
@@ -269,7 +269,7 @@ const ToolSettings = ({ tool }: { tool: TToolId }) => {
 					/>
 
 					<Toggle
-						label="Spokes to the middle"
+						label="Spokes"
 						checked={options.hasSpokes}
 						onChange={(hasSpokes) => set({ hasSpokes })}
 					/>
@@ -298,7 +298,7 @@ const ToolSettings = ({ tool }: { tool: TToolId }) => {
 					/>
 
 					<Toggle
-						label="Spokes to the middle"
+						label="Spokes"
 						checked={options.hasSpokes}
 						onChange={(hasSpokes) => set({ hasSpokes })}
 					/>
@@ -336,7 +336,7 @@ const ToolSettings = ({ tool }: { tool: TToolId }) => {
 			return (
 				<>
 					<InlineNumber
-						label="Light from"
+						label="Light angle"
 						value={options.facetLightAngle}
 						min={-180}
 						max={180}
@@ -356,8 +356,8 @@ const ToolSettings = ({ tool }: { tool: TToolId }) => {
 						onChange={(value) => set({ facetContrast: value / 100 })}
 					/>
 
-					<Button size="sm" variant="ghost" icon="wand" onClick={() => shadeSelectionAsFacets()}>
-						Shade as facets
+					<Button variant="ghost" icon="wand" onClick={() => shadeSelectionAsFacets()}>
+						Shade facets
 					</Button>
 				</>
 			);
@@ -390,7 +390,7 @@ export const OptionsBar = () => {
 
 				<IconButton
 					icon="grid"
-					label="Snap to the grid"
+					label="Snap to grid"
 					isActive={preferences.snapsToGrid}
 					onClick={() =>
 						setPreferences({
@@ -405,20 +405,20 @@ export const OptionsBar = () => {
 					value={preferences.gridSize}
 					min={1}
 					max={512}
-					width={84}
+					width={64}
 					onChange={(gridSize) => setPreferences({ gridSize: Math.max(gridSize, 1) })}
 				/>
 
 				<IconButton
 					icon="crop"
-					label="Crop to the artboard: only what an export shows"
+					label="Crop to artboard"
 					isActive={preferences.cropsToArtboard}
 					onClick={() => setPreferences({ cropsToArtboard: !preferences.cropsToArtboard })}
 				/>
 
 				<IconButton
 					icon="pixel"
-					label="Pixel preview: the artboard at its own pixel size"
+					label="Pixel preview"
 					isActive={preferences.showsPixels}
 					onClick={() => setPreferences({ showsPixels: !preferences.showsPixels })}
 				/>

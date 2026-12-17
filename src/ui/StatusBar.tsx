@@ -23,7 +23,7 @@ const SelectionSummary = () => {
 		const summary =
 			`${editing.name}: ${editing.points.length} points, ${editing.edges.length} edges, ` +
 			`${topologyOf(editing).surfaces.length} surfaces` +
-			(picked.length > 0 ? ` · picked ${picked.join(", ")}` : "");
+			(picked.length > 0 ? ` · selected ${picked.join(", ")}` : "");
 		return (
 			<span className={styles.item}>
 				<span className={styles.mode} data-editing="">
@@ -64,7 +64,7 @@ const ZoomMenu = () => {
 
 				<MenuSeparator />
 
-				<MenuItem label="Fit the artboard" icon="fit" onClick={fitArtboard} />
+				<MenuItem label="Fit artboard" icon="fit" onClick={fitArtboard} />
 
 				<MenuItem label="Actual size" onClick={zoomToActualSize} />
 			</MenuPopup>
@@ -84,7 +84,7 @@ export const StatusBar = () => {
 
 			<span className={styles.hint}>{status ?? toolOf(tool).hint}</span>
 
-			<Tooltip label="The artboard's size: what an export measures at 1×">
+			<Tooltip label="Artboard size">
 				<span className={styles.size}>
 					<span className={styles.sizeLabel}>Artboard</span>
 

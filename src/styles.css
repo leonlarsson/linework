@@ -1,48 +1,60 @@
 /*
- * Design tokens. Every colour, radius and shadow used by the UI comes from here, so the look
- * only changes in this file. The app is dark only, and flat: nothing in
- * the interface glows. Glow is something artwork can have, never the app around it.
+ * Design tokens. Every colour and radius used by the UI comes from here, so the look only
+ * changes in this file. The app is dark only, flat and grey: nothing in the interface glows
+ * or casts a shadow, and colour is kept for what it means (selected, keyframe, playhead), so
+ * the artwork is the only other colour on screen.
  */
 :root {
 	color-scheme: dark;
 	/* Behind everything, and around the artboard. */
-	--bg: #050608;
-	/* Panels and bars. */
-	--surface: #0b0d11;
-	/* Popups, hovered rows, raised controls. */
-	--surface-raised: #12151b;
+	--bg: #161617;
+	/* Panels. */
+	--surface: #212123;
+	/* Menus, dialogs, raised controls. */
+	--surface-raised: #2c2c2f;
 	/* Wells: inputs, the timeline's lanes. */
-	--surface-sunken: #07080b;
-	--panel-header: #0e1116;
-	--tooltip-bg: #1a1e26;
-	--tooltip-text: #e6efec;
-	--tooltip-border: rgb(140 255 225 / 0.16);
-	--border: rgb(140 255 225 / 0.09);
-	--border-strong: rgb(140 255 225 / 0.2);
-	--text: #dbe6e3;
-	--text-muted: #7d8b88;
-	--text-faint: #4d5856;
-	/* Mint: the app's own colour, for what's selected, active or the main action. */
-	--accent: #2ff0b4;
-	--accent-hover: #74f8d0;
-	--accent-contrast: #02140e;
-	--accent-soft: rgb(47 240 180 / 0.12);
-	/* Coral: the second colour, for recording, keyframes that are set, and warnings that matter. */
+	--surface-sunken: #18181a;
+	/* Bars and panel headers: the panels' own value, parted from them by a hairline. */
+	--panel-header: #212123;
+	/* The seam between two panels: they part by how light they are, and this line. */
+	--divider: #0e0e0f;
+	--tooltip-bg: #3a3a3d;
+	--tooltip-text: #f2f2f2;
+	--tooltip-border: transparent;
+	/* Outlines of controls. */
+	--border: rgb(255 255 255 / 0.07);
+	--border-strong: rgb(255 255 255 / 0.13);
+	/* What can be changed, names and titles. */
+	--text: #e6e6e6;
+	/* Labels, units, what describes something else. */
+	--text-muted: #9b9b9f;
+	/* Disabled, placeholders, decoration: never something to read. */
+	--text-faint: #67676b;
+	/* Blue: what's selected, where the keyboard is, and the main action. Never a label. */
+	--accent: #2f7fe0;
+	--accent-hover: #4a90e8;
+	--accent-contrast: #ffffff;
+	--accent-soft: rgb(47 127 224 / 0.25);
+	/* A selected row. */
+	--selected: #263f5e;
+	/* A control that's pressed in, a segment that's chosen. */
+	--control-on: #46464a;
+	/* Red: the playhead, recording and deleting. */
 	--hot: #ff4d3d;
 	--hot-soft: rgb(255 77 61 / 0.14);
-	/* Amber: keyframes and the playhead. */
+	/* Amber: keyframes. */
 	--amber: #ffb224;
 	--amber-soft: rgb(255 178 36 / 0.14);
 	--danger: #ff5a4f;
 	--warning: #ffb224;
 	--warning-soft: rgb(255 178 36 / 0.14);
-	--success: #2ff0b4;
+	--success: #3fb950;
 
 	--radius-sm: 4px;
 	--radius-md: 6px;
 	--radius-lg: 10px;
-	--shadow-card: 0 6px 20px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
-	--shadow-panel: 0 16px 48px rgb(0 0 0 / 0.6);
+	/* Round ends: a slider's thumb, a dot. */
+	--radius-pill: 999px;
 
 	--font-sans:
 		"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -96,7 +108,7 @@ textarea {
 }
 
 ::selection {
-	background: var(--accent-soft);
+	background: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 :focus-visible {
@@ -107,5 +119,5 @@ textarea {
 /* Thin scrollbars that match the panels. */
 * {
 	scrollbar-width: thin;
-	scrollbar-color: rgb(140 255 225 / 0.16) transparent;
+	scrollbar-color: rgb(255 255 255 / 0.18) transparent;
 }

@@ -14,7 +14,7 @@ interface ITabsProps<TValue extends string> {
 }
 
 /**
- * A row of tabs over their panels; a mint line marks the open one. The arrow keys move along
+ * A row of tabs over their panels; a line marks the open one. The arrow keys move along
  * the tabs, and Enter or Space opens the one that has focus.
  */
 export const Tabs = <TValue extends string>({

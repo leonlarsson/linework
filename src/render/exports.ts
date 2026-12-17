@@ -28,7 +28,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "png",
 		label: "PNG",
-		description: "The frame at the playhead, as a picture.",
+		description: "The frame at the playhead as an image.",
 		extension: "png",
 		isAnimated: false,
 		hasScale: true,
@@ -36,7 +36,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "svg",
 		label: "SVG",
-		description: "The frame at the playhead, as vectors: sharp at any size, editable elsewhere.",
+		description: "The frame at the playhead as vectors. Scales to any size.",
 		extension: "svg",
 		isAnimated: false,
 		hasScale: false,
@@ -44,7 +44,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "gif",
 		label: "GIF",
-		description: "The whole loop, as an animated picture that plays anywhere.",
+		description: "The whole loop as an animated image.",
 		extension: "gif",
 		isAnimated: true,
 		hasScale: true,
@@ -52,7 +52,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "video",
 		label: "Video",
-		description: "The whole loop as a film, up to 60 frames a second: the smoothest, and small.",
+		description: "The whole loop as MP4 or WebM, up to 60 fps.",
 		extension: "mp4",
 		isAnimated: true,
 		hasScale: true,
@@ -60,8 +60,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "animatedSvg",
 		label: "Animated SVG",
-		description:
-			"The whole loop as vectors that play by themselves in a browser. Large for long loops.",
+		description: "The whole loop as vectors that play in a browser. Long loops make large files.",
 		extension: "svg",
 		isAnimated: true,
 		hasScale: false,
@@ -69,7 +68,7 @@ export const EXPORT_FORMATS: IExportFormat[] = [
 	{
 		id: "spriteSheet",
 		label: "Sprite sheet",
-		description: "Every frame of the loop side by side in one PNG, for game engines.",
+		description: "Every frame of the loop in one PNG, for game engines.",
 		extension: "png",
 		isAnimated: true,
 		hasScale: true,

@@ -51,7 +51,7 @@ const shapeTool = (id: TToolId, name: string, key: string, what: string, build: 
 	id,
 	name,
 	key,
-	hint: `Drag to draw ${what}. Shift keeps it as wide as it is tall, Alt draws from the middle. While editing a shape, it's added to that shape.`,
+	hint: `Drag: draw ${what} · Shift: equal sides · Alt: from the center`,
 	cursor: "crosshair",
 	onDown: (pointer) => {
 		from = snap(pointer.doc, { isOff: pointer.mod }).at;

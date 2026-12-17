@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
@@ -65,7 +65,7 @@ import styles from "./Inspector.module.css";
 
 const BLENDS: { value: TBlend; label: string }[] = [
 	{ value: "normal", label: "Normal" },
-	{ value: "add", label: "Add (light on light)" },
+	{ value: "add", label: "Add" },
 	{ value: "screen", label: "Screen" },
 	{ value: "multiply", label: "Multiply" },
 	{ value: "overlay", label: "Overlay" },
@@ -144,11 +144,11 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 
 			<Section title="Background" icon="layers" id="doc-background">
 				<SwitchField
-					label="See-through"
+					label="Transparent"
 					checked={background.isTransparent}
 					hint={
 						background.isTransparent
-							? "Exports keep the background empty. The checks are only shown here."
+							? "Exports have no background. The checkerboard only shows in the editor."
 							: undefined
 					}
 					onChange={(isTransparent) =>
@@ -159,7 +159,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 				/>
 
 				<ColorField
-					label="Colour"
+					label="Color"
 					value={background.color}
 					swatches={doc.palette}
 					disabled={background.isTransparent}
@@ -194,7 +194,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 				{background.pattern !== "none" && !background.isTransparent && (
 					<>
 						<ColorField
-							label="Pattern colour"
+							label="Pattern color"
 							value={background.patternColor}
 							swatches={doc.palette}
 							onChange={(color) =>
@@ -249,7 +249,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 							// biome-ignore lint/suspicious/noArrayIndexKey: a palette may hold the same colour twice
 							key={index}
 							color={color}
-							label={`${color}: click to remove from the palette`}
+							label={`Remove ${color}`}
 							onClick={() =>
 								commit((draft) => {
 									draft.palette.splice(index, 1);
@@ -260,7 +260,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 				</div>
 
 				<ColorField
-					label="Add a colour"
+					label="Add color"
 					value="#2ff0b4"
 					onChange={(color) =>
 						commit(
@@ -276,8 +276,6 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 						)
 					}
 				/>
-
-				<Hint>The palette is kept with the document and offered wherever a colour is picked.</Hint>
 			</Section>
 		</>
 	);
@@ -351,51 +349,57 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				label="Origin"
 				value={[shown.origin[0], shown.origin[1]]}
 				step={1}
-				hint="What the shape turns, resizes and mirrors around."
+				hint="The point the shape rotates and scales around."
+				action={
+					<IconButton
+						size="sm"
+						icon="target"
+						label="Center origin"
+						onClick={() => changeShapes(shapeIds, (draft) => centerOrigin(draft))}
+					/>
+				}
 				onChange={(origin) =>
 					changeShapes(shapeIds, (draft) => moveOrigin(draft, origin), "origin")
 				}
 			/>
 
-			<Field label="">
+			<Field label="Orientation">
 				<IconButtonGroup>
 					<IconButton
+						size="sm"
 						icon="flipH"
-						label="Flip left to right"
+						label="Flip horizontal"
 						onClick={() => flipSelection("horizontal")}
 					/>
 
 					<IconButton
+						size="sm"
 						icon="flipV"
-						label="Flip top to bottom"
+						label="Flip vertical"
 						onClick={() => flipSelection("vertical")}
 					/>
 
-					<IconButton icon="rotateCcw" label="Turn 90° left" onClick={() => turnSelection(-90)} />
+					<IconButton
+						size="sm"
+						icon="rotateCcw"
+						label="Rotate 90° counterclockwise"
+						onClick={() => turnSelection(-90)}
+					/>
 
-					<IconButton icon="rotateCw" label="Turn 90° right" onClick={() => turnSelection(90)} />
+					<IconButton
+						size="sm"
+						icon="rotateCw"
+						label="Rotate 90° clockwise"
+						onClick={() => turnSelection(90)}
+					/>
 				</IconButtonGroup>
 			</Field>
 
-			<Field label="">
+			<Field label="Reset">
 				<IconButtonGroup>
-					<IconButton
-						icon="target"
-						label="Put the origin in the middle"
-						onClick={() => changeShapes(shapeIds, (draft) => centerOrigin(draft))}
-					/>
+					<IconButton size="sm" icon="reset" label="Reset transform" onClick={resetTransforms} />
 
-					<IconButton
-						icon="reset"
-						label="Reset position, rotation and scale"
-						onClick={resetTransforms}
-					/>
-
-					<IconButton
-						icon="merge"
-						label="Apply: work the transform into the points"
-						onClick={applyTransforms}
-					/>
+					<IconButton size="sm" icon="merge" label="Apply transform" onClick={applyTransforms} />
 				</IconButtonGroup>
 			</Field>
 		</Section>
@@ -449,14 +453,14 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 			defaultOpen={symmetry.kind !== "none"}
 		>
 			<SelectField
-				label="Repeat"
+				label="Type"
 				value={symmetry.kind}
 				options={[
 					{ value: "none", label: "None" },
-					{ value: "mirrorX", label: "Mirror left and right" },
-					{ value: "mirrorY", label: "Mirror top and bottom" },
-					{ value: "mirrorBoth", label: "Mirror both ways" },
-					{ value: "radial", label: "Around the origin" },
+					{ value: "mirrorX", label: "Mirror horizontal" },
+					{ value: "mirrorY", label: "Mirror vertical" },
+					{ value: "mirrorBoth", label: "Mirror both" },
+					{ value: "radial", label: "Radial" },
 				]}
 				onChange={(kind) =>
 					changeShapes(shapeIds, (draft) => {
@@ -487,7 +491,7 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 					<SwitchField
 						label="Kaleidoscope"
 						checked={symmetry.isMirrored}
-						hint="Every other copy is a mirror image."
+						hint="Mirrors every other copy."
 						onChange={(isMirrored) =>
 							changeShapes(shapeIds, (draft) => {
 								draft.symmetry.isMirrored = isMirrored;
@@ -495,10 +499,6 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 						}
 					/>
 				</>
-			)}
-
-			{symmetry.kind !== "none" && (
-				<Hint>Copies are drawn around the shape's origin: move the origin to move the mirror.</Hint>
 			)}
 		</Section>
 	);
@@ -513,12 +513,12 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 		<Section title="Facets" icon="triangle" id="shape-facets" defaultOpen={false}>
 			<Hint>
 				{surfaceCount === 0
-					? "No surfaces yet: lines that close a loop enclose one."
-					: `${surfaceCount} surface${surfaceCount === 1 ? "" : "s"}, ${ownFills} with a fill of ${ownFills === 1 ? "its" : "their"} own.`}
+					? "No surfaces yet. Edges that close a loop make a surface."
+					: `${surfaceCount} surface${surfaceCount === 1 ? "" : "s"}, ${ownFills} with ${ownFills === 1 ? "its" : "their"} own fill.`}
 			</Hint>
 
 			<SliderField
-				label="Light from"
+				label="Light angle"
 				value={options.facetLightAngle}
 				min={-180}
 				max={180}
@@ -554,7 +554,7 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 					disabled={surfaceCount === 0}
 					onClick={() => shadeSelectionAsFacets()}
 				>
-					Shade as facets
+					Shade facets
 				</Button>
 
 				<Button
@@ -606,12 +606,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 		);
 	return (
 		<Section title="Selection" icon="edit" id="edit-selection">
-			{nothing && (
-				<Hint>
-					Click a point, an edge or a surface of {shape.name}. Shift adds to the selection; drag a
-					box to take several points.
-				</Hint>
-			)}
+			{nothing && <Hint>Nothing selected. Click a point, edge or surface.</Hint>}
 
 			{pointIds.length > 0 && (
 				<>
@@ -638,7 +633,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					<SwitchField
 						label="Dot"
 						checked={points.length > 0 && points.every((one) => one.isDot)}
-						hint="Marks the points for dots, when the shape's dots go on marked points."
+						hint="Used when the shape's dots are placed on marked points."
 						onChange={markSelectionAsDots}
 					/>
 				</>
@@ -649,31 +644,22 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					<IconButtonGroup>
 						<IconButton
 							icon="smooth"
-							label="Smooth: curve through the points"
+							label="Smooth"
 							isActive={[...taken].every((id) => isPointSmooth(shape, id))}
 							onClick={() => smoothSelection(true)}
 						/>
 
-						<IconButton
-							icon="corner"
-							label="Corner: straight into the points"
-							onClick={() => smoothSelection(false)}
-						/>
+						<IconButton icon="corner" label="Corner" onClick={() => smoothSelection(false)} />
 
 						<IconButton
 							icon="link"
-							label="Connect two points with a line"
+							label="Connect points"
 							shortcut="F"
 							disabled={pointIds.length !== 2}
 							onClick={connectSelection}
 						/>
 
-						<IconButton
-							icon="merge"
-							label="Weld points that touch"
-							shortcut="W"
-							onClick={weldSelection}
-						/>
+						<IconButton icon="merge" label="Weld points" shortcut="W" onClick={weldSelection} />
 					</IconButtonGroup>
 				</Field>
 			)}
@@ -683,7 +669,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					<IconButtonGroup>
 						<IconButton
 							icon="minus"
-							label="Dissolve: remove the points, keep the line"
+							label="Dissolve points"
 							shortcut="X"
 							disabled={pointIds.length === 0}
 							onClick={dissolveSelection}
@@ -691,16 +677,12 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 
 						<IconButton
 							icon="scissors"
-							label="Subdivide the edges between"
+							label="Subdivide"
 							shortcut="U"
 							onClick={subdivideSelection}
 						/>
 
-						<IconButton
-							icon="keyframe"
-							label="Keyframe every point of the shape here"
-							onClick={keyPoints}
-						/>
+						<IconButton icon="keyframe" label="Keyframe all points" onClick={keyPoints} />
 					</IconButtonGroup>
 				</Field>
 			)}
@@ -730,7 +712,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					</Field>
 
 					<SwitchField
-						label="Own colour"
+						label="Custom color"
 						checked={firstEdge.color !== null}
 						onChange={(own) =>
 							changeEdges((edge) => {
@@ -741,7 +723,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 
 					{firstEdge.color !== null && (
 						<ColorField
-							label="Edge colour"
+							label="Edge color"
 							value={firstEdge.color}
 							swatches={doc.palette}
 							onChange={(color) =>
@@ -753,7 +735,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					)}
 
 					<SwitchField
-						label="Own width"
+						label="Custom width"
 						checked={firstEdge.width !== null}
 						onChange={(own) =>
 							changeEdges((edge) => {
@@ -780,7 +762,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 					<SwitchField
 						label="Hidden"
 						checked={firstEdge.isHidden}
-						hint="A hidden edge isn't drawn, but still closes surfaces."
+						hint="Hidden edges aren't drawn but still close surfaces."
 						onChange={(isHidden) =>
 							changeEdges((edge) => {
 								edge.isHidden = isHidden;
@@ -805,11 +787,11 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 
 					<FieldRow>
 						<Button size="sm" icon="triangle" onClick={fanSelection}>
-							Fan into triangles
+							Triangulate
 						</Button>
 
 						<Button size="sm" icon="wand" onClick={() => shadeSelectionAsFacets()}>
-							Shade as facets
+							Shade facets
 						</Button>
 					</FieldRow>
 				</>
@@ -818,7 +800,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 			{nothing && topologyOf(shape).surfaces.length > 0 && (
 				<Field label="">
 					<Button size="sm" variant="ghost" onClick={selectAllSurfaces}>
-						Select every surface
+						Select all surfaces
 					</Button>
 				</Field>
 			)}
@@ -840,17 +822,26 @@ export const Inspector = () => {
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
 	const first = shapes[0];
+	// A different thing to show starts at its top, not where the last one was scrolled to.
+	const scroller = useRef<HTMLDivElement>(null);
+	const shownKey = `${editing ? "editing" : "shapes"}:${shapes.map((shape) => shape.id).join()}`;
+	useEffect(() => {
+		// Read so the effect runs again for each new thing shown.
+		if (shownKey && scroller.current) {
+			scroller.current.scrollTop = 0;
+		}
+	}, [shownKey]);
 	const search = (
 		<div className={styles.search}>
 			<SearchField
-				label="Search the settings"
-				placeholder="Search the settings"
+				label="Search settings"
+				placeholder="Search settings"
 				value={query}
 				onChange={setQuery}
 			/>
 		</div>
 	);
-	const nothingFound = <p className={styles.nothingFound}>No setting is called that.</p>;
+	const nothingFound = <p className={styles.nothingFound}>No matching settings.</p>;
 
 	if (!first) {
 		const brushTarget: ILookTarget = {
@@ -870,7 +861,7 @@ export const Inspector = () => {
 			idPrefix: "brush",
 		};
 		return (
-			<div className={styles.inspector}>
+			<div ref={scroller} className={styles.inspector} data-reserves-action="">
 				<header className={styles.header}>
 					<span className={styles.kind}>Document</span>
 
@@ -885,7 +876,7 @@ export const Inspector = () => {
 					<header className={styles.subheader}>
 						<span className={styles.kind}>Brush</span>
 
-						<span className={styles.title}>What new shapes look like</span>
+						<span className={styles.title}>Style for new shapes</span>
 					</header>
 
 					<StrokeSection target={brushTarget} />
@@ -907,7 +898,7 @@ export const Inspector = () => {
 	const target = lookTargetOf(shown, shapeIds, doc.palette);
 	const props = { shown, shapeIds, doc };
 	return (
-		<div className={styles.inspector}>
+		<div ref={scroller} className={styles.inspector} data-reserves-action="">
 			<header className={styles.header}>
 				<span className={styles.kind}>{editing ? "Editing" : "Shape"}</span>
 
@@ -924,11 +915,10 @@ export const Inspector = () => {
 				)}
 
 				{shown.picture && (
-					<Section title="Picture" icon="image" id="shape-picture">
+					<Section title="Image" icon="image" id="shape-picture">
 						<Hint>
-							{shown.picture.width} × {shown.picture.height} px. It fills the box around the shape's
-							points: move and resize the shape to place it. To trace over it, lower its opacity and
-							lock it in the layers.
+							{shown.picture.width} × {shown.picture.height} px. The image fills the shape's bounds.
+							To trace over it, lower its opacity and lock its layer.
 						</Hint>
 					</Section>
 				)}

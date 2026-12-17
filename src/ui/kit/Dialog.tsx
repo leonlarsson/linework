@@ -1,5 +1,5 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Button } from "./Button";
 import { releaseFocusAfterClosing } from "./focus";
@@ -42,6 +42,8 @@ export const Dialog = ({
 	wide,
 }: IDialogProps) => {
 	const dragHandle = useDialogDrag();
+	// Focus starts on the panel itself: no control is ringed before the keyboard is used.
+	const popup = useRef<HTMLDivElement>(null);
 	return (
 		<BaseDialog.Root
 			open={open}
@@ -56,8 +58,10 @@ export const Dialog = ({
 				<BaseDialog.Backdrop className={styles.backdrop} />
 
 				<BaseDialog.Popup
+					ref={popup}
 					className={styles.popup}
 					data-wide={wide || undefined}
+					initialFocus={popup}
 					finalFocus={(closeType) => closeType === "keyboard"}
 				>
 					<BaseDialog.Title className={styles.title} {...dragHandle}>

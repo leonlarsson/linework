@@ -12,7 +12,7 @@ interface IFieldProps {
 	children: ReactNode;
 	/** A small control at the far right of the row (a 20px square), e.g. a keyframe button. */
 	action?: ReactNode;
-	/** A small muted line under the row. */
+	/** What the field is for: shown as a tooltip on the label. */
 	hint?: ReactNode;
 	/** The id of the control the label is for, so clicking the label focuses it. */
 	htmlFor?: string;
@@ -26,7 +26,7 @@ interface IFieldProps {
 
 /**
  * The bare field row, for custom controls: the label in a fixed column on the left, the
- * control filling the rest, an optional action at the far right, and an optional hint below.
+ * control filling the rest, an optional action at the far right, and an optional hint on the label.
  * Every field in the kit is laid out this way, so rows line up down a panel.
  */
 export const Field = ({

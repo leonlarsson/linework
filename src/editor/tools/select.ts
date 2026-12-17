@@ -342,7 +342,7 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 				},
 				{ coalesce: drag.key },
 			);
-			state.setStatus(`Turn  ${radToDeg(turned).toFixed(1)}°`);
+			state.setStatus(`Rotate  ${radToDeg(turned).toFixed(1)}°`);
 			break;
 		}
 		case "box": {
@@ -385,7 +385,7 @@ export const selectTool: ITool = {
 	id: "select",
 	name: "Select",
 	key: "V",
-	hint: "Click a shape to select it, drag to move. Shift adds, Alt drags a copy, Alt+click takes what's underneath. Double-click to edit its points.",
+	hint: "Click: select · Drag: move · Shift+click: add · Alt+drag: duplicate · Alt+click: select underneath · Double-click: edit points",
 	cursor: "default",
 	onDown,
 	onMove,

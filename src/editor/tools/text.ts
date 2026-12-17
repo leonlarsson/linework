@@ -19,7 +19,7 @@ export const textTool: ITool = {
 	id: "text",
 	name: "Text",
 	key: "T",
-	hint: "Click where the text should go. What you type becomes shapes, one per letter: to fill, edit and animate.",
+	hint: "Click: place text",
 	cursor: "text",
 	onUp: (pointer) => {
 		// After the click has run its course: a dialog opened in the middle of one loses the

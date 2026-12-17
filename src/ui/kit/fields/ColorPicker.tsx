@@ -161,7 +161,7 @@ export const ColorPicker = ({ value, onChange, swatches }: IColorPickerProps) =>
 						value={hex}
 						onCommit={(color) => change(toHsva(color, hsva.h))}
 						parse={readHex}
-						ariaLabel="Hex colour"
+						ariaLabel="Hex color"
 						isCode
 						maxLength={9}
 					/>

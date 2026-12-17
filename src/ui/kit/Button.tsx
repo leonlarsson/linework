@@ -60,30 +60,32 @@ export const Button = ({
 				releaseFocusAfterPointerClick(event);
 			}}
 		>
-			{icon && <Icon name={icon} size={size === "sm" ? 12 : 14} />}
+			{icon && <Icon name={icon} size={14} />}
 
 			<span className={styles.text}>{children}</span>
 		</BaseButton>
 	);
 };
 
-const ICON_SIZES = { sm: 14, md: 16, lg: 18 } as const;
+const ICON_SIZES = { sm: 14, md: 16, lg: 16 } as const;
 
 interface IIconButtonProps extends TPassedDownProps {
 	icon: TIconName;
 	/** The accessible name, also shown as the tooltip. */
 	label: string;
 	onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
-	/** For on/off buttons and the chosen tool: the lit look, and `aria-pressed`. */
+	/** For on/off buttons and the chosen tool: pressed in, and `aria-pressed`. */
 	isActive?: boolean;
-	/** Squares of 22, 28 and 34px: `sm` in rows and panel headers, `md` in bars, `lg` in the tool rail. */
+	/** Squares of 24 and 28px: `sm` in panels and dialogs, `md` in bars, `lg` (the same as `md`) in the tool rail. */
 	size?: "sm" | "md" | "lg";
 	disabled?: boolean;
 	/** The key that does the same, shown in the tooltip, e.g. "V". */
 	shortcut?: string;
 	tooltipSide?: "top" | "bottom" | "left" | "right";
-	/** Its colour while active: mint, or coral (recording) or amber (a keyframe). */
+	/** Its glyph's colour while active: the text's, or red (recording) or amber (a keyframe). */
 	tone?: "default" | "hot" | "amber";
+	/** Active shows by the icon's colour alone, with no tint or outline: a mark beside a field. */
+	isBare?: boolean;
 }
 
 /** A square button with just an icon. Its label is the accessible name and the tooltip. */
@@ -97,6 +99,7 @@ export const IconButton = ({
 	shortcut,
 	tooltipSide,
 	tone = "default",
+	isBare,
 	...passedDown
 }: IIconButtonProps) => {
 	return (
@@ -106,6 +109,7 @@ export const IconButton = ({
 				className={styles.iconButton}
 				data-size={size}
 				data-tone={tone}
+				data-bare={isBare || undefined}
 				aria-label={label}
 				aria-pressed={isActive}
 				disabled={disabled}

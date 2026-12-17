@@ -43,7 +43,7 @@ export const dotTool: ITool = {
 	id: "dot",
 	name: "Dot",
 	key: "D",
-	hint: "Click to place a dot, drag to lay a row of them. Click a point of the shape to mark it as a dot.",
+	hint: "Click: place a dot · Drag: place a row · Click a point: mark it as a dot",
 	cursor: "crosshair",
 	onDown: (pointer) => {
 		const state = editor();

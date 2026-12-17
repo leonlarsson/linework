@@ -304,7 +304,7 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			);
 			state.setStatus(
 				current.weldTo
-					? "Release to join the two points"
+					? "Release to weld points"
 					: `Move  ${delta[0].toFixed(1)}, ${delta[1].toFixed(1)}`,
 			);
 			break;
@@ -427,7 +427,7 @@ export const editTool: ITool = {
 	id: "edit",
 	name: "Edit points",
 	key: "A",
-	hint: "Click points, edges and surfaces; drag to move. Drop a point on another to join them. Alt-drag an edge to bend it. Double-click an edge for a new point, a point to smooth it.",
+	hint: "Click: select · Drag: move · Drop a point on another: weld · Alt+drag an edge: bend · Double-click an edge: add a point · Double-click a point: smooth",
 	cursor: "default",
 	onDown: (pointer) => {
 		// With no shape open, the first click opens the one under it.

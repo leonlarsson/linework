@@ -55,24 +55,24 @@ export const importSvgText = (text: string, from: string, groupName: string) => 
 					currentColor: mainColorOf(state.brush.stroke.paint),
 				});
 	if (!imported) {
-		notify(`${from} couldn't be read as an SVG`, "Nothing was changed.", "error");
+		notify(`Couldn't read ${from}`, "Nothing was changed.", "error");
 		return false;
 	}
 	const left =
 		imported.skippedCount === 1
-			? " One element that isn't made of lines (text, a picture) was left out."
+			? " Skipped 1 unsupported element (text or image)."
 			: imported.skippedCount > 1
-				? ` ${imported.skippedCount} elements that aren't made of lines (text, pictures) were left out.`
+				? ` Skipped ${imported.skippedCount} unsupported elements (text or images).`
 				: "";
 	if (imported.shapes.length === 0) {
-		notify(`Nothing to draw in ${from}`, `It has no paths or shapes.${left}`, "error");
+		notify(`Nothing to import from ${from}`, `It has no paths or shapes.${left}`, "error");
 		return false;
 	}
 	addShapes(imported.shapes, groupName);
 	const count = imported.shapes.length;
 	notify(
 		`Imported ${count} shape${count === 1 ? "" : "s"} from ${from}`,
-		`Each is a shape of its own, with points to edit and everything to animate${count > 1 ? ", kept together in a group" : ""}.${left}`,
+		`${count > 1 ? "Added as one group." : ""}${left}`.trim() || undefined,
 		"success",
 	);
 	return true;
@@ -132,13 +132,13 @@ const importPicture = async (file: File) => {
 		source = await readAsDataUrl(file);
 		image = await loadImage(source);
 	} catch {
-		notify(`${file.name} couldn't be read as a picture`, "Nothing was changed.", "error");
+		notify(`Couldn't read ${file.name}`, "Nothing was changed.", "error");
 		return;
 	}
 	let width = image.naturalWidth;
 	let height = image.naturalHeight;
 	if (width === 0 || height === 0) {
-		notify(`${file.name} couldn't be read as a picture`, "Nothing was changed.", "error");
+		notify(`Couldn't read ${file.name}`, "Nothing was changed.", "error");
 		return;
 	}
 	const longest = Math.max(width, height);
@@ -173,11 +173,7 @@ const importPicture = async (file: File) => {
 	shape.glow.enabled = false;
 	shape.dots.enabled = false;
 	addShapes([shape]);
-	notify(
-		`Imported ${file.name}`,
-		"Move and resize it like any shape. To trace over it, lower its opacity and lock it in the layers.",
-		"success",
-	);
+	notify(`Imported ${file.name}`, "To trace over it, lower its opacity and lock it.", "success");
 };
 
 /** Brings files in, each by what it is. */
@@ -191,11 +187,7 @@ export const importFiles = async (files: File[]) => {
 		} else if (name.endsWith(FILE_ENDING) || name.endsWith(".json")) {
 			await openDocFile(file);
 		} else {
-			notify(
-				`${file.name} can't be imported`,
-				"SVGs and pictures (PNG, JPEG, WebP, GIF) can.",
-				"error",
-			);
+			notify(`Can't import ${file.name}`, "Supported files: SVG, PNG, JPEG, WebP, GIF.", "error");
 		}
 	}
 };

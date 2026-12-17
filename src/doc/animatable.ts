@@ -94,7 +94,7 @@ export const ANIMATABLE: IAnimatable[] = [
 	},
 	{
 		id: "strokeColor",
-		label: "Stroke colour",
+		label: "Stroke color",
 		type: "color",
 		read: (shape) => (shape.stroke.paint.kind === "solid" ? shape.stroke.paint.color : null),
 		write: (shape, value) => {
@@ -105,7 +105,7 @@ export const ANIMATABLE: IAnimatable[] = [
 	},
 	{
 		id: "fillColor",
-		label: "Fill colour",
+		label: "Fill color",
 		type: "color",
 		read: (shape) => (shape.fill?.kind === "solid" ? shape.fill.color : null),
 		write: (shape, value) => {

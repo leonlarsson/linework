@@ -79,7 +79,7 @@ export const bucketTool: ITool = {
 	id: "bucket",
 	name: "Fill surfaces",
 	key: "G",
-	hint: "Click a surface to fill it with the brush's fill; drag across several. Shift empties a surface, Alt picks its fill up.",
+	hint: "Click: fill a surface · Drag: fill several · Shift+click: clear · Alt+click: sample",
 	cursor: "cell",
 	onDown: (pointer) => {
 		gestureCount++;
@@ -107,7 +107,7 @@ export const eyedropperTool: ITool = {
 	id: "eyedropper",
 	name: "Eyedropper",
 	key: "I",
-	hint: "Click a shape to load its look into the brush: its stroke, fill, glow and dots. On a filled surface, that surface's fill.",
+	hint: "Click a shape: copy its style for new shapes · Click a filled surface: copy that fill",
 	cursor: "copy",
 	onDown: (pointer) => {
 		const state = editor();
@@ -123,6 +123,6 @@ export const eyedropperTool: ITool = {
 			dots,
 			fill: surface?.shapeId === posed.base.id && surface.paint ? surface.paint : fill,
 		});
-		state.setStatus(`The brush now draws like ${posed.base.name}`);
+		state.setStatus(`Copied style from ${posed.base.name}`);
 	},
 };

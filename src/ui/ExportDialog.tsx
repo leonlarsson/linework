@@ -18,7 +18,7 @@ import {
 	type TExportFormat,
 } from "#/render/exports";
 
-import { Dialog, Hint, SegmentedField, SelectField } from "./kit";
+import { Dialog, Hint, SelectField, TabPanel, Tabs } from "./kit";
 
 import styles from "./ExportDialog.module.css";
 
@@ -29,7 +29,7 @@ type TScale = (typeof SCALES)[number];
 const rateLabel = (rate: number) => String(Math.round(rate * 10) / 10);
 
 /** The longest side of the preview, in px. */
-const PREVIEW_SIZE = 260;
+const PREVIEW_SIZE = 340;
 
 interface IPreviewProps {
 	doc: TDoc;
@@ -109,18 +109,18 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	if (format.id === "spriteSheet") {
 		facts.push(
 			`${width * sheet.columns} × ${height * sheet.rows} px`,
-			`${sheet.count} frames of ${width} × ${height}, ${sheet.columns} across`,
+			`${sheet.count} frames at ${width} × ${height} px, ${sheet.columns} per row`,
 		);
 	} else if (format.hasScale) {
 		facts.push(`${width} × ${height} px`);
 	} else {
-		facts.push(`${doc.width} × ${doc.height}, sharp at any size`);
+		facts.push(`${doc.width} × ${doc.height}, scales to any size`);
 	}
 	if (format.isAnimated && format.id !== "spriteSheet") {
-		facts.push(`${frameCount} frames at ${rateLabel(rate)} a second, ${doc.animation.duration} s`);
+		facts.push(`${frameCount} frames at ${rateLabel(rate)} fps, ${doc.animation.duration} s`);
 	}
 	if (!format.isAnimated) {
-		facts.push(`the frame at the playhead (${Math.round(time * doc.animation.framesPerSecond)})`);
+		facts.push(`Frame ${Math.round(time * doc.animation.framesPerSecond)}, at the playhead`);
 	}
 	const isHeavy =
 		format.hasScale &&
@@ -147,7 +147,7 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 			);
 			onClose();
 		} catch {
-			notify("The export didn't work", "Try a smaller scale or a shorter loop.", "error");
+			notify("Export failed", "Try a smaller scale or a shorter loop.", "error");
 		}
 		setProgress(null);
 	};
@@ -169,90 +169,81 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 				keepOpen: true,
 			}}
 		>
-			<div className={styles.format}>
-				<SegmentedField
-					label="Format"
-					value={formatId}
-					options={EXPORT_FORMATS.map((candidate) => ({
-						value: candidate.id,
-						label: candidate.label,
-					}))}
-					onChange={setFormatId}
-					hint={format.description}
-				/>
-			</div>
+			<Tabs
+				value={formatId}
+				onChange={setFormatId}
+				tabs={EXPORT_FORMATS.map((candidate) => ({ value: candidate.id, label: candidate.label }))}
+			>
+				<TabPanel value={formatId}>
+					<div className={styles.layout}>
+						<Preview doc={doc} isAnimated={format.isAnimated} time={time} framesPerSecond={rate} />
 
-			<div className={styles.layout}>
-				<Preview doc={doc} isAnimated={format.isAnimated} time={time} framesPerSecond={rate} />
+						<div className={styles.fields}>
+							<SelectField
+								label="Scale"
+								value={scaleText}
+								disabled={!format.hasScale}
+								options={SCALES.map((value) => ({ value, label: `${value}×` }))}
+								onChange={setScaleText}
+								hint={format.hasScale ? undefined : "Vector formats scale to any size."}
+							/>
 
-				<div className={styles.fields}>
-					<SelectField
-						label="Scale"
-						value={scaleText}
-						disabled={!format.hasScale}
-						options={SCALES.map((value) => ({ value, label: `${value}×` }))}
-						onChange={setScaleText}
-						hint={format.hasScale ? undefined : "Vectors have no pixels to scale."}
-					/>
+							{format.isAnimated && (
+								<SelectField
+									label="Frame rate"
+									value={String(rate)}
+									disabled={rates.length === 0}
+									options={(rates.length > 0 ? rates : [rate]).map((value) => ({
+										value: String(value),
+										label: `${rateLabel(value)} fps`,
+									}))}
+									onChange={(value) =>
+										setPickedRates({ ...pickedRates, [format.id]: Number.parseFloat(value) })
+									}
+									hint={rates.length > 0 ? undefined : "Uses the document's frame rate."}
+								/>
+							)}
 
-					<SelectField
-						label="Frame rate"
-						value={String(rate)}
-						disabled={rates.length === 0}
-						options={(rates.length > 0 ? rates : [rate]).map((value) => ({
-							value: String(value),
-							label: `${rateLabel(value)} a second`,
-						}))}
-						onChange={(value) =>
-							setPickedRates({ ...pickedRates, [format.id]: Number.parseFloat(value) })
-						}
-						hint={
-							rates.length > 0
-								? undefined
-								: format.isAnimated
-									? "Made at the document's own frame rate."
-									: "One frame has no frame rate."
-						}
-					/>
+							{isHeavy && <Hint>Large export. This may take a while and make a big file.</Hint>}
 
-					<ul className={styles.facts}>
-						{facts.map((fact) => (
-							<li key={fact}>{fact}</li>
-						))}
-					</ul>
+							{isUnavailable && <Hint>This browser can't export video. Use GIF instead.</Hint>}
 
-					{isHeavy && (
-						<Hint>That's a lot of pixels: this may take a while, and make a large file.</Hint>
-					)}
+							{format.id === "video" && !isUnavailable && (
+								<Hint>
+									Exports one loop as MP4, or WebM where the browser can't make MP4.
+									{doc.background.isTransparent &&
+										" Video can't be transparent, so the background color is filled in."}
+								</Hint>
+							)}
 
-					{isUnavailable && <Hint>This browser can't make video. A GIF plays anywhere.</Hint>}
+							{doc.background.isTransparent && format.id === "gif" && (
+								<Hint>GIF transparency has hard edges, so glows are cut off where they fade.</Hint>
+							)}
 
-					{format.id === "video" && !isUnavailable && (
-						<Hint>
-							One pass of the loop, as MP4 or, where the browser can't make that, WebM.
-							{doc.background.isTransparent && " Film has no see-through: the colour is filled in."}
-						</Hint>
-					)}
+							<div
+								className={styles.progress}
+								role="progressbar"
+								aria-label="Export progress"
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={Math.round((progress ?? 0) * 100)}
+								data-busy={isBusy || undefined}
+							>
+								<div
+									className={styles.progressBar}
+									style={{ width: `${(progress ?? 0) * 100}%` }}
+								/>
+							</div>
 
-					{doc.background.isTransparent && format.id === "gif" && (
-						<Hint>
-							A GIF's see-through background has hard edges: glows are cut off where they fade.
-						</Hint>
-					)}
-
-					<div
-						className={styles.progress}
-						role="progressbar"
-						aria-label="Export progress"
-						aria-valuemin={0}
-						aria-valuemax={100}
-						aria-valuenow={Math.round((progress ?? 0) * 100)}
-						data-busy={isBusy || undefined}
-					>
-						<div className={styles.progressBar} style={{ width: `${(progress ?? 0) * 100}%` }} />
+							<ul className={styles.facts}>
+								{facts.map((fact) => (
+									<li key={fact}>{fact}</li>
+								))}
+							</ul>
+						</div>
 					</div>
-				</div>
-			</div>
+				</TabPanel>
+			</Tabs>
 		</Dialog>
 	);
 };

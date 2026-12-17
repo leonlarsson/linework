@@ -37,7 +37,6 @@ import {
 	Film,
 	Folder,
 	Fullscreen,
-	Grid2x2,
 	Grid3x3,
 	GripVertical,
 	Group,
@@ -74,11 +73,12 @@ import {
 	Play,
 	Plus,
 	Redo2,
+	RefreshCcw,
 	Repeat,
 	RotateCcw,
-	RotateCcwSquare,
-	RotateCwSquare,
+	RotateCw,
 	Save,
+	Scan,
 	Scissors,
 	ScissorsLineDashed,
 	Search,
@@ -88,7 +88,6 @@ import {
 	SkipBack,
 	SkipForward,
 	Slash,
-	Sparkles,
 	Spline,
 	Square,
 	SquareAxisDashedVertical,
@@ -102,6 +101,7 @@ import {
 	TriangleExclamationPoint,
 	Type,
 	Undo2,
+	Ungroup,
 	Upload,
 	WandSparkles,
 	WavesHorizontal,
@@ -162,7 +162,7 @@ const ICONS = {
 	check: Check,
 	close: X,
 	more: Ellipsis,
-	reset: RotateCcw,
+	reset: RefreshCcw,
 	grip: GripVertical,
 	// Files.
 	download: Download,
@@ -176,7 +176,7 @@ const ICONS = {
 	film: Film,
 	// The view and its helpers.
 	grid: Grid3x3,
-	pixel: Grid2x2,
+	pixel: Scan,
 	crop: Crop,
 	search: Search,
 	panelRight: PanelRight,
@@ -189,8 +189,8 @@ const ICONS = {
 	// Arranging.
 	flipH: CaretsFromAxisDashedVertical,
 	flipV: CaretsFromAxisDashedHorizontal,
-	rotateCw: RotateCwSquare,
-	rotateCcw: RotateCcwSquare,
+	rotateCw: RotateCw,
+	rotateCcw: RotateCcw,
 	alignLeft: AlignStartVertical,
 	alignCenterH: AlignCenterVertical,
 	alignRight: AlignEndVertical,
@@ -204,6 +204,7 @@ const ICONS = {
 	bringForward: LayersArrowUp,
 	sendBackward: LayersArrowDown,
 	group: Group,
+	ungroup: Ungroup,
 	// Points, edges and surfaces.
 	spline: Spline,
 	corner: Angle,
@@ -221,7 +222,6 @@ const ICONS = {
 	sun: Sun,
 	zap: Zap,
 	waves: WavesHorizontal,
-	sparkles: Sparkles,
 	wand: WandSparkles,
 	palette: Palette,
 	// Panels and status.
@@ -247,16 +247,14 @@ export const ICON_NAMES = Object.keys(ICONS) as TIconName[];
  */
 const FILLED: ReadonlySet<TIconName> = new Set<TIconName>([
 	"select",
-	"dot",
 	"stop",
 	"record",
 	"keyframeFilled",
-	"surface",
 ]);
 
 interface IIconProps {
 	name: TIconName;
-	/** In px. 16 in buttons and menus, 12 to 14 in dense rows. */
+	/** In px. 16 in the tool rail, menus and the palette; 14 in panel rows and small buttons; 12 for fold arrows. */
 	size?: number;
 }
 
@@ -264,8 +262,9 @@ export const Icon = ({ name, size = 16 }: IIconProps) => {
 	const Glyph = ICONS[name];
 	return (
 		<Glyph
-			size={size}
-			strokeWidth={1.75}
+			size={name === "record" ? Math.round(size * 0.65) : size}
+			absoluteStrokeWidth
+			strokeWidth={1.25}
 			fill={FILLED.has(name) ? "currentColor" : "none"}
 			aria-hidden="true"
 		/>

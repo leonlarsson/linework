@@ -64,7 +64,7 @@ export const SearchField = ({
 				<button
 					type="button"
 					className={styles.searchClear}
-					aria-label="Clear the search"
+					aria-label="Clear search"
 					onClick={() => {
 						onChange("");
 						input.current?.focus();

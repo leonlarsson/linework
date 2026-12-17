@@ -10,23 +10,24 @@
 	flex: none;
 	align-items: center;
 	gap: 2px;
-	height: 30px;
-	padding: 0 6px 0 4px;
+	height: 32px;
+	padding: 0 10px 0 1px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
 }
 
 .title {
-	color: var(--accent);
+	margin-left: -3px;
+	color: var(--text);
 	font-size: 11px;
 	font-weight: 600;
 }
 
 .count {
 	margin-left: 6px;
-	color: var(--text-faint);
-	font-family: var(--font-mono);
-	font-size: 10px;
+	color: var(--text-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
 }
 
 .spacer {
@@ -42,8 +43,9 @@
 	flex: none;
 	align-items: center;
 	gap: 4px;
-	padding: 6px 6px 6px 8px;
+	padding: 4px 10px 4px 0;
 	border-bottom: 1px solid var(--border);
+	background: var(--surface);
 }
 
 .list {
@@ -72,6 +74,15 @@
 	opacity: 1;
 }
 
+.row .switches > button[aria-pressed="true"] {
+	color: var(--text);
+}
+
+/* One of the two is set: the other stays out of sight until the pointer is on the row. */
+.row:not(:hover, :focus-within) .switches[data-set] > button:not([aria-pressed="true"]) {
+	visibility: hidden;
+}
+
 .empty {
 	margin: 0;
 	padding: 10px;
@@ -86,17 +97,20 @@
 	align-items: center;
 	gap: 4px;
 	height: 26px;
-	padding: 0 6px 0 10px;
-	border-left: 2px solid transparent;
+	padding: 0 10px;
 }
 
 .row:hover {
-	background: var(--surface-raised);
+	background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+/* Some of its shapes are selected, not all. */
+.row[data-partly-selected] {
+	background: color-mix(in srgb, var(--selected) 45%, transparent);
 }
 
 .row[data-selected] {
-	border-left-color: var(--accent);
-	background: var(--accent-soft);
+	background: var(--selected);
 }
 
 .row[data-drop="above"]::before,
@@ -121,8 +135,8 @@
 	flex: none;
 	width: 10px;
 	height: 10px;
-	border-radius: 50%;
-	box-shadow: 0 0 0 1px var(--border-strong);
+	border-radius: var(--radius-pill);
+	box-shadow: 0 0 0 1px var(--divider);
 }
 
 .chip[data-none] {
@@ -153,36 +167,31 @@
 
 .tag {
 	flex: none;
-	padding: 0 4px;
-	border-radius: var(--radius-sm);
-	background: var(--amber-soft);
 	color: var(--amber);
 	font-size: 11px;
 	font-weight: 600;
 }
 
+/* Last in the row, under the header's last button, whether or not lock and hide show. */
 .animated {
 	display: grid;
 	flex: none;
+	order: 2;
 	place-items: center;
-	color: var(--amber);
+	width: 20px;
+	color: var(--text-faint);
 }
 
 /* ------------------------------------------------------------ groups */
 
 /* A shape in a group, a step in under the group's row. */
 .row[data-in-group] {
-	padding-left: 28px;
+	padding-left: 30px;
 }
 
 .row[data-group-row] {
 	gap: 2px;
-	padding-left: 2px;
-}
-
-/* Some of its shapes are selected, not all. */
-.row[data-partly-selected] {
-	border-left-color: var(--accent);
+	padding-left: 4px;
 }
 
 .fold {

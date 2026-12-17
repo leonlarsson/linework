@@ -1,14 +1,8 @@
+/* A key or a combination, as plain text: "Ctrl+K". In running text it's a little stronger than the words around it. */
 .kbd {
-	display: inline-block;
-	min-width: 1.5em;
-	padding: 0 4px;
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-sm);
-	background: var(--surface-sunken);
-	color: var(--text-muted);
-	font-family: var(--font-mono);
-	font-size: 10px;
-	line-height: 1.5;
-	text-align: center;
+	color: var(--kbd-color, var(--text-muted));
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: 500;
 	white-space: nowrap;
 }

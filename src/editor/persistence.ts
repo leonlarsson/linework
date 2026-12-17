@@ -84,7 +84,7 @@ const saveNow = async () => {
 		saving.hasWarned = true;
 		notify(
 			"Couldn't save in this browser",
-			"Its storage is full or switched off. Use File → Save to file to keep your work.",
+			"Browser storage is full or disabled. Use File → Save to file to keep your work.",
 			"error",
 		);
 	}
@@ -145,7 +145,7 @@ export const openKeptDoc = async (id: string) => {
 	const stored = await readStored(id).catch(() => undefined);
 	const doc = stored ? repairDoc(stored.doc) : null;
 	if (!doc) {
-		notify("That document couldn't be opened", "It's still kept in this browser.", "error");
+		notify("Couldn't open that document", "It's still saved in this browser.", "error");
 		return;
 	}
 	fresh.doc = null;
@@ -161,7 +161,7 @@ export const duplicateKeptDoc = async (doc: TDoc) => {
 	try {
 		await writeStored({ ...doc, id: newId(), name: `${doc.name} copy` });
 	} catch {
-		notify("Couldn't make a copy", "This browser's storage is full or switched off.", "error");
+		notify("Couldn't duplicate the document", "Browser storage is full or disabled.", "error");
 	}
 };
 
@@ -172,9 +172,8 @@ export const duplicateKeptDoc = async (doc: TDoc) => {
 export const deleteKeptDoc = (doc: TDoc, then: () => void) => {
 	ask({
 		title: `Delete ${doc.name}?`,
-		description:
-			"It's removed from this browser for good. A copy saved to a file (File → Save to file) isn't touched.",
-		confirmLabel: "Delete it",
+		description: "This removes it from this browser permanently. Files you saved aren't affected.",
+		confirmLabel: "Delete",
 		isDangerous: true,
 		onConfirm: async () => {
 			const wasOpen = editor().doc.id === doc.id;
@@ -233,8 +232,8 @@ const moveOldDoc = async () => {
 	}
 	if (!doc) {
 		notify(
-			"Your last document couldn't be opened",
-			"It's kept in this browser's storage as a backup; a starter is open instead.",
+			"Couldn't open your last document",
+			"A backup is saved in this browser. A template is open instead.",
 			"error",
 		);
 		write(`${PREFIX}:backup:${Date.now()}`, old);
@@ -288,8 +287,8 @@ const readStoredOnce = async () => {
 		if (stored) {
 			// Never thrown away: it stays in its slot, and the user is told.
 			notify(
-				"Your last document couldn't be opened",
-				"It's still kept in this browser; a starter is open instead.",
+				"Couldn't open your last document",
+				"It's still saved in this browser. A template is open instead.",
 				"error",
 			);
 		}

@@ -29,7 +29,7 @@ export {
 	VectorField,
 } from "./fields";
 export { Icon, type TIconName } from "./Icon";
-export { Kbd } from "./Kbd";
+export { Kbd, keysText } from "./Kbd";
 export {
 	ContextMenu,
 	Menu,

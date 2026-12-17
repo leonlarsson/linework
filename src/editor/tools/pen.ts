@@ -167,7 +167,7 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 		snapped.kind === "point"
 			? "Click to join this point"
 			: snapped.kind === "edge"
-				? "Click to join this edge with a new point"
+				? "Click to join this edge at a new point"
 				: "Click for a corner, drag for a curve. Enter or Esc ends the line.",
 	);
 };
@@ -182,7 +182,7 @@ export const penTool: ITool = {
 	id: "pen",
 	name: "Pen",
 	key: "P",
-	hint: "Click to place points joined by lines, drag for curves. Click an existing point or edge to end the line there: closed loops become surfaces.",
+	hint: "Click: add a point · Drag: curve · Click a point or edge: end the line there",
 	cursor: "crosshair",
 	onDown,
 	onMove,

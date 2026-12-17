@@ -4,7 +4,7 @@
 	position: fixed;
 	inset: 0;
 	z-index: var(--z-dialog);
-	background: color-mix(in srgb, var(--bg) 62%, transparent);
+	background: color-mix(in srgb, var(--bg) 72%, transparent);
 	transition: opacity 120ms;
 }
 
@@ -21,16 +21,15 @@
 	z-index: calc(var(--z-dialog) + 1);
 	display: flex;
 	flex-direction: column;
-	gap: 10px;
+	gap: 12px;
 	width: 420px;
 	max-width: calc(100vw - 32px);
 	max-height: calc(100dvh - 48px);
-	padding: 0 14px 14px;
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-lg);
+	padding: 0 16px 10px;
+	border: 1px solid var(--divider);
+	border-radius: var(--radius-md);
 	background: var(--surface-raised);
 	color: var(--text);
-	box-shadow: var(--shadow-panel);
 	outline: 0;
 	/* Clips the title bar's band to the rounded corners. */
 	overflow: hidden;
@@ -63,14 +62,17 @@
 /* The title bar: a header band across the top, which also moves the dialog. */
 .title {
 	flex: none;
-	margin: 0 -14px;
-	padding: 9px 14px 8px;
-	border-bottom: 1px solid var(--border);
+	display: flex;
+	align-items: center;
+	height: 32px;
+	margin: 0 -16px;
+	padding: 0 16px;
+	border-bottom: 1px solid var(--divider);
 	background: var(--panel-header);
 	cursor: grab;
 	user-select: none;
 	touch-action: none;
-	font-size: 11px;
+	font-size: 12px;
 	font-weight: 600;
 	color: var(--text);
 }
@@ -93,13 +95,25 @@
 	overflow-y: auto;
 	/* Room inside the scrolling edge for focus rings, given back outside so nothing moves. */
 	margin: -3px;
-	padding: 3px;
+	padding: 3px 3px 5px;
 }
 
+/* The footer: a band across the bottom that mirrors the title bar, so scrolling content ends at an edge. */
 .actions {
 	flex: none;
 	display: flex;
 	justify-content: flex-end;
 	gap: 6px;
-	margin-top: 4px;
+	margin: 0 -16px;
+	padding: 10px 16px 0;
+	border-top: 1px solid var(--border);
+}
+
+/* Under a dialog opened from it (a question), a dialog is dimmed like the page behind. */
+.popup[data-nested-dialog-open]::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background: color-mix(in srgb, var(--bg) 60%, transparent);
+	pointer-events: none;
 }

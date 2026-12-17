@@ -594,7 +594,7 @@ const InspectorBlock = () => {
 						onChange={setPanel}
 						tabs={[
 							{ value: "shape", label: "Shape", icon: "shapes" },
-							{ value: "effects", label: "Effects", icon: "sparkles" },
+							{ value: "effects", label: "Effects", icon: "repeat" },
 							{ value: "document", label: "Doc", icon: "file" },
 						]}
 					>

@@ -83,11 +83,11 @@ const drawArtboard = (ctx: TContext, state: TState) => {
 			ctx.moveTo(x, sy);
 			ctx.lineTo(x + width, sy);
 		}
-		ctx.strokeStyle = withAlpha(tokens.accent, 0.09);
+		ctx.strokeStyle = withAlpha(tokens.text, 0.05);
 		ctx.lineWidth = 1;
 		ctx.stroke();
 	}
-	ctx.strokeStyle = withAlpha(tokens.accent, 0.28);
+	ctx.strokeStyle = withAlpha(tokens.text, 0.16);
 	ctx.lineWidth = 1;
 	ctx.strokeRect(
 		Math.round(x) - 0.5,
@@ -127,6 +127,10 @@ const drawSelection = (ctx: TContext, state: TState) => {
 	}
 	const [x1, y1] = toScreen(state.view, [gizmo.bounds.minX, gizmo.bounds.minY]);
 	const [x2, y2] = toScreen(state.view, [gizmo.bounds.maxX, gizmo.bounds.maxY]);
+	// Scaled down to nothing: there's no box to draw handles on.
+	if (Math.abs(x2 - x1) < 0.5 && Math.abs(y2 - y1) < 0.5) {
+		return;
+	}
 	ctx.strokeStyle = withAlpha(tokens.accent, 0.55);
 	ctx.setLineDash([4, 3]);
 	ctx.strokeRect(

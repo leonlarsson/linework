@@ -2,7 +2,7 @@
 	position: fixed;
 	inset: 0;
 	z-index: var(--z-dialog);
-	background: color-mix(in srgb, var(--bg) 55%, transparent);
+	background: color-mix(in srgb, var(--bg) 72%, transparent);
 	transition: opacity 100ms;
 }
 
@@ -23,11 +23,10 @@
 	max-width: calc(100vw - 32px);
 	max-height: min(460px, 70vh);
 	overflow: hidden;
-	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-lg);
+	border: 1px solid var(--divider);
+	border-radius: var(--radius-md);
 	background: var(--surface-raised);
 	color: var(--text);
-	box-shadow: var(--shadow-panel);
 	outline: 0;
 	transform: translateX(-50%);
 	transition:
@@ -90,14 +89,16 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: 30px;
+	height: 28px;
 	padding: 0 8px;
 	border-radius: var(--radius-sm);
 	cursor: default;
 }
 
 .item[data-active] {
-	background: var(--accent-soft);
+	--kbd-color: var(--accent-contrast);
+	background: var(--accent);
+	color: var(--accent-contrast);
 }
 
 .itemIcon {
@@ -106,10 +107,6 @@
 	place-items: center;
 	width: 16px;
 	color: var(--text-muted);
-}
-
-.item[data-active] .itemIcon {
-	color: var(--accent);
 }
 
 .itemLabel {
@@ -122,7 +119,23 @@
 
 .itemGroup {
 	flex: none;
-	color: var(--text-faint);
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.item[data-active] .itemIcon,
+.item[data-active] .itemGroup {
+	color: inherit;
+}
+
+/* A heading over a group's rows, like a menu's. */
+.groupLabel {
+	padding: 8px 8px 4px;
+	color: var(--text-muted);
 	font-size: 11px;
 	font-weight: 600;
+}
+
+.groupLabel:first-child {
+	padding-top: 2px;
 }

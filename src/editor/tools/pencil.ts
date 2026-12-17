@@ -127,7 +127,7 @@ export const pencilTool: ITool = {
 	id: "pencil",
 	name: "Pencil",
 	key: "B",
-	hint: "Draw freehand: the line is smoothed into curves. Start or end on a point to join it; end where you began to close a surface.",
+	hint: "Drag: draw freehand · Start or end on a point: join it · End where you started: close a surface",
 	cursor: "crosshair",
 	onDown: (pointer: IPointer) => {
 		trail = [pointer.doc];

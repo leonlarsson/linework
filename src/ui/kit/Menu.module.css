@@ -8,7 +8,7 @@
 	height: 28px;
 	padding: 0 6px 0 8px;
 	border-radius: var(--radius-sm);
-	font-weight: 550;
+	font-weight: 500;
 	color: var(--text-muted);
 	white-space: nowrap;
 	transition:
@@ -23,7 +23,7 @@
 	padding: 0;
 }
 
-.trigger:hover,
+.trigger:hover:not([data-disabled]),
 .trigger[data-popup-open] {
 	background: color-mix(in srgb, var(--text) 6%, transparent);
 	color: var(--text);
@@ -32,6 +32,11 @@
 .trigger:focus-visible {
 	outline: 1px solid var(--accent);
 	outline-offset: 1px;
+}
+
+.trigger[data-disabled] {
+	color: var(--text-faint);
+	cursor: default;
 }
 
 .chevron {
@@ -47,16 +52,15 @@
 .popup {
 	box-sizing: border-box;
 	min-width: 180px;
-	max-width: min(320px, calc(100vw - 16px));
+	max-width: min(360px, calc(100vw - 16px));
 	/* Long menus scroll instead of running off the window. */
 	max-height: var(--available-height);
 	overflow-y: auto;
 	padding: 4px;
 	border: 1px solid var(--border-strong);
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-sm);
 	background: var(--surface-raised);
 	color: var(--text);
-	box-shadow: var(--shadow-panel);
 	outline: 0;
 	transform-origin: var(--transform-origin);
 	transition:
@@ -87,10 +91,11 @@
 	user-select: none;
 }
 
+/* Where the keyboard or the pointer is: solid, with everything in the row in its contrast colour. */
 .item[data-highlighted],
 .item[data-popup-open] {
-	background: var(--accent-soft);
-	color: var(--accent-hover);
+	background: var(--accent);
+	color: var(--accent-contrast);
 }
 
 .item[data-tone="danger"] {
@@ -98,8 +103,8 @@
 }
 
 .item[data-tone="danger"][data-highlighted] {
-	background: var(--hot-soft);
-	color: var(--danger);
+	background: var(--danger);
+	color: var(--accent-contrast);
 }
 
 .item[data-disabled] {
@@ -139,32 +144,55 @@
 	color: var(--text-muted);
 }
 
+.item[data-disabled] .description {
+	color: var(--text-faint);
+}
+
+.item[data-highlighted] .description,
+.item[data-popup-open] .description {
+	color: inherit;
+}
+
 .shortcut {
 	flex: none;
 	margin-left: 20px;
-	font-family: var(--font-mono);
-	font-size: 10px;
+	font-family: inherit;
+	font-size: 11px;
 	color: var(--text-muted);
 	white-space: nowrap;
+}
+
+/* With a description under the label, the icon and the key stay on the label's line. */
+.item:has(.description) {
+	align-items: flex-start;
+}
+
+.item:has(.description) .lead,
+.item:has(.description) .shortcut {
+	margin-top: 1px;
 }
 
 .item[data-disabled] .shortcut {
 	color: var(--text-faint);
 }
 
+.item[data-highlighted] .shortcut,
+.item[data-popup-open] .shortcut {
+	color: inherit;
+}
+
 .indicator {
 	display: grid;
 	place-items: center;
 	flex: none;
-	color: var(--accent);
+	color: currentcolor;
 }
 
 .radioDot {
 	width: 6px;
 	height: 6px;
-	/* At least half its size, so it's round. */
-	border-radius: var(--radius-sm);
-	background: var(--accent);
+	border-radius: var(--radius-pill);
+	background: currentcolor;
 }
 
 .submenuArrow {
@@ -174,10 +202,15 @@
 	color: var(--text-muted);
 }
 
+.item[data-highlighted] .submenuArrow,
+.item[data-popup-open] .submenuArrow {
+	color: inherit;
+}
+
 .groupLabel {
 	padding: 6px 8px 3px 6px;
 	font-size: 11px;
-	color: var(--text-faint);
+	color: var(--text-muted);
 	cursor: default;
 	user-select: none;
 	font-weight: 600;

@@ -4,15 +4,17 @@
 }
 
 .group {
-	margin-bottom: 14px;
+	margin-bottom: 16px;
 	break-inside: avoid;
 }
 
 .heading {
-	margin: 0 0 4px;
-	color: var(--accent);
+	margin: 0 0 6px;
+	padding-bottom: 6px;
+	border-bottom: 1px solid var(--border);
+	color: var(--text-muted);
 	font-size: 11px;
-	font-weight: 500;
+	font-weight: 600;
 }
 
 .line {
@@ -20,16 +22,38 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	min-height: 24px;
-	border-bottom: 1px solid var(--border);
+	min-height: 26px;
 }
 
 .name {
 	color: var(--text);
 }
 
-.keys {
+/* Several keys that do the same: "or" between them, so they don't read as one chord. */
+.keys,
+.combo {
 	display: inline-flex;
 	flex: none;
-	gap: 4px;
+	align-items: baseline;
+	gap: 6px;
+}
+
+.or {
+	color: var(--text-faint);
+	font-size: 11px;
+}
+
+/* What the mouse does: words, not keys. */
+.gesture {
+	flex: none;
+	color: var(--text-muted);
+}
+
+/* A lone punctuation key (",", ".", "[") would be lost as plain text: it gets a cap. */
+.combo[data-lone-mark] kbd {
+	min-width: 18px;
+	padding: 0 4px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	text-align: center;
 }

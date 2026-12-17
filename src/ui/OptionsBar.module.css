@@ -5,15 +5,15 @@
 	height: 36px;
 	min-width: 0;
 	padding: 0 10px;
-	border-bottom: 1px solid var(--border);
-	background: var(--surface);
+	border-bottom: 1px solid var(--divider);
+	background: var(--panel-header);
 }
 
 .tool {
 	flex: none;
-	min-width: 64px;
-	color: var(--accent);
-	font-size: 11px;
+	min-width: 68px;
+	color: var(--text);
+	font-size: 12px;
 	font-weight: 600;
 }
 
@@ -21,7 +21,7 @@
 	display: flex;
 	flex: 1;
 	align-items: center;
-	gap: 10px;
+	gap: 8px;
 	min-width: 0;
 	overflow: hidden;
 }

@@ -1,13 +1,13 @@
 .timeline {
 	--labels-width: 200px;
 	--lane-padding: 14px;
-	--row-height: 22px;
+	--row-height: 26px;
 
 	display: flex;
 	flex-direction: column;
 	min-height: 0;
 	height: 100%;
-	border-top: 1px solid var(--border);
+	border-top: 1px solid var(--divider);
 	background: var(--surface);
 }
 
@@ -18,8 +18,8 @@
 	flex: none;
 	align-items: center;
 	gap: 4px;
-	height: 34px;
-	padding: 0 8px;
+	height: 32px;
+	padding: 0 10px;
 	border-bottom: 1px solid var(--border);
 	background: var(--panel-header);
 }
@@ -42,20 +42,19 @@
 	gap: 5px;
 	min-width: 132px;
 	margin-left: 8px;
-	font-family: var(--font-mono);
 	font-variant-numeric: tabular-nums;
 }
 
 .readoutFrame {
 	min-width: 3ch;
-	color: var(--amber);
-	font-size: 14px;
-	font-weight: 600;
+	color: var(--text);
+	font-size: 12px;
+	font-weight: 500;
 	text-align: right;
 }
 
 .readoutTotal {
-	color: var(--text-faint);
+	color: var(--text-muted);
 }
 
 .readoutSeconds {
@@ -63,9 +62,30 @@
 	color: var(--text-muted);
 }
 
+/* The ease menu, boxed like the Length and FPS wells it shares the bar with. */
+.ease {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 28px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+}
+
+.ease > button {
+	height: 26px;
+}
+
 .easeLabel {
 	margin-right: 6px;
 	color: var(--text-muted);
+	font-size: 11px;
+}
+
+/* No keyframe is selected: nothing to say but that. */
+.easeNone {
+	color: var(--text-faint);
 }
 
 /* ------------------------------------------------------------ the lanes */
@@ -103,7 +123,7 @@
 .corner {
 	padding: 0 10px;
 	border-right: 1px solid var(--border);
-	color: var(--text-faint);
+	color: var(--text-muted);
 	font-size: 11px;
 	line-height: 22px;
 	font-weight: 600;
@@ -122,18 +142,24 @@
 	background: var(--text-faint);
 }
 
+/* A whole second: taller than the frames between. */
+.tick[data-second] {
+	height: 7px;
+	background: var(--text-muted);
+}
+
 .tick[data-labelled] {
-	height: 8px;
+	height: 10px;
 	background: var(--text-muted);
 }
 
 .tickLabel {
 	position: absolute;
-	bottom: 8px;
+	bottom: 9px;
 	left: 3px;
 	color: var(--text-muted);
-	font-family: var(--font-mono);
-	font-size: 9px;
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
 	line-height: 1;
 }
 
@@ -157,12 +183,11 @@
 }
 
 .shapeLabel {
-	border-left: 2px solid transparent;
 	background: var(--panel-header);
 }
 
 .shapeLabel[data-selected] {
-	border-left-color: var(--accent);
+	background: var(--selected);
 }
 
 .shapeName {
@@ -184,15 +209,14 @@
 .note {
 	min-width: 0;
 	overflow: hidden;
-	color: var(--accent);
-	font-family: var(--font-mono);
-	font-size: 9px;
+	color: var(--text-muted);
+	font-size: 10px;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 
 .rowLabel {
-	padding-left: 22px;
+	padding-left: 24px;
 }
 
 .rowName {
@@ -224,19 +248,23 @@
 	background: var(--surface);
 }
 
+.lane[data-shape][data-selected] {
+	background: color-mix(in srgb, var(--selected) 40%, transparent);
+}
+
 /* A shape with effects moves the whole loop long: a band says so. */
 .lane[data-loops]::before {
 	position: absolute;
-	top: 9px;
+	top: 11px;
 	right: var(--lane-padding);
 	left: var(--lane-padding);
 	height: 3px;
 	border-radius: var(--radius-sm);
-	background: repeating-linear-gradient(90deg, var(--accent-soft) 0 6px, transparent 6px 10px);
+	background: repeating-linear-gradient(90deg, var(--border-strong) 0 6px, transparent 6px 10px);
 	content: "";
 }
 
-/* A keyframe: a diamond. Picked ones are filled mint and ringed, not only recoloured. */
+/* A keyframe: a diamond. A selected one is larger and ringed, and stays the keyframe color. */
 .key {
 	all: unset;
 	position: absolute;
@@ -265,7 +293,7 @@
 	width: 11px;
 	height: 11px;
 	border-color: var(--text);
-	background: var(--accent);
+	background: var(--amber);
 }
 
 .key:focus-visible {

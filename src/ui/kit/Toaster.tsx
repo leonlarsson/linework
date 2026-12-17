@@ -11,13 +11,12 @@ const ToastList = () => {
 	return toasts.map((toast) => (
 		<Toast.Root key={toast.id} toast={toast} className={styles.toast}>
 			<Toast.Content className={styles.content}>
-				{/* Its kind shows as an icon as well as a colour. */}
-				<span className={styles.kind}>
-					<Icon
-						name={toast.type === "error" ? "warning" : toast.type === "success" ? "check" : "info"}
-						size={14}
-					/>
-				</span>
+				{/* A problem or a success shows as an icon as well as a colour; plain news needs none. */}
+				{(toast.type === "error" || toast.type === "success") && (
+					<span className={styles.kind}>
+						<Icon name={toast.type === "error" ? "warning" : "check"} size={14} />
+					</span>
+				)}
 
 				<div className={styles.text}>
 					<Toast.Title className={styles.title} />

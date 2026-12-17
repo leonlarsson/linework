@@ -34,7 +34,9 @@ export const fitArtboard = () => {
 		(viewportSize.width - margin * 2) / doc.width,
 		(viewportSize.height - margin * 2) / doc.height,
 	);
-	const fitted = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
+	// A fit that lands just under actual size is shown at actual size: every pixel stays sharp.
+	const snapped = zoom >= 0.95 && zoom < 1 ? 1 : zoom;
+	const fitted = Math.min(Math.max(snapped, MIN_ZOOM), MAX_ZOOM);
 	setView({
 		zoom: fitted,
 		x: (viewportSize.width - doc.width * fitted) / 2,

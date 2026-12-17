@@ -23,11 +23,11 @@ type TChoice = TPaintKind | "none";
 
 const CHOICES: { value: TChoice; label: string }[] = [
 	{ value: "none", label: "None" },
-	{ value: "solid", label: "Colour" },
+	{ value: "solid", label: "Solid color" },
 	{ value: "linear", label: "Linear gradient" },
 	{ value: "radial", label: "Radial gradient" },
 	{ value: "dots", label: "Halftone dots" },
-	{ value: "hatch", label: "Hatch lines" },
+	{ value: "hatch", label: "Hatch" },
 ];
 
 /** A paint of another kind that keeps the look as close as it can: the same main colour. */
@@ -139,11 +139,11 @@ const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps) => {
 					))}
 				</div>
 
-				<IconButton icon="plus" label="Add a colour stop" size="sm" onClick={add} />
+				<IconButton icon="plus" label="Add stop" size="sm" onClick={add} />
 
 				<IconButton
 					icon="trash"
-					label="Remove the picked stop"
+					label="Remove stop"
 					size="sm"
 					disabled={stops.length <= 2}
 					onClick={() => {
@@ -154,14 +154,14 @@ const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps) => {
 			</div>
 
 			<ColorField
-				label="Stop colour"
+				label="Stop color"
 				value={stop.color}
 				swatches={swatches}
 				onChange={(color) => setStop({ color })}
 			/>
 
 			<SliderField
-				label="Stop place"
+				label="Stop position"
 				value={Math.round(stop.offset * 100)}
 				min={0}
 				max={100}
@@ -184,6 +184,8 @@ interface IPaintFieldProps {
 	swatches?: string[];
 	/** Shown next to the colour of a solid paint: its keyframe button. */
 	colorAction?: ReactNode;
+	/** What it paints is switched off: the kind and the colour are shown greyed. */
+	disabled?: boolean;
 }
 
 /** Picks what something is painted with: a colour, a gradient, a pattern, or nothing. */
@@ -195,13 +197,14 @@ export const PaintField = ({
 	fallbackColor = "#2ff0b4",
 	swatches,
 	colorAction,
+	disabled,
 }: IPaintFieldProps) => {
 	const choices = isForStroke
 		? CHOICES.filter((choice) => ["solid", "linear", "radial"].includes(choice.value))
 		: CHOICES;
 	const spanField = value && value.kind !== "solid" && !isForStroke && (
 		<SegmentedField
-			label="Spans"
+			label="Fit to"
 			value={value.span}
 			options={[
 				{ value: "surface", label: "Each surface" },
@@ -216,6 +219,7 @@ export const PaintField = ({
 				label={label}
 				value={(value?.kind ?? "none") as TChoice}
 				options={choices}
+				disabled={disabled}
 				onChange={(kind) =>
 					onChange(kind === "none" ? null : paintOfKind(kind, value, fallbackColor))
 				}
@@ -223,10 +227,11 @@ export const PaintField = ({
 
 			{value?.kind === "solid" && (
 				<ColorField
-					label="Colour"
+					label="Color"
 					value={value.color}
 					swatches={swatches}
 					action={colorAction}
+					disabled={disabled}
 					onChange={(color) => onChange({ ...value, color })}
 				/>
 			)}
@@ -242,7 +247,7 @@ export const PaintField = ({
 			{value?.kind === "linear" && (
 				<>
 					<SliderField
-						label="Direction"
+						label="Angle"
 						value={value.gradientAngle}
 						min={-180}
 						max={180}
@@ -271,7 +276,7 @@ export const PaintField = ({
 			{value?.kind === "radial" && (
 				<>
 					<VectorField
-						label="Centre"
+						label="Center"
 						value={[
 							Math.round(value.gradientCenter[0] * 100),
 							Math.round(value.gradientCenter[1] * 100),
@@ -282,7 +287,7 @@ export const PaintField = ({
 					/>
 
 					<SliderField
-						label="Reach"
+						label="Radius"
 						value={Math.round(value.gradientRadius * 100)}
 						min={1}
 						max={200}
@@ -296,7 +301,7 @@ export const PaintField = ({
 			{(value?.kind === "dots" || value?.kind === "hatch") && (
 				<>
 					<ColorField
-						label={value.kind === "dots" ? "Dot colour" : "Line colour"}
+						label={value.kind === "dots" ? "Dot color" : "Line color"}
 						value={value.color}
 						swatches={swatches}
 						onChange={(color) => onChange({ ...value, color })}
@@ -310,7 +315,7 @@ export const PaintField = ({
 
 					{value.backgroundColor !== null && (
 						<ColorField
-							label="Behind it"
+							label="Background color"
 							value={value.backgroundColor}
 							swatches={swatches}
 							onChange={(backgroundColor) => onChange({ ...value, backgroundColor })}
@@ -351,7 +356,7 @@ export const PaintField = ({
 					/>
 
 					<SliderField
-						label="Shrink towards"
+						label="Shrink direction"
 						value={value.fadeAngle}
 						min={-180}
 						max={180}
@@ -361,7 +366,7 @@ export const PaintField = ({
 					/>
 
 					<SliderField
-						label="Grid turn"
+						label="Grid angle"
 						value={value.gridAngle}
 						min={0}
 						max={90}

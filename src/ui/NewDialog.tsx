@@ -15,15 +15,14 @@ import {
 	startDoc,
 } from "#/editor/persistence";
 import { useEditor } from "#/editor/store";
-import { APP_NAME } from "#/lib/app";
 import { renderToCanvas } from "#/render/drawCanvas";
 
-import { Dialog, Icon, IconButton, type TIconName } from "./kit";
+import { Dialog, Icon, IconButton, InlineNumber, Tooltip } from "./kit";
 
 import styles from "./NewDialog.module.css";
 
 /** How many times larger than it shows a thumbnail is drawn before it's brought down. */
-const OVERSAMPLING = 3;
+const OVERSAMPLING = 4;
 
 /** Artboards to start a blank document on. */
 const SIZES: { name: string; width: number; height: number }[] = [
@@ -33,12 +32,26 @@ const SIZES: { name: string; width: number; height: number }[] = [
 	{ name: "Icon", width: 64, height: 64 },
 ];
 
+/** An artboard's proportions at icon size: its longer side fills the icon. */
+const glyphSize = (width: number, height: number) => {
+	const longest = Math.max(width, height);
+	// A small artboard is drawn small, so an icon's square doesn't pass for the large one.
+	const side = longest < 256 ? SMALL_GLYPH : GLYPH;
+	return { width: (width / longest) * side, height: (height / longest) * side };
+};
+
+const GLYPH = 16;
+const SMALL_GLYPH = 9;
+
+/** The largest artboard side offered: beyond it a canvas gets too big to draw. */
+const MAX_SIDE = 8192;
+
 /** The starters that are drawings to take apart; the empty ones are offered as sizes instead. */
 const DRAWINGS = STARTERS.filter((starter) => starter.id !== "blank" && starter.id !== "sprite");
 
 /**
- * A small picture of a document, filled edge to edge: the middle of a drawing wider or taller
- * than the card. It's drawn three times as large as it shows and brought down smoothly, since
+ * A small picture of a document, filling its card (or shown whole, when it's shaped much unlike
+ * the card). It's drawn three times as large as it shows and brought down smoothly, since
  * fine lines and glows drawn straight at thumbnail size come out as blocks.
  */
 const Thumbnail = ({ doc }: { doc: TDoc }) => {
@@ -57,7 +70,10 @@ const Thumbnail = ({ doc }: { doc: TDoc }) => {
 			if (width === 0 || height === 0) {
 				return;
 			}
-			const cover = Math.max(width / doc.width, height / doc.height);
+			// A drawing shaped much unlike the card is shown whole, so nothing is cut mid-shape.
+			const shapes = [width / doc.width, height / doc.height];
+			const isUnlike = Math.max(...shapes) / Math.min(...shapes) > 1.4;
+			const cover = isUnlike ? Math.min(...shapes) : Math.max(...shapes);
 			const picture = renderToCanvas(
 				buildDisplayList(doc, doc.animation.duration * 0.3),
 				cover * OVERSAMPLING,
@@ -108,27 +124,28 @@ interface IKeptCardProps {
 	onChange: () => void;
 }
 
-/** A document kept in this browser: open it, copy it, delete it. */
-const KeptCard = ({ kept, onOpen, onChange }: IKeptCardProps) => {
+/** A saved document, as a row: open it, duplicate it, delete it. */
+const KeptRow = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 	const { doc } = kept;
-	const count = doc.shapes.length;
 	return (
-		<div className={styles.kept} data-open={kept.isOpen || undefined}>
-			<button type="button" className={styles.starter} onClick={onOpen}>
-				<Thumbnail doc={doc} />
-
-				<span className={`${styles.name} ${styles.inset}`}>
-					<span className={styles.keptName}>{doc.name}</span>
-
-					{kept.isOpen && <span className={styles.later}>Open</span>}
+		<li className={styles.row} data-open={kept.isOpen || undefined}>
+			<button type="button" className={styles.rowOpen} onClick={onOpen}>
+				<span className={styles.rowThumb}>
+					<Thumbnail doc={doc} />
 				</span>
 
-				<span className={`${styles.description} ${styles.inset}`}>
-					{count} shape{count === 1 ? "" : "s"} · {timeSince(kept.changedAt)}
+				<span className={styles.rowName}>{doc.name}</span>
+
+				{kept.isOpen && <span className={styles.rowMeta}>Current</span>}
+
+				<span className={`${styles.rowMeta} ${styles.rowSize}`}>
+					{doc.width} × {doc.height}
 				</span>
+
+				<span className={`${styles.rowMeta} ${styles.rowTime}`}>{timeSince(kept.changedAt)}</span>
 			</button>
 
-			<span className={styles.keptActions}>
+			<span className={styles.rowActions}>
 				<IconButton
 					size="sm"
 					icon="duplicate"
@@ -143,7 +160,7 @@ const KeptCard = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 					onClick={() => deleteKeptDoc(doc, onChange)}
 				/>
 			</span>
-		</div>
+		</li>
 	);
 };
 
@@ -151,50 +168,27 @@ const StarterCard = ({ starter, onPick }: { starter: IStarter; onPick: () => voi
 	// Made once: every `create()` is a new document.
 	const [doc] = useState(starter.create);
 	return (
-		<button type="button" className={styles.starter} onClick={onPick}>
-			<Thumbnail doc={doc} />
+		<Tooltip label={starter.description}>
+			<button type="button" className={styles.card} onClick={onPick}>
+				<span className={styles.cardThumb}>
+					<Thumbnail doc={doc} />
+				</span>
 
-			<span className={`${styles.name} ${styles.inset}`}>{starter.name}</span>
-
-			<span className={`${styles.description} ${styles.inset}`}>{starter.description}</span>
-		</button>
+				<span className={styles.cardName}>{starter.name}</span>
+			</button>
+		</Tooltip>
 	);
 };
 
-interface IWayInProps {
-	icon: TIconName;
-	name: string;
-	description: string;
-	onPick?: () => void;
-	/** Shown, and greyed: it isn't built yet. */
-	isComingLater?: boolean;
-}
-
-/** One way to begin, as a wide button. */
-const WayIn = ({ icon, name, description, onPick, isComingLater = false }: IWayInProps) => (
-	<button type="button" className={styles.way} disabled={isComingLater} onClick={onPick}>
-		<span className={styles.wayIcon}>
-			<Icon name={icon} size={18} />
-		</span>
-
-		<span className={styles.name}>
-			<span>{name}</span>
-
-			{isComingLater && <span className={styles.later}>Coming soon</span>}
-		</span>
-
-		<span className={styles.description}>{description}</span>
-	</button>
-);
-
 /**
- * What to make: shown to a browser that has never been here, and by File → New. A blank
- * artboard, a file to bring in or open, or a drawing to take apart.
+ * Where a document starts: shown when nothing was open last, and by File → New. On the left,
+ * a blank artboard and a file to open; on the right, the templates and the documents saved here.
  */
 export const NewDialog = () => {
 	const isOpen = useEditor((s) => s.dialog === "new");
 	const setDialog = useEditor((s) => s.setDialog);
 	const [kept, setKept] = useState<IKeptDoc[]>([]);
+	const [size, setSize] = useState({ width: SIZES[0].width, height: SIZES[0].height });
 	const readKept = () => void keptDocs().then(setKept);
 	// Read whenever the screen opens: the list is whatever the browser holds now.
 	useEffect(() => {
@@ -203,117 +197,155 @@ export const NewDialog = () => {
 		}
 	}, [isOpen]);
 	const close = () => setDialog(null);
-	const start = (starter: IStarter) => {
-		close();
-		void startDoc(starter.create(), { isFresh: true });
+	const startBlank = () => {
+		void startDoc(newDoc({ name: "Untitled", width: size.width, height: size.height }), {
+			isFresh: true,
+		});
 	};
 	return (
 		<Dialog
 			open={isOpen}
 			onOpenChange={(open) => setDialog(open ? "new" : null)}
 			title="New document"
-			closeLabel="Close"
+			closeLabel="Cancel"
+			confirm={{ label: `Create ${size.width} × ${size.height}`, onConfirm: startBlank }}
 			wide
 		>
 			<div className={styles.screen}>
-				{kept.length > 0 && (
-					<section className={styles.block}>
-						<h3 className={styles.heading}>Recent</h3>
+				<div className={styles.side}>
+					<section className={`${styles.block} ${styles.blank}`}>
+						<h3 className={styles.heading}>Blank</h3>
 
-						<div className={styles.starters}>
-							{kept.map((entry) => (
-								<KeptCard
-									key={entry.doc.id}
-									kept={entry}
-									onChange={readKept}
-									onOpen={() => {
+						<div className={styles.sizes}>
+							{SIZES.map((preset) => (
+								<button
+									key={preset.name}
+									type="button"
+									className={styles.size}
+									aria-pressed={preset.width === size.width && preset.height === size.height}
+									onClick={() => setSize({ width: preset.width, height: preset.height })}
+									onDoubleClick={startBlank}
+								>
+									<span className={styles.sizeGlyph}>
+										<span
+											className={styles.sizeShape}
+											style={glyphSize(preset.width, preset.height)}
+										/>
+									</span>
+
+									<span className={styles.sizeName}>{preset.name}</span>
+
+									<span className={styles.sizeMeta}>
+										{preset.width} × {preset.height}
+									</span>
+								</button>
+							))}
+						</div>
+
+						<div className={styles.custom}>
+							<InlineNumber
+								label="W"
+								value={size.width}
+								min={1}
+								max={MAX_SIDE}
+								width={104}
+								suffix="px"
+								onChange={(width) => setSize({ ...size, width: Math.round(width) })}
+							/>
+
+							<InlineNumber
+								label="H"
+								value={size.height}
+								min={1}
+								max={MAX_SIDE}
+								width={104}
+								suffix="px"
+								onChange={(height) => setSize({ ...size, height: Math.round(height) })}
+							/>
+						</div>
+					</section>
+
+					<section className={`${styles.block} ${styles.open}`}>
+						<h3 className={styles.heading}>Open</h3>
+
+						<div className={styles.sizes}>
+							<button
+								type="button"
+								className={styles.size}
+								onClick={() => {
+									close();
+									// Onto an artboard of its own: what's open stays as it is.
+									void startDoc(newDoc({ name: "Untitled" }), { isFresh: true });
+									pickFilesToImport();
+								}}
+							>
+								<span className={styles.sizeGlyph}>
+									<Icon name="upload" size={14} />
+								</span>
+
+								<span className={styles.sizeName}>Import SVG or image…</span>
+							</button>
+
+							<button
+								type="button"
+								className={styles.size}
+								onClick={() => {
+									close();
+									openDocFromFile();
+								}}
+							>
+								<span className={styles.sizeGlyph}>
+									<Icon name="folder" size={14} />
+								</span>
+
+								<span className={styles.sizeName}>Open file…</span>
+							</button>
+						</div>
+					</section>
+				</div>
+
+				<div className={styles.main}>
+					<section className={`${styles.block} ${styles.templates}`}>
+						<h3 className={styles.heading}>Templates</h3>
+
+						<div className={styles.cards}>
+							{DRAWINGS.map((starter) => (
+								<StarterCard
+									key={starter.id}
+									starter={starter}
+									onPick={() => {
 										close();
-										if (!entry.isOpen) {
-											void openKeptDoc(entry.doc.id);
-										}
+										void startDoc(starter.create(), { isFresh: true });
 									}}
 								/>
 							))}
 						</div>
 					</section>
-				)}
 
-				<section className={styles.block}>
-					<h3 className={styles.heading}>Blank</h3>
+					<section className={`${styles.block} ${styles.recent}`}>
+						<h3 className={styles.heading}>Recent</h3>
 
-					<div className={styles.sizes}>
-						{SIZES.map((size) => (
-							<button
-								key={size.name}
-								type="button"
-								className={styles.size}
-								onClick={() => {
-									close();
-									void startDoc(
-										newDoc({ name: "Untitled", width: size.width, height: size.height }),
-										{ isFresh: true },
-									);
-								}}
-							>
-								<span
-									className={styles.sizeShape}
-									style={{ aspectRatio: `${size.width} / ${size.height}` }}
-								/>
-
-								<span className={styles.name}>{size.name}</span>
-
-								<span className={styles.description}>
-									{size.width} × {size.height}
-								</span>
-							</button>
-						))}
-					</div>
-				</section>
-
-				<section className={styles.block}>
-					<h3 className={styles.heading}>Import</h3>
-
-					<div className={styles.ways}>
-						<WayIn
-							icon="upload"
-							name="SVG or image"
-							description="SVGs become editable shapes. You can also paste one with Ctrl+V."
-							onPick={() => {
-								close();
-								// Onto an artboard of its own: what's open stays as it is.
-								void startDoc(newDoc({ name: "Untitled" }), { isFresh: true });
-								pickFilesToImport();
-							}}
-						/>
-
-						<WayIn
-							icon="folder"
-							name="Open file"
-							description={`A saved ${APP_NAME} document.`}
-							onPick={() => {
-								close();
-								openDocFromFile();
-							}}
-						/>
-
-						<WayIn
-							icon="sparkles"
-							name="Generate with AI"
-							description="Describe a drawing and get editable shapes."
-							isComingLater
-						/>
-					</div>
-				</section>
-
-				<section className={styles.block}>
-					<h3 className={styles.heading}>Templates</h3>
-
-					<div className={styles.starters}>
-						{DRAWINGS.map((starter) => (
-							<StarterCard key={starter.id} starter={starter} onPick={() => start(starter)} />
-						))}
-					</div>
-				</section>
+						{kept.length === 0 ? (
+							<p className={styles.empty}>No recent documents</p>
+						) : (
+							<ul className={styles.rows}>
+								{kept.map((entry) => (
+									<KeptRow
+										key={entry.doc.id}
+										kept={entry}
+										onChange={readKept}
+										onOpen={() => {
+											close();
+											if (!entry.isOpen) {
+												void openKeptDoc(entry.doc.id);
+											}
+										}}
+									/>
+								))}
+							</ul>
+						)}
+					</section>
+				</div>
 			</div>
 		</Dialog>
 	);

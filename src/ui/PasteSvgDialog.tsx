@@ -18,7 +18,6 @@ const PasteSvgForm = ({ onClose }: { onClose: () => void }) => {
 				}
 			}}
 			title="Paste SVG code"
-			description="From a file, or copied out of a web page's HTML."
 			closeLabel="Cancel"
 			confirm={{
 				label: "Import",
@@ -35,15 +34,10 @@ const PasteSvgForm = ({ onClose }: { onClose: () => void }) => {
 				placeholder={'<svg viewBox="0 0 24 24">…</svg>'}
 				rowCount={10}
 				startsFocused
+				isCode
 			/>
 
-			<Hint>
-				{code.trim() === ""
-					? "Anything around the <svg> is ignored, and a lone <path> works too. With nothing open, Ctrl+V on the canvas does the same without this box."
-					: isSvg
-						? "There's an SVG in this. Its paths become shapes, kept together in a group."
-						: "No <svg> found in this yet."}
-			</Hint>
+			{code.trim() !== "" && !isSvg && <Hint>No SVG found in this text.</Hint>}
 		</Dialog>
 	);
 };

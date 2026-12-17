@@ -3,7 +3,6 @@ import type { TDots, TGlow, TPaint, TStroke } from "#/doc/schema";
 import { KeyButton } from "./KeyButton";
 import {
 	ColorField,
-	Hint,
 	Section,
 	SegmentedField,
 	SelectField,
@@ -55,7 +54,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 			id={`${target.idPrefix}-stroke`}
 			action={
 				<Switch
-					label="Draw the lines"
+					label="Stroke"
 					checked={stroke.enabled}
 					onChange={(enabled) =>
 						target.change((look) => {
@@ -69,8 +68,9 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				label="Paint"
 				value={stroke.paint}
 				isForStroke
+				disabled={!stroke.enabled}
 				swatches={target.swatches}
-				colorAction={keyButton(target, "strokeColor", "stroke colour")}
+				colorAction={keyButton(target, "strokeColor", "stroke color")}
 				onChange={(paint) => {
 					if (
 						!paint ||
@@ -92,6 +92,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 
 			<SliderField
 				label="Width"
+				disabled={!stroke.enabled}
 				value={stroke.width}
 				min={0}
 				max={40}
@@ -105,10 +106,11 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 			/>
 
 			<SegmentedField
-				label="Ends"
+				label="Cap"
+				disabled={!stroke.enabled}
 				value={stroke.cap}
 				options={[
-					{ value: "butt", label: "Flat" },
+					{ value: "butt", label: "Butt" },
 					{ value: "round", label: "Round" },
 					{ value: "square", label: "Square" },
 				]}
@@ -120,12 +122,13 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 			/>
 
 			<SegmentedField
-				label="Corners"
+				label="Join"
+				disabled={!stroke.enabled}
 				value={stroke.join}
 				options={[
-					{ value: "miter", label: "Sharp" },
+					{ value: "miter", label: "Miter" },
 					{ value: "round", label: "Round" },
-					{ value: "bevel", label: "Cut" },
+					{ value: "bevel", label: "Bevel" },
 				]}
 				onChange={(join) =>
 					target.change((look) => {
@@ -136,6 +139,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 
 			<SliderField
 				label="Dash length"
+				disabled={!stroke.enabled}
 				value={stroke.dashLength}
 				min={0}
 				max={80}
@@ -152,11 +156,12 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				<>
 					<SliderField
 						label="Dash gap"
+						disabled={!stroke.enabled}
 						value={stroke.dashGap}
 						min={0}
 						max={80}
 						step={0.5}
-						hint={stroke.dashGap === 0 ? "0 makes the gaps as long as the dashes." : undefined}
+						hint={stroke.dashGap === 0 ? "0 matches the dash length." : undefined}
 						onChange={(dashGap) =>
 							target.change((look) => {
 								look.stroke.dashGap = dashGap;
@@ -166,6 +171,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 
 					<SliderField
 						label="Dash offset"
+						disabled={!stroke.enabled}
 						value={stroke.dashOffset}
 						min={-200}
 						max={200}
@@ -182,6 +188,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 
 			<SliderField
 				label="Trim start"
+				disabled={!stroke.enabled}
 				value={Math.round(stroke.trimStart * 100)}
 				min={0}
 				max={100}
@@ -197,13 +204,14 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 
 			<SliderField
 				label="Trim end"
+				disabled={!stroke.enabled}
 				value={Math.round(stroke.trimEnd * 100)}
 				min={0}
 				max={100}
 				step={1}
 				suffix="%"
 				action={keyButton(target, "trimEnd", "trim end")}
-				hint="Only the part of the line between the two trims is drawn. Keyframe them to draw a line on."
+				hint="Only the stroke between trim start and trim end is drawn."
 				onChange={(value) =>
 					target.setAnimatable("trimEnd", value / 100, (look) => {
 						look.stroke.trimEnd = value / 100;
@@ -219,10 +227,10 @@ export const FillSection = ({ target }: ILookSectionProps) => {
 	return (
 		<Section title="Fill" icon="surface" id={`${target.idPrefix}-fill`}>
 			<PaintField
-				label="Surfaces"
+				label="Paint"
 				value={fill}
 				swatches={target.swatches}
-				colorAction={keyButton(target, "fillColor", "fill colour")}
+				colorAction={keyButton(target, "fillColor", "fill color")}
 				onChange={(paint) => {
 					if (paint?.kind === "solid" && fill?.kind === "solid") {
 						target.setAnimatable("fillColor", paint.color, (look) => {
@@ -235,11 +243,6 @@ export const FillSection = ({ target }: ILookSectionProps) => {
 					}, "fill-paint");
 				}}
 			/>
-
-			<Hint>
-				Fills every surface the lines enclose. A surface can have a fill of its own: edit the
-				shape's points and click the surface, or pour one in with the Fill surfaces tool.
-			</Hint>
 		</Section>
 	);
 };
@@ -295,10 +298,10 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 			/>
 
 			<SwitchField
-				label="Own colours"
+				label="Use shape colors"
 				checked={glow.color === null}
 				disabled={!glow.enabled}
-				hint={glow.color === null ? "Every part glows in its own colour." : undefined}
+				hint={glow.color === null ? "Each part glows in its own color." : undefined}
 				onChange={(own) =>
 					target.change((look) => {
 						look.glow.color = own ? null : "#2ff0b4";
@@ -308,7 +311,7 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 
 			{glow.color !== null && (
 				<ColorField
-					label="Glow colour"
+					label="Glow color"
 					value={glow.color}
 					swatches={target.swatches}
 					disabled={!glow.enabled}
@@ -333,7 +336,7 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 			defaultOpen={dots.enabled}
 			action={
 				<Switch
-					label="Dots on points"
+					label="Dots"
 					checked={dots.enabled}
 					onChange={(enabled) =>
 						target.change((look) => {
@@ -344,13 +347,13 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 			}
 		>
 			<SelectField
-				label="On"
+				label="Placement"
 				value={dots.placement}
 				disabled={!dots.enabled}
 				options={[
 					{ value: "everyPoint", label: "Every point" },
 					{ value: "lineEnds", label: "Line ends" },
-					{ value: "markedPoints", label: "Points marked as dots" },
+					{ value: "markedPoints", label: "Marked points" },
 				]}
 				onChange={(placement) =>
 					target.change((look) => {
@@ -393,7 +396,7 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 			/>
 
 			<SwitchField
-				label="Stroke's colour"
+				label="Use stroke color"
 				checked={dots.color === null}
 				disabled={!dots.enabled}
 				onChange={(own) =>
@@ -405,7 +408,7 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 
 			{dots.color !== null && (
 				<ColorField
-					label="Dot colour"
+					label="Dot color"
 					value={dots.color}
 					swatches={target.swatches}
 					disabled={!dots.enabled}

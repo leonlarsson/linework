@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { paletteCommands } from "#/editor/palette";
 import { useEditor } from "#/editor/store";
+import { TOOLS } from "#/editor/tools";
 
 import { CommandPalette, type TIconName } from "./kit";
 
@@ -17,13 +18,24 @@ const GROUP_ICONS: Record<string, TIconName> = {
 	View: "fit",
 	File: "file",
 	Help: "info",
-	Starter: "sparkles",
+	Template: "file",
 	Layer: "layers",
 };
 
+/** A tool's command shows the tool's own icon, as the tool rail does (icons are named after tools). */
+const TOOL_ICONS = new Map(TOOLS.map((tool) => [`${tool.name} tool`, tool.id as TIconName]));
+
+/** The order groups are listed in while nothing is typed. */
+const GROUP_ORDER = Object.keys(GROUP_ICONS);
+
 const CommandsForm = ({ onClose }: { onClose: () => void }) => {
 	const [query, setQuery] = useState("");
-	const commands = paletteCommands(query);
+	const found = paletteCommands(query);
+	// Nothing typed: everything, a group at a time. Typed: best match first, groups mixed.
+	const isBrowsing = query.trim() === "";
+	const commands = isBrowsing
+		? [...found].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
+		: found;
 	return (
 		<CommandPalette
 			open
@@ -34,13 +46,14 @@ const CommandsForm = ({ onClose }: { onClose: () => void }) => {
 			}}
 			query={query}
 			onQueryChange={setQuery}
-			placeholder="Search commands, settings and layers"
-			emptyText="Nothing by that name."
+			placeholder="Search commands and layers"
+			emptyText="No results."
+			showsGroups={isBrowsing}
 			items={commands.map((command) => ({
 				id: command.id,
 				label: command.name,
 				group: command.group,
-				icon: GROUP_ICONS[command.group],
+				icon: TOOL_ICONS.get(command.name) ?? GROUP_ICONS[command.group],
 				shortcut: command.hotkey
 					? formatForDisplay(command.hotkey as Parameters<typeof formatForDisplay>[0])
 					: undefined,

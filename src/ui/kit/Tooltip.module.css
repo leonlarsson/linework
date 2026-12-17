@@ -7,14 +7,13 @@
 	align-items: baseline;
 	gap: 8px;
 	max-width: min(260px, calc(100vw - 16px));
-	padding: 4px 7px;
+	padding: 4px 8px;
 	/* A long word has no spaces to wrap at: it breaks anywhere rather than run off the page. */
 	overflow-wrap: anywhere;
 	border: 1px solid var(--tooltip-border);
 	border-radius: var(--radius-sm);
 	background: var(--tooltip-bg);
 	color: var(--tooltip-text);
-	box-shadow: var(--shadow-card);
 	font-size: 11px;
 	font-weight: 500;
 	line-height: 1.35;
@@ -37,8 +36,9 @@
 
 .shortcut {
 	flex: none;
-	font-family: var(--font-mono);
-	font-size: 10px;
+	font-family: inherit;
+	font-size: 11px;
+	font-weight: 400;
 	color: var(--text-muted);
 	white-space: nowrap;
 }

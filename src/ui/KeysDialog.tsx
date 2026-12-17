@@ -2,7 +2,7 @@ import { formatForDisplay, useHotkeyRegistrations } from "@tanstack/react-hotkey
 
 import { useEditor } from "#/editor/store";
 
-import { Dialog, Kbd } from "./kit";
+import { Dialog, Kbd, keysText } from "./kit";
 
 import styles from "./KeysDialog.module.css";
 
@@ -16,21 +16,22 @@ const GROUPS = [
 	"Animation",
 	"View",
 	"File",
+	"Help",
 ];
 
 /** What the mouse does with a key held: not hotkeys, so they're listed by hand. */
 const WITH_THE_MOUSE: { keys: string; does: string }[] = [
 	{ keys: "Space + drag", does: "Pan" },
-	{ keys: "Middle button drag", does: "Pan" },
-	{ keys: "Wheel", does: "Zoom towards the pointer" },
-	{ keys: "Shift + click", does: "Add to the selection, or take from it" },
-	{ keys: "Shift + drag", does: "Keep to straight angles, or to a square" },
-	{ keys: "Alt + drag a shape", does: "Move a copy" },
-	{ keys: "Double click a shape", does: "Edit its points" },
-	{ keys: "Right click", does: "Commands for what's under the pointer" },
+	{ keys: "Middle-button drag", does: "Pan" },
+	{ keys: "Wheel", does: "Zoom" },
+	{ keys: "Shift + click", does: "Add to or remove from selection" },
+	{ keys: "Shift + drag", does: "Constrain angle or proportions" },
+	{ keys: "Alt + drag a shape", does: "Duplicate" },
+	{ keys: "Double-click a shape", does: "Edit points" },
+	{ keys: "Right-click", does: "Context menu" },
 ];
 
-/** Help → Keys: every shortcut, read from what's registered so the list can't go stale. */
+/** Help → Keyboard shortcuts: every shortcut, read from what's registered so the list can't go stale. */
 export const KeysDialog = () => {
 	const isOpen = useEditor((s) => s.dialog === "keys");
 	const setDialog = useEditor((s) => s.setDialog);
@@ -60,7 +61,7 @@ export const KeysDialog = () => {
 		<Dialog
 			open={isOpen}
 			onOpenChange={(open) => setDialog(open ? "keys" : null)}
-			title="Keys"
+			title="Keyboard shortcuts"
 			wide
 		>
 			<div className={styles.columns}>
@@ -73,8 +74,16 @@ export const KeysDialog = () => {
 								<span className={styles.name}>{name}</span>
 
 								<span className={styles.keys}>
-									{keys.map((key) => (
-										<Kbd key={key}>{key}</Kbd>
+									{keys.map((key, at) => (
+										<span
+											key={key}
+											className={styles.combo}
+											data-lone-mark={/^[^A-Za-z0-9]$/.test(keysText(key)) || undefined}
+										>
+											{at > 0 && <span className={styles.or}>or</span>}
+
+											<Kbd>{key}</Kbd>
+										</span>
 									))}
 								</span>
 							</div>
@@ -83,15 +92,13 @@ export const KeysDialog = () => {
 				))}
 
 				<section className={styles.group}>
-					<h3 className={styles.heading}>With the mouse</h3>
+					<h3 className={styles.heading}>Mouse</h3>
 
 					{WITH_THE_MOUSE.map((entry) => (
 						<div key={entry.keys} className={styles.line}>
 							<span className={styles.name}>{entry.does}</span>
 
-							<span className={styles.keys}>
-								<Kbd>{entry.keys}</Kbd>
-							</span>
+							<span className={styles.gesture}>{entry.keys}</span>
 						</div>
 					))}
 				</section>

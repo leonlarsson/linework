@@ -11,11 +11,12 @@
 	cursor: default;
 	display: inline-flex;
 	align-items: center;
-	height: 24px;
+	height: 28px;
 	padding: 0 8px;
 	border-radius: var(--radius-sm);
 	font-size: 12px;
-	color: var(--text-muted);
+	font-weight: 500;
+	color: var(--text);
 	white-space: nowrap;
 	user-select: none;
 	transition:
@@ -23,16 +24,15 @@
 		color 80ms ease;
 }
 
-.trigger:hover,
+.trigger:hover {
+	background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
 .trigger[data-popup-open] {
-	color: var(--text);
+	background: var(--control-on);
 }
 
-.trigger[data-popup-open],
-.trigger:focus-visible {
-	background: color-mix(in srgb, var(--text) 8%, transparent);
-}
-
+/* Focus is an outline, so a closed menu that keeps focus doesn't look open. */
 .trigger:focus-visible {
 	outline: 1px solid var(--accent);
 	outline-offset: -1px;

@@ -33,18 +33,22 @@ interface INumberBoxProps {
 /** The number box itself: a sunken well. Must sit inside a number field's root. */
 export const NumberBox = ({ ariaLabel, suffix, prefix }: INumberBoxProps) => {
 	return (
-		<BaseNumberField.Group className={styles.well}>
+		<BaseNumberField.Group className={styles.well} data-number-box="">
 			{prefix}
 
 			<BaseNumberField.Input
 				className={styles.wellInput}
-				data-code=""
+				data-number=""
 				aria-label={ariaLabel}
 				// Typing replaces the number, as in any editor's number box.
 				onFocus={(event) => event.currentTarget.select()}
 			/>
 
-			{suffix && <span className={styles.suffix}>{suffix}</span>}
+			{suffix && (
+				<span className={styles.suffix} data-tight={suffix === "°" || undefined}>
+					{suffix}
+				</span>
+			)}
 		</BaseNumberField.Group>
 	);
 };

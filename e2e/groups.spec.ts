@@ -24,12 +24,12 @@ test("shapes group, fold, hide and ungroup, and undo takes it back", async ({ pa
 	// Folded, its shapes take no rows; hiding it hides them all.
 	const rows = page.locator("[data-layer-row]");
 	const open = await rows.count();
-	await page.getByRole("button", { name: "Fold Group 1" }).click();
+	await page.getByRole("button", { name: "Collapse Group 1" }).click();
 	await expect(rows).toHaveCount(open - 2);
 	await group.hover();
-	await page.getByRole("button", { name: "Hide everything in Group 1" }).click();
+	await page.getByRole("button", { name: "Hide Group 1" }).click();
 	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isHidden).length)).toBe(2);
-	await page.getByRole("button", { name: "Show everything in Group 1" }).click();
+	await page.getByRole("button", { name: "Show Group 1" }).click();
 
 	// Its row picks every shape in it.
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [] }));
@@ -105,7 +105,7 @@ test("the street starter comes in groups", async ({ page }) => {
 	await openEditor(page, "/template/neon-street");
 	const groups = await read(page, (s) => s.doc.groups.length);
 	expect(groups).toBeGreaterThan(40);
-	await page.getByLabel("Search the layers").fill("karaoke");
+	await page.getByLabel("Search layers").fill("karaoke");
 	await expect(page.locator("[data-group-row]").first()).toContainText("Karaoke");
 });
 
@@ -191,7 +191,7 @@ test("what's under another shape is reached by Alt+click, keys and the right-cli
 
 	await page.waitForTimeout(700);
 	await page.mouse.click(at.x, at.y, { button: "right" });
-	await page.getByRole("menuitem", { name: "Select under the pointer" }).click();
+	await page.getByRole("menuitem", { name: "Select under pointer" }).click();
 	await page.getByRole("menuitem", { name: "Bottom" }).click();
 	expect(await selected()).toEqual(["Bottom"]);
 });

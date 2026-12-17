@@ -92,7 +92,7 @@ test("an SVG comes in as shapes that can be edited and animated", async ({ page 
 	expect(bead.origin[0]).toBeCloseTo((width - 24 * fit) / 2 + 3 * fit, 3);
 
 	// The text was left out, and said so.
-	await expect(page.getByText(/One element that isn't made of lines/)).toBeVisible();
+	await expect(page.getByText(/Skipped 1 unsupported element/)).toBeVisible();
 
 	// What came in is selected, and animates like anything else.
 	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(6);
@@ -226,7 +226,7 @@ test("a path of several pieces splits into a shape for each, and a saved documen
 	});
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(1);
 	await page.getByRole("menuitem", { name: "Object" }).click();
-	await page.getByRole("menuitem", { name: /^Split into parts/ }).click();
+	await page.getByRole("menuitem", { name: /^Split shape/ }).click();
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
 	const parts = await read(page, (s) => s.doc.shapes);
 	expect(parts.map((part) => part.points.length)).toEqual([4, 4, 8]);
@@ -270,7 +270,7 @@ test("typed text becomes a shape for every letter, holes and all", async ({ page
 	await page.keyboard.type("Go big\nör");
 	expect(await read(page, (s) => s.tool)).toBe("text");
 	expect(await read(page, (s) => s.isPlaying)).toBe(false);
-	await page.getByRole("button", { name: "Place the text" }).click();
+	await page.getByRole("button", { name: "Place text" }).click();
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(7);
 	const letters = await read(page, (s) => s.doc.shapes);
 	expect(letters.map((letter) => letter.name).join("")).toBe("Gobigör");

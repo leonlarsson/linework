@@ -8,8 +8,8 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	min-height: 28px;
-	padding-right: 8px;
+	min-height: 30px;
+	padding-right: 10px;
 }
 
 .trigger {
@@ -20,16 +20,11 @@
 	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 5px;
+	gap: 6px;
 	align-self: stretch;
-	padding-left: 6px;
-	color: var(--text-muted);
-	user-select: none;
-	transition: color 100ms ease;
-}
-
-.trigger:hover {
+	padding-left: 10px;
 	color: var(--text);
+	user-select: none;
 }
 
 .trigger:focus-visible {
@@ -37,10 +32,12 @@
 	outline-offset: -2px;
 }
 
+/* Pulled out by the room inside its icon, so the arrow itself is on the panel's gutter. */
 .chevron {
 	display: grid;
 	flex: none;
-	color: var(--text-faint);
+	margin-left: -4px;
+	color: var(--text-muted);
 	transition: rotate 100ms ease;
 }
 
@@ -49,12 +46,7 @@
 }
 
 .trigger:hover .chevron {
-	color: var(--text-muted);
-}
-
-.icon {
-	display: grid;
-	flex: none;
+	color: var(--text);
 }
 
 .title {
@@ -73,11 +65,16 @@
 	gap: 2px;
 }
 
+/* An icon button's glyph, not its box, sits on the gutter. */
+.action > button:not([role="switch"]) {
+	margin-right: -3px;
+}
+
 .body {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	padding: 2px 10px 12px;
+	gap: 4px;
+	padding: 0 10px 10px;
 }
 
 /* Its panel is searched and nothing in it is what's searched for. */

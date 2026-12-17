@@ -11,6 +11,8 @@ interface ITextAreaFieldProps {
 	rowCount?: number;
 	/** Takes the keyboard as soon as it shows. */
 	startsFocused?: boolean;
+	/** The text is code: set in a fixed-width face. */
+	isCode?: boolean;
 }
 
 /** A few lines of text under their label. Enter starts a new line. */
@@ -21,6 +23,7 @@ export const TextAreaField = ({
 	placeholder,
 	rowCount = 3,
 	startsFocused,
+	isCode,
 }: ITextAreaFieldProps) => {
 	const id = useId();
 	return (
@@ -32,6 +35,7 @@ export const TextAreaField = ({
 			<textarea
 				id={id}
 				className={styles.textArea}
+				data-code={isCode || undefined}
 				value={value}
 				rows={rowCount}
 				placeholder={placeholder}

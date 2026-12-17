@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { useHotkeys } from "@tanstack/react-hotkeys";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 
 import { releaseFocusAfterClosing } from "./focus";
 import { Icon, type TIconName } from "./Icon";
@@ -30,6 +30,11 @@ interface ICommandPaletteProps {
 	placeholder: string;
 	/** Said when nothing matches. */
 	emptyText: string;
+	/**
+	 * Items come a group at a time: each group gets a heading, instead of every row naming
+	 * its group. For a list that's browsed; a searched one mixes groups.
+	 */
+	showsGroups?: boolean;
 }
 
 /**
@@ -45,6 +50,7 @@ export const CommandPalette = ({
 	onPick,
 	placeholder,
 	emptyText,
+	showsGroups = false,
 }: ICommandPaletteProps) => {
 	const input = useRef<HTMLInputElement>(null);
 	// Which item Enter runs, kept with the query it was moved to under: a new query starts at the top.
@@ -113,32 +119,43 @@ export const CommandPalette = ({
 						{items.length === 0 && <p className={styles.empty}>{emptyText}</p>}
 
 						{items.map((item, at) => (
-							<div
-								key={item.id}
-								id={`command-${item.id}`}
-								ref={at === index ? (row) => row?.scrollIntoView({ block: "nearest" }) : undefined}
-								className={styles.item}
-								role="option"
-								tabIndex={-1}
-								aria-selected={at === index}
-								data-active={at === index || undefined}
-								onPointerMove={() => {
-									if (at !== index) {
-										setActive({ query, index: at });
+							<Fragment key={item.id}>
+								{showsGroups && item.group && item.group !== items[at - 1]?.group && (
+									<div className={styles.groupLabel} role="presentation">
+										{item.group}
+									</div>
+								)}
+
+								<div
+									id={`command-${item.id}`}
+									ref={
+										at === index ? (row) => row?.scrollIntoView({ block: "nearest" }) : undefined
 									}
-								}}
-								onClick={() => onPick(item)}
-							>
-								<span className={styles.itemIcon}>
-									{item.icon && <Icon name={item.icon} size={14} />}
-								</span>
+									className={styles.item}
+									role="option"
+									tabIndex={-1}
+									aria-selected={at === index}
+									data-active={at === index || undefined}
+									onPointerMove={() => {
+										if (at !== index) {
+											setActive({ query, index: at });
+										}
+									}}
+									onClick={() => onPick(item)}
+								>
+									<span className={styles.itemIcon}>
+										{item.icon && <Icon name={item.icon} size={14} />}
+									</span>
 
-								<span className={styles.itemLabel}>{item.label}</span>
+									<span className={styles.itemLabel}>{item.label}</span>
 
-								{item.group && <span className={styles.itemGroup}>{item.group}</span>}
+									{item.group && !showsGroups && (
+										<span className={styles.itemGroup}>{item.group}</span>
+									)}
 
-								{item.shortcut && <Kbd>{item.shortcut}</Kbd>}
-							</div>
+									{item.shortcut && <Kbd>{item.shortcut}</Kbd>}
+								</div>
+							</Fragment>
 						))}
 					</div>
 				</BaseDialog.Popup>

@@ -34,10 +34,10 @@ const BrushColors = () => {
 	return (
 		<div className={styles.brush}>
 			<ColorWell
-				label="Line colour of new shapes"
+				label="Stroke color for new shapes"
 				color={strokeColor}
 				swatches={palette}
-				size={20}
+				size={18}
 				side="right"
 				onChange={(color) =>
 					setBrush({ stroke: { ...brush.stroke, enabled: true, paint: { kind: "solid", color } } })
@@ -45,11 +45,11 @@ const BrushColors = () => {
 			/>
 
 			<ColorWell
-				label="Fill colour of new shapes"
+				label="Fill color for new shapes"
 				color={fillColor}
 				fallbackColor={strokeColor}
 				swatches={palette}
-				size={20}
+				size={18}
 				side="right"
 				onChange={(color) => setBrush({ fill: { kind: "solid", color } })}
 			/>

@@ -5,9 +5,9 @@
 
 .topic {
 	display: grid;
-	grid-template-columns: 168px minmax(0, 1fr);
+	grid-template-columns: 140px minmax(0, 1fr);
 	gap: 16px;
-	padding: 10px 0;
+	padding: 14px 0;
 	border-bottom: 1px solid var(--border);
 }
 
@@ -16,17 +16,18 @@
 }
 
 .heading {
-	margin: 2px 0 0;
-	color: var(--accent);
-	font-size: 11px;
-	font-weight: 500;
+	margin: 0;
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 600;
 	line-height: 1.6;
 }
 
 .text {
+	max-width: 560px;
 	color: var(--text-muted);
-	font-size: 12.5px;
-	line-height: 1.65;
+	font-size: 13px;
+	line-height: 1.6;
 	user-select: text;
 }
 

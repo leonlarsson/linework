@@ -120,7 +120,7 @@ const GroupRow = ({
 			<button
 				type="button"
 				className={styles.fold}
-				aria-label={isUnfolded ? `Fold ${group.name}` : `Unfold ${group.name}`}
+				aria-label={isUnfolded ? `Collapse ${group.name}` : `Expand ${group.name}`}
 				aria-expanded={isUnfolded}
 				onClick={() => setGroupUnfolded(group.id, !isUnfolded)}
 			>
@@ -155,13 +155,14 @@ const GroupRow = ({
 
 			<span className={styles.count}>{members.length}</span>
 
+			<span className={styles.animated} aria-hidden="true" />
+
 			<span className={styles.switches} data-set={areLocked || areHidden || undefined}>
 				<IconButton
 					size="sm"
 					icon={areLocked ? "lock" : "unlock"}
-					label={
-						areLocked ? `Unlock everything in ${group.name}` : `Lock everything in ${group.name}`
-					}
+					label={areLocked ? `Unlock ${group.name}` : `Lock ${group.name}`}
+					isBare
 					isActive={areLocked}
 					onClick={() => setGroupLocked(group.id, !areLocked)}
 				/>
@@ -169,9 +170,8 @@ const GroupRow = ({
 				<IconButton
 					size="sm"
 					icon={areHidden ? "eyeOff" : "eye"}
-					label={
-						areHidden ? `Show everything in ${group.name}` : `Hide everything in ${group.name}`
-					}
+					label={areHidden ? `Show ${group.name}` : `Hide ${group.name}`}
+					isBare
 					isActive={areHidden}
 					onClick={() => setGroupHidden(group.id, !areHidden)}
 				/>
@@ -267,17 +267,21 @@ const LayerRow = ({
 
 			{isEditing && <span className={styles.tag}>editing</span>}
 
-			{isAnimated && (
+			{isAnimated ? (
 				<span className={styles.animated} role="img" aria-label="Animated">
-					<Icon name="zap" size={12} />
+					<Icon name="keyframeFilled" size={8} />
 				</span>
+			) : (
+				// The mark's place is kept, so the lock and the eye stay in one column down the list.
+				<span className={styles.animated} aria-hidden="true" />
 			)}
 
 			<span className={styles.switches} data-set={shape.isLocked || shape.isHidden || undefined}>
 				<IconButton
 					size="sm"
 					icon={shape.isLocked ? "lock" : "unlock"}
-					label={shape.isLocked ? "Unlock" : "Lock: can't be picked or changed on the canvas"}
+					label={shape.isLocked ? "Unlock" : "Lock"}
+					isBare
 					isActive={shape.isLocked}
 					onClick={() => setShapeLocked(shape.id, !shape.isLocked)}
 				/>
@@ -286,6 +290,7 @@ const LayerRow = ({
 					size="sm"
 					icon={shape.isHidden ? "eyeOff" : "eye"}
 					label={shape.isHidden ? "Show" : "Hide"}
+					isBare
 					isActive={shape.isHidden}
 					onClick={() => setShapeHidden(shape.id, !shape.isHidden)}
 				/>
@@ -440,7 +445,7 @@ export const LayersPanel = () => {
 				search.current?.select();
 			}, 0);
 		},
-		{ meta: { name: "Search the layers", group: "Select" } },
+		{ meta: { name: "Search layers", group: "Select" } },
 	);
 
 	return (
@@ -449,7 +454,7 @@ export const LayersPanel = () => {
 				<IconButton
 					size="sm"
 					icon={isFolded ? "chevronRight" : "chevronDown"}
-					label={isFolded ? "Unfold the layers" : "Fold the layers"}
+					label={isFolded ? "Expand layers" : "Collapse layers"}
 					onClick={() => setPreferences({ isLayersFolded: !isFolded })}
 				/>
 
@@ -504,8 +509,8 @@ export const LayersPanel = () => {
 			{!isFolded && (
 				<div className={styles.search}>
 					<SearchField
-						label="Search the layers"
-						placeholder="Search the layers"
+						label="Search layers"
+						placeholder="Search layers"
 						value={query}
 						inputRef={search}
 						note={`${found} of ${shapes.length}`}
@@ -517,18 +522,20 @@ export const LayersPanel = () => {
 						}}
 					/>
 
-					<IconButton
-						size="sm"
-						icon="check"
-						label="Select every layer found"
-						disabled={words.length === 0 || found === 0}
-						onClick={() =>
-							select({
-								...NO_SELECTION,
-								shapeIds: rows.flatMap((row) => (row.kind === "shape" ? [row.shape.id] : [])),
-							})
-						}
-					/>
+					{words.length > 0 && (
+						<IconButton
+							size="sm"
+							icon="check"
+							label="Select matching layers"
+							disabled={found === 0}
+							onClick={() =>
+								select({
+									...NO_SELECTION,
+									shapeIds: rows.flatMap((row) => (row.kind === "shape" ? [row.shape.id] : [])),
+								})
+							}
+						/>
+					)}
 				</div>
 			)}
 
@@ -543,12 +550,12 @@ export const LayersPanel = () => {
 				>
 					{shapes.length === 0 && (
 						<p className={styles.empty}>
-							Nothing drawn yet. Pick the pen (P) and click on the artboard.
+							No layers yet. Select the Pen tool (P) and start drawing.
 						</p>
 					)}
 
 					{shapes.length > 0 && found === 0 && words.length > 0 && (
-						<p className={styles.empty}>No layer is called that.</p>
+						<p className={styles.empty}>No matching layers.</p>
 					)}
 
 					<div className={styles.rows} style={{ height: rows.length * ROW_HEIGHT }}>

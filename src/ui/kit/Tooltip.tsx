@@ -1,6 +1,8 @@
 import { Tooltip as BaseTooltip } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
 
+import { keysText } from "./Kbd";
+
 import styles from "./Tooltip.module.css";
 
 /**
@@ -21,7 +23,7 @@ interface ITooltipProps {
 	/** The element it describes. It must accept a ref and props (a button, a link…). */
 	children: ReactElement;
 	side?: "top" | "bottom" | "left" | "right";
-	/** The key that does the same, shown as a key cap after the label, e.g. "Ctrl+Z". */
+	/** The key that does the same, shown after the label, e.g. "Ctrl+Z". */
 	shortcut?: string;
 }
 
@@ -36,7 +38,7 @@ export const Tooltip = ({ label, children, side = "top", shortcut }: ITooltipPro
 					<BaseTooltip.Popup className={styles.popup}>
 						<span>{label}</span>
 
-						{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+						{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
 					</BaseTooltip.Popup>
 				</BaseTooltip.Positioner>
 			</BaseTooltip.Portal>

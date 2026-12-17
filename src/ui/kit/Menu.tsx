@@ -2,6 +2,7 @@ import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { type ReactNode, useState } from "react";
 
 import { Icon, type TIconName } from "./Icon";
+import { keysText } from "./Kbd";
 import { Tooltip } from "./Tooltip";
 
 import styles from "./Menu.module.css";
@@ -40,6 +41,8 @@ interface IMenuTriggerProps {
 	iconOnly?: boolean;
 	/** A tooltip on hover, for a trigger that is just an icon. */
 	tooltip?: string;
+	/** Shown greyed, and doesn't open: there's nothing for its menu to act on. */
+	disabled?: boolean;
 }
 
 export const MenuTrigger = ({
@@ -48,11 +51,13 @@ export const MenuTrigger = ({
 	chevron = true,
 	iconOnly = false,
 	tooltip,
+	disabled,
 }: IMenuTriggerProps) => {
 	const trigger = (
 		<BaseMenu.Trigger
 			className={styles.trigger}
 			aria-label={label}
+			disabled={disabled}
 			data-icon-only={iconOnly || undefined}
 		>
 			{children}
@@ -146,7 +151,7 @@ export const MenuItem = ({
 				{description && <span className={styles.description}>{description}</span>}
 			</span>
 
-			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+			{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
 		</BaseMenu.Item>
 	);
 };
@@ -194,7 +199,7 @@ export const MenuCheckboxItem = ({
 
 			{icon && tick}
 
-			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+			{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
 		</BaseMenu.CheckboxItem>
 	);
 };
@@ -251,7 +256,7 @@ export const MenuRadioItem = ({
 
 			<span className={styles.text}>{label}</span>
 
-			{shortcut && <kbd className={styles.shortcut}>{shortcut}</kbd>}
+			{shortcut && <kbd className={styles.shortcut}>{keysText(shortcut)}</kbd>}
 		</BaseMenu.RadioItem>
 	);
 };

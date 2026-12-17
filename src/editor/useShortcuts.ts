@@ -123,17 +123,17 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "Mod+I",
 		callback: invertSelection,
-		options: { meta: { name: "Invert the selection", group: "Select" } },
+		options: { meta: { name: "Invert selection", group: "Select" } },
 	},
 	{
 		hotkey: "Mod+L",
 		callback: selectConnected,
-		options: { meta: { name: "Select what's connected", group: "Select" } },
+		options: { meta: { name: "Select connected", group: "Select" } },
 	},
 	{
 		hotkey: "Tab",
 		callback: toggleEditing,
-		options: { meta: { name: "Edit the shape's points, or stop", group: "Select" } },
+		options: { meta: { name: "Toggle point editing", group: "Select" } },
 	},
 	{
 		hotkey: "Escape",
@@ -150,14 +150,14 @@ const shortcuts = (): IShortcut[] => [
 				}
 			}
 		},
-		options: { meta: { name: "Cancel, then deselect", group: "Select" } },
+		options: { meta: { name: "Cancel or deselect", group: "Select" } },
 	},
 	{
 		hotkey: "Enter",
 		callback: () => {
 			toolOf(editor().tool).onConfirm?.();
 		},
-		options: { meta: { name: "Finish the line being drawn", group: "Tools" } },
+		options: { meta: { name: "Finish line", group: "Tools" } },
 	},
 	{
 		hotkey: "ArrowLeft",
@@ -182,32 +182,32 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "Shift+ArrowLeft",
 		callback: step(-10, 0),
-		options: { meta: { name: "Nudge left, ten times as far", group: "Move" } },
+		options: { meta: { name: "Nudge left ×10", group: "Move" } },
 	},
 	{
 		hotkey: "Shift+ArrowRight",
 		callback: step(10, 0),
-		options: { meta: { name: "Nudge right, ten times as far", group: "Move" } },
+		options: { meta: { name: "Nudge right ×10", group: "Move" } },
 	},
 	{
 		hotkey: "Shift+ArrowUp",
 		callback: step(0, -10),
-		options: { meta: { name: "Nudge up, ten times as far", group: "Move" } },
+		options: { meta: { name: "Nudge up ×10", group: "Move" } },
 	},
 	{
 		hotkey: "Shift+ArrowDown",
 		callback: step(0, 10),
-		options: { meta: { name: "Nudge down, ten times as far", group: "Move" } },
+		options: { meta: { name: "Nudge down ×10", group: "Move" } },
 	},
 	{
 		hotkey: "[",
 		callback: () => selectUnderPointer(1),
-		options: { meta: { name: "Select the next shape below, under the pointer", group: "Select" } },
+		options: { meta: { name: "Select next shape below", group: "Select" } },
 	},
 	{
 		hotkey: "]",
 		callback: () => selectUnderPointer(-1),
-		options: { meta: { name: "Select the next shape above, under the pointer", group: "Select" } },
+		options: { meta: { name: "Select next shape above", group: "Select" } },
 	},
 	{
 		hotkey: "Mod+G",
@@ -242,27 +242,27 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "Mod+J",
 		callback: joinShapes,
-		options: { meta: { name: "Join shapes into one", group: "Arrange" } },
+		options: { meta: { name: "Join shapes", group: "Arrange" } },
 	},
 	{
 		hotkey: "Mod+Shift+J",
 		callback: splitShapes,
-		options: { meta: { name: "Split a shape into its parts", group: "Arrange" } },
+		options: { meta: { name: "Split shape", group: "Arrange" } },
 	},
 	{
 		hotkey: "F",
 		callback: connectSelection,
-		options: { meta: { name: "Connect two selected points", group: "Points" } },
+		options: { meta: { name: "Connect points", group: "Points" } },
 	},
 	{
 		hotkey: "W",
 		callback: weldSelection,
-		options: { meta: { name: "Weld points that touch", group: "Points" } },
+		options: { meta: { name: "Weld points", group: "Points" } },
 	},
 	{
 		hotkey: "U",
 		callback: subdivideSelection,
-		options: { meta: { name: "Subdivide edges", group: "Points" } },
+		options: { meta: { name: "Subdivide", group: "Points" } },
 	},
 	{
 		hotkey: "X",
@@ -272,7 +272,7 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "K",
 		callback: keySelection,
-		options: { meta: { name: "Keyframe the selection here", group: "Animation" } },
+		options: { meta: { name: "Add keyframe", group: "Animation" } },
 	},
 	{
 		hotkey: ",",
@@ -290,12 +290,12 @@ const shortcuts = (): IShortcut[] => [
 			editor().setPlaying(false);
 			editor().setTime(0);
 		},
-		options: { meta: { name: "Back to the start", group: "Animation" } },
+		options: { meta: { name: "Go to start", group: "Animation" } },
 	},
 	{
 		hotkey: "Mod+0",
 		callback: fitArtboard,
-		options: { meta: { name: "Fit the artboard", group: "View" } },
+		options: { meta: { name: "Fit artboard", group: "View" } },
 	},
 	{
 		hotkey: "Mod+1",
@@ -318,7 +318,7 @@ const shortcuts = (): IShortcut[] => [
 			const { preferences, setPreferences } = editor();
 			setPreferences({ showsGrid: !preferences.showsGrid });
 		},
-		options: { meta: { name: "Show or hide the grid", group: "View" } },
+		options: { meta: { name: "Toggle grid", group: "View" } },
 	},
 	{
 		hotkey: "Mod+Shift+H",
@@ -326,7 +326,7 @@ const shortcuts = (): IShortcut[] => [
 			const { preferences, setPreferences } = editor();
 			setPreferences({ cropsToArtboard: !preferences.cropsToArtboard });
 		},
-		options: { meta: { name: "Crop to the artboard, as an export does", group: "View" } },
+		options: { meta: { name: "Crop to artboard", group: "View" } },
 	},
 	{
 		hotkey: "Mod+S",
@@ -336,7 +336,7 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "Mod+O",
 		callback: openDocFromFile,
-		options: { meta: { name: "Open a file", group: "File" } },
+		options: { meta: { name: "Open", group: "File" } },
 	},
 	{
 		hotkey: "Mod+E",
@@ -346,17 +346,17 @@ const shortcuts = (): IShortcut[] => [
 	{
 		hotkey: "F1",
 		callback: () => editor().setDialog("guide"),
-		options: { meta: { name: "Guide", group: "File" } },
+		options: { meta: { name: "Guide", group: "Help" } },
 	},
 	{
 		hotkey: "Mod+K",
 		callback: () => editor().setDialog("commands"),
-		options: { meta: { name: "Search commands, settings and layers", group: "File" } },
+		options: { meta: { name: "Search commands", group: "File" } },
 	},
 	{
 		hotkey: "?",
 		callback: () => editor().setDialog("keys"),
-		options: { meta: { name: "Keys", group: "File" } },
+		options: { meta: { name: "Keyboard shortcuts", group: "Help" } },
 	},
 ];
 
@@ -382,7 +382,7 @@ export const shortcutCommands = (): ICommand[] => {
 
 /**
  * The editor's keyboard shortcuts, registered with TanStack Hotkeys. They're listed for
- * people in Help → Keys (`ui/KeysDialog.tsx`), which reads the same registrations.
+ * people in Help → Keyboard shortcuts (`ui/KeysDialog.tsx`), which reads the same registrations.
  *
  * Every one leaves text fields alone (`ignoreInputs`), so Ctrl+C, Ctrl+A and Backspace do
  * what they always do while typing.
@@ -401,7 +401,7 @@ export const useShortcuts = () => {
 				},
 				options: {
 					requireReset: true,
-					meta: { name: "Play or pause (hold and drag: pan)", group: "Animation" },
+					meta: { name: "Play or pause", group: "Animation" },
 				},
 			},
 			{

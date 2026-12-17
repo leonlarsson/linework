@@ -14,10 +14,10 @@ import {
 } from "#/editor/text";
 
 import {
-	Button,
 	ColorField,
 	Dialog,
 	Hint,
+	IconButton,
 	NumberField,
 	SelectField,
 	SwitchField,
@@ -61,7 +61,7 @@ const Preview = ({ layout, color }: { layout: ITextLayout | null; color: string 
 			ctx.fill(new Path2D(letter.d));
 		}
 	}, [layout, color]);
-	return <canvas ref={canvas} className={styles.preview} aria-label="How the text will look" />;
+	return <canvas ref={canvas} className={styles.preview} aria-label="Text preview" />;
 };
 
 /** The Text tool's dialog: what to write, in which font, how large. It becomes shapes. */
@@ -115,11 +115,10 @@ export const TextDialog = () => {
 			open={isOpen}
 			onOpenChange={(open) => setDialog(open ? "text" : null)}
 			title="Text"
-			description="What you type becomes shapes made of the font's outlines. They can't be retyped afterwards, but everything else can be done to them."
 			closeLabel="Cancel"
 			wide
 			confirm={{
-				label: "Place the text",
+				label: "Place text",
 				disabled: !layout || layout.letters.length === 0,
 				onConfirm: () => {
 					void placeText({ ...options, fontId, color, isPerLetter });
@@ -141,34 +140,36 @@ export const TextDialog = () => {
 						value={fontId}
 						options={choices.map((choice) => ({ value: choice.id, label: choice.label }))}
 						onChange={setFontId}
+						action={
+							<IconButton
+								size="sm"
+								icon="upload"
+								label="Upload font…"
+								onClick={() => fileInput.current?.click()}
+							/>
+						}
 					/>
 
-					<div className={styles.own}>
-						<Button size="sm" icon="upload" onClick={() => fileInput.current?.click()}>
-							Use a font file…
-						</Button>
-
-						<input
-							ref={fileInput}
-							className={styles.file}
-							type="file"
-							accept=".ttf,.otf,.woff"
-							aria-label="A font file"
-							tabIndex={-1}
-							onChange={(event) => {
-								const file = event.target.files?.[0];
-								event.target.value = "";
-								if (file) {
-									void addFontFile(file).then((choice) => {
-										if (choice) {
-											setChoices(fontChoices());
-											setFontId(choice.id);
-										}
-									});
-								}
-							}}
-						/>
-					</div>
+					<input
+						ref={fileInput}
+						className={styles.file}
+						type="file"
+						accept=".ttf,.otf,.woff"
+						aria-label="Font file"
+						tabIndex={-1}
+						onChange={(event) => {
+							const file = event.target.files?.[0];
+							event.target.value = "";
+							if (file) {
+								void addFontFile(file).then((choice) => {
+									if (choice) {
+										setChoices(fontChoices());
+										setFontId(choice.id);
+									}
+								});
+							}
+						}}
+					/>
 
 					<NumberField
 						label="Size"
@@ -200,16 +201,16 @@ export const TextDialog = () => {
 						onChange={setLineHeight}
 					/>
 
-					<ColorField label="Colour" value={color} swatches={palette} onChange={setOwnColor} />
+					<ColorField label="Color" value={color} swatches={palette} onChange={setOwnColor} />
 
 					<SwitchField
-						label="A shape for every letter"
+						label="One shape per letter"
 						checked={isPerLetter}
 						onChange={setPerLetter}
 						hint={
 							isPerLetter
-								? "Each letter can move, turn and be filled by itself."
-								: "All of it is one shape. Object → Split into parts takes it apart later."
+								? "Each letter can be moved, rotated and filled separately."
+								: "The text is one shape. Object → Split shape separates it later."
 						}
 					/>
 				</div>
@@ -217,18 +218,18 @@ export const TextDialog = () => {
 				<div className={styles.side}>
 					<Preview layout={layout} color={color} />
 
-					{!font && <Hint>Loading the font…</Hint>}
+					{!font && <Hint>Loading font…</Hint>}
 
 					{missing.length > 0 && (
 						<Hint>
-							This font has no letter for {missing.join(" ")}:{" "}
-							{missing.length === 1 ? "it" : "they"} will be left out.
+							This font has no glyph for {missing.join(" ")}. {missing.length === 1 ? "It" : "They"}{" "}
+							will be left out.
 						</Hint>
 					)}
 
 					{layout && (
 						<Hint>
-							{`${layout.letters.length} letter${layout.letters.length === 1 ? "" : "s"}, ${Math.round(layout.width)} × ${Math.round(layout.height)} on the artboard.`}
+							{`${layout.letters.length} letter${layout.letters.length === 1 ? "" : "s"}, ${Math.round(layout.width)} × ${Math.round(layout.height)} px.`}
 						</Hint>
 					)}
 				</div>
