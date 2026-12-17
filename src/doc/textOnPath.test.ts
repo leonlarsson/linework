@@ -4,6 +4,7 @@ import { pointProperty } from "./animatable";
 import { lineOfShape, sceneOf } from "./displayList";
 import { newDoc, newShape } from "./makers";
 import type { TShape } from "./schema";
+import { createSolarDoc } from "./starters/solar";
 
 /** A line from (0, 0) to (100, 0), and a "text" of two letters standing on it at 25 and 75. */
 const lineAndText = () => {
@@ -128,4 +129,22 @@ describe("text riding a line that moves", () => {
 		expect(text?.matrix[0]).toBeCloseTo(1, 9);
 		expect(text?.shape.points[1].x).toBeCloseTo(75, 3);
 	});
+});
+
+it("a template's text on a line is a text that rides it, made without a font", () => {
+	const doc = createSolarDoc();
+	const words = doc.shapes.find((shape) => shape.name === "Title");
+	const onPath = words?.text?.onPath;
+	expect(onPath?.letters.length).toBe(14);
+	expect(doc.shapes.some((shape) => shape.id === onPath?.lineId)).toBe(true);
+	// The wave in the line carries the letters: they aren't where they were a moment before.
+	const at = (time: number) =>
+		sceneOf(structuredClone(doc), time).shapes.find((posed) => posed.base.name === "Title")?.shape
+			.points[0];
+	expect(at(1)?.y).not.toBeCloseTo(at(0)?.y ?? 0, 1);
+	// Every letter stays whole: as many points as it was drawn with.
+	expect(
+		sceneOf(structuredClone(doc), 1).shapes.find((posed) => posed.base.name === "Title")?.shape
+			.points.length,
+	).toBe(words?.points.length);
 });

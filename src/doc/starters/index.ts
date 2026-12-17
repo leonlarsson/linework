@@ -3,6 +3,7 @@ import type { TDoc } from "../schema";
 
 import { createKaleidoscopeDoc } from "./kaleidoscope";
 import { createPrismDoc } from "./prism";
+import { createSolarDoc } from "./solar";
 import { createStreetDoc } from "./street";
 
 export interface IStarter {
@@ -31,6 +32,12 @@ export const STARTERS: IStarter[] = [
 		name: "Neon Street",
 		description: "A rainy street at night with animated neon.",
 		create: createStreetDoc,
+	},
+	{
+		id: "solar-system",
+		name: "Solar System",
+		description: "The sun and eight planets, each a group carried around its orbit by keyframes.",
+		create: createSolarDoc,
 	},
 	{
 		id: "blank",
