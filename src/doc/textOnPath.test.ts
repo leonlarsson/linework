@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { pointProperty } from "./animatable";
 import { lineOfShape, sceneOf } from "./displayList";
+import { newEffect } from "./effects";
 import { newDoc, newShape } from "./makers";
 import type { TShape } from "./schema";
 import { createSolarDoc } from "./starters/solar";
@@ -133,18 +134,23 @@ describe("text riding a line that moves", () => {
 
 it("a template's text on a line is a text that rides it, made without a font", () => {
 	const doc = createSolarDoc();
-	const words = doc.shapes.find((shape) => shape.name === "Title");
+	const words = doc.shapes.find((shape) => shape.name === "KUIPER BELT");
 	const onPath = words?.text?.onPath;
-	expect(onPath?.letters.length).toBe(14);
-	expect(doc.shapes.some((shape) => shape.id === onPath?.lineId)).toBe(true);
-	// The wave in the line carries the letters: they aren't where they were a moment before.
+	expect(onPath?.letters.length).toBe(10);
+	const line = doc.shapes.find((shape) => shape.id === onPath?.lineId);
+	expect(line).toBeDefined();
+	// Put a wave in the line, and it carries the letters: they aren't where they were before.
+	if (line) {
+		line.effects = [{ ...newEffect("wave"), amount: 8, waveLength: 60, cycleCount: 4 }];
+	}
 	const at = (time: number) =>
-		sceneOf(structuredClone(doc), time).shapes.find((posed) => posed.base.name === "Title")?.shape
-			.points[0];
-	expect(at(1)?.y).not.toBeCloseTo(at(0)?.y ?? 0, 1);
+		sceneOf(structuredClone(doc), time).shapes.find((posed) => posed.base.name === "KUIPER BELT")
+			?.shape.points[0];
+	const moved = Math.hypot((at(22)?.x ?? 0) - (at(0)?.x ?? 0), (at(22)?.y ?? 0) - (at(0)?.y ?? 0));
+	expect(moved).toBeGreaterThan(0.2);
 	// Every letter stays whole: as many points as it was drawn with.
 	expect(
-		sceneOf(structuredClone(doc), 1).shapes.find((posed) => posed.base.name === "Title")?.shape
-			.points.length,
+		sceneOf(structuredClone(doc), 1).shapes.find((posed) => posed.base.name === "KUIPER BELT")
+			?.shape.points.length,
 	).toBe(words?.points.length);
 });

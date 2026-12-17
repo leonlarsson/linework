@@ -19,7 +19,7 @@ export const HEIGHT = 1080;
 export const LOOP = 90;
 /** The sun's middle. */
 export const CX = 960;
-export const CY = 500;
+export const CY = 540;
 /** The orbits are seen from above at a slant: this much of their depth is their height on the page. */
 export const TILT = 0.44;
 /** A quarter circle's handle length, as a share of its radius. */

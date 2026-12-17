@@ -1283,32 +1283,6 @@ const meteors = (): IMade => {
 	return { shapes, groups: [group] };
 };
 
-const title = (): IMade => {
-	// A line with a wave running through it, and a text set along it: the letters ride the wave.
-	const spots: TVec[] = [];
-	for (let step = 0; step <= 48; step++) {
-		spots.push([520 + (880 * step) / 48, 1022 + 9 * Math.sin((step / 48) * Math.PI)]);
-	}
-	const ribbon = curves("Ribbon", [spots], {
-		stroke: {
-			...stroke(CREAM, 5, { cap: "round", widthProfile: profile("taperBoth") }),
-			paint: along([0, 0.5], [1, 0.5], CYAN, VIOLET, CORAL),
-		},
-		glow: glow(null, 10, 1),
-		effects: [{ ...newEffect("wave"), amount: 5, angle: 0, waveLength: 440, cycleCount: 8 }],
-	});
-	const words = textOnLine(ribbon, {
-		content: "THE SOLAR SYSTEM",
-		fontId: "grotesk",
-		size: 54,
-		letterSpacing: 0.26,
-		fill: along([0, 0.5], [1, 0.5], CYAN, CREAM, GOLD, CORAL),
-		look: { glow: glow(VIOLET, 12, 0.9) },
-	});
-	words.name = "Title";
-	return { shapes: [ribbon, words] };
-};
-
 /**
  * The sun and everything around it, seen at a slant: every planet is a group that keyframes
  * carry around its orbit, with its night side turned from the sun, its name riding along
@@ -1325,7 +1299,6 @@ export const createSolarDoc = (): TDoc => {
 		worldOf(DWARFS[1]),
 		comet(),
 		meteors(),
-		title(),
 	);
 	return newDoc({
 		name: "Solar System",
