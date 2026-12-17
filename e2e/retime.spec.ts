@@ -86,3 +86,34 @@ test("the export preview keeps playing at another speed", async ({ page }) => {
 	await page.waitForTimeout(900);
 	expect(await picture()).not.toBe(later);
 });
+
+test("an animated export can hold a part of the loop", async ({ page }) => {
+	await openEditor(page);
+	// Prism: a three second loop.
+	await page.getByRole("button", { name: "Export" }).first().click();
+	await page.getByRole("tab", { name: "Animated SVG" }).click();
+	const from = page.getByRole("textbox", { name: "From" });
+	const to = page.getByRole("textbox", { name: "To", exact: true });
+	await expect(to).toHaveValue(/3/);
+	await from.fill("1");
+	await from.press("Enter");
+	await to.fill("2.5");
+	await to.press("Enter");
+	// A second and a half of it, at the document's 24 frames a second.
+	await expect(page.getByText("36 frames at 24 fps, 1.5 s")).toBeVisible();
+	// Half speed makes that part twice as long.
+	await page.getByRole("combobox", { name: "Speed" }).click();
+	await page.getByRole("option", { name: "0.5×" }).click();
+	await expect(page.getByText("72 frames at 24 fps, 3 s")).toBeVisible();
+	const download = page.waitForEvent("download");
+	await page.getByRole("button", { name: "Export Animated SVG" }).click();
+	const file = await (await download).path();
+	const svg = (await import("node:fs")).readFileSync(file, "utf8");
+	expect(svg).toMatch(/\b3s\b/);
+	// The start can't pass the end.
+	await page.getByRole("button", { name: "Export" }).first().click();
+	await page.getByRole("tab", { name: "GIF" }).click();
+	await page.getByRole("textbox", { name: "From" }).fill("9");
+	await page.getByRole("textbox", { name: "From" }).press("Tab");
+	await expect(page.getByText("frames at", { exact: false })).toContainText("0.1 s");
+});

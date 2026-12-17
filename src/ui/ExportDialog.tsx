@@ -16,10 +16,11 @@ import {
 	frameCountOf,
 	frameRatesOf,
 	sheetLayoutOf,
+	spanOf,
 	type TExportFormat,
 } from "#/render/exports";
 
-import { Dialog, Hint, SelectField, SliderField, TabPanel, Tabs } from "./kit";
+import { Dialog, Hint, NumberField, SelectField, SliderField, TabPanel, Tabs } from "./kit";
 
 import styles from "./ExportDialog.module.css";
 
@@ -39,10 +40,13 @@ interface IPreviewProps {
 	time: number;
 	/** How many frames a second the loop plays at. */
 	framesPerSecond: number;
+	/** The part of the loop that plays, in the document's seconds. */
+	start: number;
+	end: number;
 }
 
 /** What will be exported, small: the frame, or the loop playing. */
-const Preview = ({ doc, isAnimated, time, framesPerSecond }: IPreviewProps) => {
+const Preview = ({ doc, isAnimated, time, framesPerSecond, start, end }: IPreviewProps) => {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const scale = Math.min(PREVIEW_SIZE / doc.width, PREVIEW_SIZE / doc.height);
 	const width = Math.max(Math.round(doc.width * scale), 1);
@@ -65,15 +69,14 @@ const Preview = ({ doc, isAnimated, time, framesPerSecond }: IPreviewProps) => {
 		const started = performance.now();
 		let request = 0;
 		const tick = () => {
-			const { duration } = doc.animation;
-			const elapsed = ((performance.now() - started) / 1000) % duration;
+			const elapsed = ((performance.now() - started) / 1000) % Math.max(end - start, 0.01);
 			// Frame by frame, as the export will be.
-			draw(Math.floor(elapsed * framesPerSecond) / framesPerSecond);
+			draw(start + Math.floor(elapsed * framesPerSecond) / framesPerSecond);
 			request = requestAnimationFrame(tick);
 		};
 		request = requestAnimationFrame(tick);
 		return () => cancelAnimationFrame(request);
-	}, [doc, isAnimated, time, scale, framesPerSecond]);
+	}, [doc, isAnimated, time, scale, framesPerSecond, start, end]);
 	const ratio = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
 	return (
 		<div className={styles.preview} data-see-through={doc.background.isTransparent || undefined}>
@@ -104,6 +107,8 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	const [pickedRates, setPickedRates] = useState<Partial<Record<TExportFormat, number>>>({});
 	// How fast an animated export plays: slower makes the file longer.
 	const [speedText, setSpeedText] = useState("1");
+	// The part of the loop an animated export holds, in the document's own seconds.
+	const [range, setRange] = useState({ start: 0, end: whole.animation.duration });
 	const [progress, setProgress] = useState<number | null>(null);
 	const format = EXPORT_FORMATS.find((candidate) => candidate.id === formatId) ?? EXPORT_FORMATS[0];
 	const scale = Number.parseFloat(scaleText);
@@ -114,11 +119,13 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	const doc = format.isAnimated ? retimed : whole;
 	const rates = frameRatesOf(format.id, doc);
 	const rate = pickedRates[format.id] ?? defaultFrameRateOf(format.id, doc);
-	const frameCount = frameCountOf(doc, rate);
+	// The same part in the slowed or sped-up loop.
+	const span = spanOf(doc, { start: range.start / speed, end: range.end / speed });
+	const frameCount = frameCountOf(doc, rate, span);
 	const isUnavailable = format.id === "video" && !canExportVideo();
 	const width = Math.max(Math.round(doc.width * scale), 1);
 	const height = Math.max(Math.round(doc.height * scale), 1);
-	const sheet = sheetLayoutOf(doc);
+	const sheet = sheetLayoutOf(doc, span);
 	const isBusy = progress !== null;
 
 	const facts: string[] = [];
@@ -134,7 +141,7 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	}
 	if (format.isAnimated && format.id !== "spriteSheet") {
 		facts.push(
-			`${frameCount} frames at ${rateLabel(rate)} fps, ${Math.round(doc.animation.duration * 100) / 100} s`,
+			`${frameCount} frames at ${rateLabel(rate)} fps, ${Math.round((span.end - span.start) * 100) / 100} s`,
 		);
 	}
 	const isHeavy =
@@ -151,6 +158,7 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 				scale,
 				time,
 				speed,
+				range,
 				framesPerSecond: rates.length > 0 ? rate : undefined,
 				onProgress: setProgress,
 			});
@@ -192,7 +200,14 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 			>
 				<TabPanel value={formatId}>
 					<div className={styles.layout}>
-						<Preview doc={doc} isAnimated={format.isAnimated} time={time} framesPerSecond={rate} />
+						<Preview
+							doc={doc}
+							isAnimated={format.isAnimated}
+							time={time}
+							framesPerSecond={rate}
+							start={span.start}
+							end={span.end}
+						/>
 
 						<div className={styles.fields}>
 							<SelectField
@@ -242,6 +257,32 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 									}))}
 									onChange={setSpeedText}
 									hint="How fast the loop plays in the file. Slower makes it longer; the document isn't changed."
+								/>
+							)}
+
+							{format.isAnimated && (
+								<NumberField
+									label="From"
+									value={range.start}
+									min={0}
+									max={Math.max(range.end - 0.1, 0)}
+									step={0.1}
+									suffix="s"
+									onChange={(value) => setRange({ ...range, start: value })}
+									hint="Where in the loop the file starts, in the document's own seconds."
+								/>
+							)}
+
+							{format.isAnimated && (
+								<NumberField
+									label="To"
+									value={range.end}
+									min={Math.min(range.start + 0.1, whole.animation.duration)}
+									max={whole.animation.duration}
+									step={0.1}
+									suffix="s"
+									onChange={(value) => setRange({ ...range, end: value })}
+									hint="Where in the loop the file ends. A part of the loop doesn't close on itself the way the whole loop does."
 								/>
 							)}
 
