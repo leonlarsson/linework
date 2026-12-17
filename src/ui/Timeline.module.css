@@ -356,3 +356,21 @@
 	background: var(--accent-soft);
 	pointer-events: none;
 }
+
+/* Keeps names in line where a shape has no tracks to fold. */
+.noFold {
+	flex: none;
+	width: 20px;
+}
+
+/* Under the rows: the way to the shapes left out while only the selected ones are listed. */
+.more {
+	grid-column: 1 / -1;
+	margin: 0;
+	padding: 4px 6px;
+}
+
+.search {
+	flex: none;
+	width: 168px;
+}

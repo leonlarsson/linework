@@ -35,6 +35,7 @@ import {
 	MenuRadioItem,
 	MenuSeparator,
 	MenuTrigger,
+	SearchField,
 	Tooltip,
 } from "./kit";
 
@@ -298,7 +299,13 @@ const EaseMenu = () => {
 	);
 };
 
-const Transport = () => {
+interface ITransportProps {
+	query: string;
+	onQueryChange: (query: string) => void;
+}
+
+const Transport = ({ query, onQueryChange }: ITransportProps) => {
+	const showsAll = useEditor((s) => s.preferences.timelineShowsAll);
 	const isPlaying = useEditor((s) => s.isPlaying);
 	const autoKey = useEditor((s) => s.autoKey);
 	const setAutoKey = useEditor((s) => s.setAutoKey);
@@ -391,6 +398,23 @@ const Transport = () => {
 				</Tooltip>
 			)}
 
+			<span className={styles.search}>
+				<SearchField
+					label="Search tracks"
+					placeholder="Search tracks"
+					value={query}
+					onChange={onQueryChange}
+				/>
+			</span>
+
+			<IconButton
+				icon="layers"
+				label="Show all shapes"
+				about="Lists every shape that moves. Off, the timeline lists the selected shapes only."
+				isActive={showsAll}
+				onClick={() => setPreferences({ timelineShowsAll: !showsAll })}
+			/>
+
 			<InlineNumber
 				label="Length"
 				value={duration}
@@ -462,14 +486,55 @@ export const Timeline = () => {
 		height: number;
 	} | null>(null);
 
-	const shown = shapes
-		.filter(
-			(shape) =>
-				selectedIds.includes(shape.id) ||
-				shape.effects.some((effect) => effect.enabled) ||
-				tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0),
+	const showsAll = useEditor((s) => s.preferences.timelineShowsAll);
+	const [query, setQuery] = useState("");
+	// The shapes whose tracks are folded away under their own row.
+	const [foldedIds, setFoldedIds] = useState<string[]>([]);
+	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+	const matches = (text: string) => words.every((word) => text.toLowerCase().includes(word));
+
+	// The selected shapes; with nothing selected, or asked for all, every shape that moves.
+	const onlySelected = !showsAll && selectedIds.length > 0;
+	const listed = shapes
+		.filter((shape) =>
+			onlySelected
+				? selectedIds.includes(shape.id)
+				: selectedIds.includes(shape.id) ||
+					shape.effects.some((effect) => effect.enabled) ||
+					tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0),
 		)
-		.reverse();
+		.reverse()
+		.map((shape) => {
+			const own = tracks.filter((track) => track.shapeId === shape.id && track.keys.length > 0);
+			const all = rowsOf(own);
+			// A search keeps a shape by its name (with all its rows) or by the rows that match.
+			const rowsShown =
+				words.length === 0 || matches(shape.name) ? all : all.filter((row) => matches(row.label));
+			return {
+				shape,
+				own,
+				rows: rowsShown,
+				isMatch: words.length === 0 || matches(shape.name) || rowsShown.length > 0,
+			};
+		});
+	const shown = listed.filter((entry) => entry.isMatch);
+	const hiddenCount = onlySelected
+		? shapes.filter(
+				(shape) =>
+					!selectedIds.includes(shape.id) &&
+					(shape.effects.some((effect) => effect.enabled) ||
+						tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0)),
+			).length
+		: 0;
+	const toggleFold = (shapeId: string, isAll: boolean) => {
+		const isFoldedNow = foldedIds.includes(shapeId);
+		if (isAll) {
+			// With Alt: every shape's tracks at once.
+			setFoldedIds(isFoldedNow ? [] : shown.map((entry) => entry.shape.id));
+			return;
+		}
+		setFoldedIds(isFoldedNow ? foldedIds.filter((id) => id !== shapeId) : [...foldedIds, shapeId]);
+	};
 
 	const timeAt = (clientX: number) => {
 		const box = ruler.current?.getBoundingClientRect();
@@ -548,7 +613,7 @@ export const Timeline = () => {
 
 	return (
 		<section className={styles.timeline} aria-label="Timeline" data-folded={isFolded || undefined}>
-			<Transport />
+			<Transport query={query} onQueryChange={setQuery} />
 
 			<div className={styles.body}>
 				<div ref={rows} className={styles.rows}>
@@ -558,15 +623,25 @@ export const Timeline = () => {
 						<Ruler />
 					</div>
 
-					{shown.map((shape) => {
-						const own = tracks.filter(
-							(track) => track.shapeId === shape.id && track.keys.length > 0,
-						);
+					{shown.map(({ shape, own, rows: shapeRows }) => {
 						const note = effectsNote(shape);
 						const isSelected = selectedIds.includes(shape.id);
+						const isShapeFolded = foldedIds.includes(shape.id);
 						return (
 							<div key={shape.id} className={styles.group}>
 								<div className={styles.shapeLabel} data-selected={isSelected || undefined}>
+									{shapeRows.length > 0 ? (
+										<IconButton
+											size="sm"
+											icon={isShapeFolded ? "chevronRight" : "chevronDown"}
+											label={isShapeFolded ? "Expand tracks" : "Collapse tracks"}
+											about="Alt-click for every shape."
+											onClick={(event) => toggleFold(shape.id, event.altKey)}
+										/>
+									) : (
+										<span className={styles.noFold} />
+									)}
+
 									<button
 										type="button"
 										className={styles.shapeName}
@@ -592,7 +667,7 @@ export const Timeline = () => {
 									))}
 								</div>
 
-								{rowsOf(own).map((row) => (
+								{(isShapeFolded ? [] : shapeRows).map((row) => (
 									<div key={row.id} className={styles.group}>
 										<div className={styles.rowLabel}>
 											<span className={styles.rowName}>{row.label}</span>
@@ -616,7 +691,23 @@ export const Timeline = () => {
 						);
 					})}
 
-					{shown.length === 0 && (
+					{shown.length === 0 && words.length > 0 && (
+						<p className={styles.empty}>No tracks match "{query}".</p>
+					)}
+
+					{hiddenCount > 0 && words.length === 0 && (
+						<p className={styles.more}>
+							<Button
+								variant="ghost"
+								size="sm"
+								onClick={() => useEditor.getState().setPreferences({ timelineShowsAll: true })}
+							>
+								{`Show ${hiddenCount} more ${hiddenCount === 1 ? "shape" : "shapes"}`}
+							</Button>
+						</p>
+					)}
+
+					{shown.length === 0 && words.length === 0 && (
 						<p className={styles.empty}>
 							No animation yet. Select a shape and press K to add a keyframe, then move the playhead
 							and change the shape. Effects are added in the inspector.

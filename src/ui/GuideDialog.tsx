@@ -460,6 +460,12 @@ const AnimateChapter = () => (
 				</li>
 
 				<li>
+					The timeline lists the selected shapes; with nothing selected, every shape that moves.{" "}
+					<b>Show all shapes</b>, beside the search, lists them all whatever is selected. The arrow
+					on a shape's row folds its tracks away, and the search finds shapes and tracks by name.
+				</li>
+
+				<li>
 					<Kbd>,</Kbd> and <Kbd>.</Kbd> step one frame back and forward.
 				</li>
 			</ul>

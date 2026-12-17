@@ -325,3 +325,43 @@ test("the save status opens a menu, and saves only when asked to", async ({ page
 	await page.getByRole("menuitem", { name: /Save to file/ }).click();
 	expect((await saving).suggestedFilename()).toContain("Mine");
 });
+
+test("the timeline lists the selected shapes, folds their tracks and searches them", async ({
+	page,
+}) => {
+	await openEditor(page);
+	const timeline = page.getByRole("region", { name: "Timeline" });
+	const shapeRows = timeline.locator("[data-shape]");
+	// Nothing selected: every shape that moves.
+	const all = await shapeRows.count();
+	expect(all).toBeGreaterThan(3);
+
+	// One selected: only it, and the way to the rest.
+	await act(page, (s) =>
+		s.select({
+			...s.selection,
+			shapeIds: [s.doc.shapes.find((shape) => shape.name === "Spark 4")?.id ?? ""],
+		}),
+	);
+	await expect(shapeRows).toHaveCount(1);
+	await expect(timeline.getByText("Rotation")).toBeVisible();
+
+	// Its tracks fold away under its own row, which still shows their keyframes.
+	await timeline.getByRole("button", { name: "Collapse tracks" }).click();
+	await expect(timeline.getByText("Rotation")).toHaveCount(0);
+	expect(await shapeRows.first().locator("[data-key-ids]").count()).toBeGreaterThan(0);
+	await timeline.getByRole("button", { name: "Expand tracks" }).click();
+	await expect(timeline.getByText("Rotation")).toBeVisible();
+
+	// The rest come back by the button under the rows, or the switch beside the search.
+	await timeline.getByRole("button", { name: /^Show \d+ more shapes?$/ }).click();
+	await expect(shapeRows).toHaveCount(all);
+	expect(await read(page, (s) => s.preferences.timelineShowsAll)).toBe(true);
+
+	// A search keeps the rows that match, under their shapes.
+	await timeline.getByRole("textbox", { name: "Search tracks" }).fill("rotation");
+	await expect(timeline.getByText("Rotation").first()).toBeVisible();
+	await expect(timeline.getByText("Scale X")).toHaveCount(0);
+	await timeline.getByRole("textbox", { name: "Search tracks" }).fill("nothing like this");
+	await expect(timeline.getByText(/No tracks match/)).toBeVisible();
+});

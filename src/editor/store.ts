@@ -128,6 +128,8 @@ export interface IPreferences {
 	/** Folded to its header: still there, taking a row. */
 	isLayersFolded: boolean;
 	isTimelineFolded: boolean;
+	/** The timeline lists every shape that moves, not only the selected ones. */
+	timelineShowsAll: boolean;
 	/** Shows the New document window on every start, not only when nothing was open last. */
 	opensNewOnStart: boolean;
 }
@@ -151,6 +153,7 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	...PANEL_SIZES,
 	isLayersFolded: false,
 	isTimelineFolded: false,
+	timelineShowsAll: false,
 	opensNewOnStart: false,
 };
 

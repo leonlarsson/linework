@@ -11,7 +11,7 @@ Planned work that has been discussed but not built yet, roughly in order within 
 - [ ] **Fold the side panel away entirely**, to a strip at the window's edge, and the same for the tool rail on a small window.
 - [ ] **A pass over the whole interface for density.** With this much on screen: what is shown by default and what is folded away, how sections of the inspector are ordered and remembered, spacing and alignment of fields, what every panel looks like when it's narrow, what the empty and the many-selected states say.
 - [ ] **Layers list at scale.** Drawing only the rows in view and keeping the selected shape's row in view are done. Still to do: show which rows have keyframes or effects without a row per track.
-- [ ] **Timeline at scale.** Show only the selected shapes' tracks by default, with a switch for all; fold a shape's tracks; search there too.
+- [ ] **Timeline at scale, next.** The timeline lists the selected shapes (all that move when nothing is selected, or by its switch), folds a shape's tracks under its row, and searches shapes and tracks. Still to do: drawing only the rows in view, as the layers list does.
 
 ## Starting and saving
 
