@@ -59,6 +59,7 @@ export const createPrismDoc = (): TDoc => {
 			dashOffset: 0,
 			trimStart: 0,
 			trimEnd: 1,
+			widthProfile: [],
 		},
 		glow: { enabled: true, color: null, radius: 18, strength: 0.9 },
 		effects: [
@@ -82,6 +83,7 @@ export const createPrismDoc = (): TDoc => {
 			dashOffset: 0,
 			trimStart: 0,
 			trimEnd: 1,
+			widthProfile: [],
 		},
 		glow: { enabled: true, color: null, radius: 8, strength: 0.8 },
 		effects: [{ ...newEffect("flow"), amount: 4 }],
@@ -132,6 +134,7 @@ export const createPrismDoc = (): TDoc => {
 			dashOffset: 0,
 			trimStart: 0,
 			trimEnd: 1,
+			widthProfile: [],
 		},
 		glow: { enabled: true, color: null, radius: 10, strength: 1 },
 		dots: { enabled: true, placement: "lineEnds", shape: "circle", size: 7, color: AMBER },

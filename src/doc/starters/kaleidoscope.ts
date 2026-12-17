@@ -15,6 +15,7 @@ const stroke = (color: string, width: number): TStroke => ({
 	dashOffset: 0,
 	trimStart: 0,
 	trimEnd: 1,
+	widthProfile: [],
 });
 
 /** A few curves, mirrored and turned around the middle: what radial symmetry and effects do together. */

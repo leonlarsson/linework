@@ -116,6 +116,15 @@ export const StrokeSchema = z.object({
 	/** Where the visible part of the line starts and ends, as shares of its whole length. */
 	trimStart: z.number().min(0).max(1).default(0),
 	trimEnd: z.number().min(0).max(1).default(1),
+	/**
+	 * How the width changes along each line: stops of [where along it, how much of `width`],
+	 * both 0 to 1, with the width running straight between them. Empty is one width all along.
+	 * See `doc/widthProfile.ts`.
+	 */
+	widthProfile: z
+		.array(z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]))
+		.max(16)
+		.default([]),
 });
 export type TStroke = z.output<typeof StrokeSchema>;
 

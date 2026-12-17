@@ -84,7 +84,7 @@ const drawItem = (ctx: TContext, item: IDrawItem, view: TMatrix) => {
 	if (item.fill) {
 		const style = styleOf(ctx, item.fill.paint);
 		ctx.fillStyle = style;
-		ctx.fill("evenodd");
+		ctx.fill(item.fill.isNonzero ? "nonzero" : "evenodd");
 		if (item.fill.hasSeam && !item.stroke && isOpaque(item.fill.paint)) {
 			// A hairline of the same paint closes the gaps between surfaces that share an edge.
 			ctx.strokeStyle = style;

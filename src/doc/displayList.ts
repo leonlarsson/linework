@@ -53,6 +53,7 @@ import {
 	polygonsOfSurface,
 	topologyOf,
 } from "./topology";
+import { profiledOutline } from "./widthProfile";
 
 /**
  * The display list: a document at one moment, as plain things to draw. This is the only place
@@ -64,8 +65,12 @@ export interface IDrawItem {
 	path: TPath;
 	/** From the path's own space to the document's. */
 	matrix: TMatrix;
-	/** Filled with the even-odd rule. `hasSeam` asks for a hairline of the same colour, which hides the gaps between surfaces that share an edge. */
-	fill?: { paint: TResolvedPaint; hasSeam: boolean };
+	/**
+	 * Filled with the even-odd rule, or with the nonzero rule where `isNonzero` says so (an
+	 * outline that may fold over itself). `hasSeam` asks for a hairline of the same colour,
+	 * which hides the gaps between surfaces that share an edge.
+	 */
+	fill?: { paint: TResolvedPaint; hasSeam: boolean; isNonzero?: boolean };
 	stroke?: {
 		paint: TResolvedPaint;
 		width: number;
@@ -737,6 +742,30 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 				continue;
 			}
 			const ownColor = edges[0].color;
+			if (stroke.widthProfile.length > 0) {
+				// A width that changes along the line can't be stroked: its outline is filled.
+				const path = profiledOutline(
+					chains,
+					{ width, stops: stroke.widthProfile, cap: stroke.cap, join: stroke.join },
+					stroke.dashLength > 0
+						? { length: stroke.dashLength, gap: dashGap, offset: stroke.dashOffset }
+						: null,
+				);
+				if (path.length > 0) {
+					items.push({
+						path,
+						matrix: IDENTITY,
+						fill: {
+							paint: ownColor
+								? { kind: "solid", color: tint(ownColor, hue) }
+								: resolvePaint(stroke.paint, shapeBox, hue),
+							hasSeam: false,
+							isNonzero: true,
+						},
+					});
+				}
+				continue;
+			}
 			items.push({
 				path: chainPath(chains),
 				matrix: IDENTITY,

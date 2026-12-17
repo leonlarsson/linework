@@ -59,6 +59,7 @@ export const NO_STROKE: TStroke = {
 	dashOffset: 0,
 	trimStart: 0,
 	trimEnd: 1,
+	widthProfile: [],
 };
 
 export const NO_GLOW: TGlow = { enabled: false, color: null, radius: 8, strength: 1 };

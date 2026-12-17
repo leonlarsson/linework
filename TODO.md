@@ -52,3 +52,5 @@ Outline view (Alt+O), Solo (Alt+S), hiding and locking by key (the selection, ev
 
 - [ ] Playback speed and the look of glow in a browser with a graphics card.
 - [ ] Video export where the browser has an H.264 encoder.
+
+- [x] **Width profiles.** A stroke's width can change along each line: tapers, a lens, a wedge, a pinch, or stops dragged by hand in the inspector. Dashes, gradients, glow, trim, exports and Outline stroke all follow it. Still to do: keyframes for a profile, a profile per edge, and a pen's pressure writing one.

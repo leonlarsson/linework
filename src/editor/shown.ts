@@ -19,6 +19,7 @@ const asOutline = (shape: TShape, width: number): TShape => ({
 	stroke: {
 		...shape.stroke,
 		enabled: true,
+		widthProfile: [],
 		paint: {
 			kind: "solid",
 			color: shape.stroke.enabled

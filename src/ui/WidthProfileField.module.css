@@ -1,0 +1,50 @@
+/* A stroke's width profile: the line's silhouette, with a handle on every stop. */
+.profile {
+	position: relative;
+	width: 100%;
+	height: 40px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+	cursor: copy;
+	touch-action: none;
+}
+
+.profile[data-disabled] {
+	cursor: default;
+}
+
+.shape {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	fill: var(--text-muted);
+}
+
+.stop {
+	all: unset;
+	position: absolute;
+	box-sizing: border-box;
+	width: 9px;
+	height: 9px;
+	border: 1px solid var(--surface-sunken);
+	border-radius: 50%;
+	background: var(--text);
+	transform: translate(-50%, -50%);
+	cursor: grab;
+}
+
+.stop:hover,
+.stop:focus-visible {
+	background: var(--accent);
+}
+
+.stop:active {
+	cursor: grabbing;
+}
+
+.stop:disabled {
+	background: var(--text-faint);
+	cursor: default;
+}

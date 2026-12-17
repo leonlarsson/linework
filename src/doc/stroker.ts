@@ -8,6 +8,7 @@ import { newId } from "./ids";
 import { makeEdge, makePoint } from "./makers";
 import type { TEdge, TPoint, TShape, TStroke } from "./schema";
 import { freshTopologyOf, indexShape, paintOfSurface, polygonsOfSurface } from "./topology";
+import { profiledPolygons } from "./widthProfile";
 
 /**
  * A stroke as an outline, and outlines moved in or out. A line is walked down one side and
@@ -366,9 +367,19 @@ const drawnChains = (shape: TOutlined) => {
 /** A shape's stroke as one clean outline, in the shape's own space. Null without a stroke. */
 export const outlineOfShapeStroke = (shape: TOutlined): ICombined | null => {
 	const { groups } = drawnChains(shape);
-	const loops = groups.flatMap(({ width, chains }) =>
-		width > 0 ? strokeLoops(chains, width, shape.stroke.join, shape.stroke.cap) : [],
-	);
+	const { join, cap, widthProfile: stops } = shape.stroke;
+	const loops = groups.flatMap(({ width, chains }) => {
+		if (width <= 0) {
+			return [];
+		}
+		if (stops.length === 0) {
+			return strokeLoops(chains, width, join, cap);
+		}
+		// A width that changes along the line: the outline it's drawn with, side by side.
+		return profiledPolygons(chains, { width, stops, cap, join }).map((points) =>
+			points.map((point, i) => line(point, points[(i + 1) % points.length])),
+		);
+	});
 	if (loops.length === 0) {
 		return null;
 	}

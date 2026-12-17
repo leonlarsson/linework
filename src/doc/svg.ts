@@ -86,7 +86,10 @@ const matrixAttribute = (matrix: TMatrix) =>
 const itemToSvg = (item: IDrawItem, definitions: Definitions) => {
 	const attributes: string[] = [`d="${pathToSvg(item.path)}"`];
 	if (item.fill) {
-		attributes.push(paintAttribute(item.fill.paint, "fill", definitions), 'fill-rule="evenodd"');
+		attributes.push(
+			paintAttribute(item.fill.paint, "fill", definitions),
+			item.fill.isNonzero ? 'fill-rule="nonzero"' : 'fill-rule="evenodd"',
+		);
 	} else {
 		attributes.push('fill="none"');
 	}

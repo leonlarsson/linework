@@ -1,4 +1,6 @@
 import type { TDots, TGlow, TKeyValue, TPaint, TStroke } from "#/doc/schema";
+import { profileIdOf, type TWidthStop, WIDTH_PROFILES } from "#/doc/widthProfile";
+import { useEditor } from "#/editor/store";
 
 import { KeyButton } from "./KeyButton";
 import {
@@ -11,6 +13,7 @@ import {
 	SwitchField,
 } from "./kit";
 import { PaintField } from "./PaintField";
+import { WidthProfileField } from "./WidthProfileField";
 
 /** The look being edited: a shape's (or several shapes'), or the brush new shapes are drawn with. */
 export interface ILook {
@@ -98,6 +101,38 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 					target.setAnimatable("strokeWidth", width, (look) => {
 						look.stroke.width = width;
 					})
+				}
+			/>
+
+			<SelectField
+				label="Profile"
+				hint="How the width changes along each line, from its start to its end."
+				disabled={!stroke.enabled}
+				value={profileIdOf(stroke.widthProfile)}
+				options={[
+					...WIDTH_PROFILES.map((profile) => ({ value: profile.id, label: profile.label })),
+					{ value: "custom", label: "Custom", disabled: true },
+				]}
+				onChange={(id) => {
+					const picked = WIDTH_PROFILES.find((profile) => profile.id === id);
+					if (picked) {
+						target.change((look) => {
+							look.stroke.widthProfile = picked.stops.map((stop): TWidthStop => [...stop]);
+						}, "stroke-profile-preset");
+					}
+				}}
+			/>
+
+			<WidthProfileField
+				label="Profile shape"
+				hint="Drag a handle to move a stop or change the width there. Click the shape to add a stop, double-click a handle to remove it."
+				disabled={!stroke.enabled}
+				value={stroke.widthProfile}
+				onGrab={() => useEditor.getState().endCoalescing()}
+				onChange={(stops) =>
+					target.change((look) => {
+						look.stroke.widthProfile = stops;
+					}, "stroke-profile")
 				}
 			/>
 

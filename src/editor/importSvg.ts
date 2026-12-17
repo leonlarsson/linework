@@ -478,6 +478,7 @@ const shapeOf = (
 			dashOffset: lengthOf(style["stroke-dashoffset"]) * scaleOf(matrix),
 			trimStart: 0,
 			trimEnd: 1,
+			widthProfile: [],
 		},
 	});
 	const box = localBoundsOf(shape);
