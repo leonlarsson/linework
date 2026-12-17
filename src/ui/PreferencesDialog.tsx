@@ -14,6 +14,7 @@ const CANVAS: TKey[] = [
 	"snapsToPoints",
 	"cropsToArtboard",
 	"showsPixels",
+	"showsOutlines",
 ];
 const PLAYBACK: TKey[] = ["playsInFrames"];
 const PANELS: TKey[] = [
@@ -137,6 +138,12 @@ export const PreferencesDialog = () => {
 							"Pixel preview",
 							"Shows the artboard at its real pixel size, unsmoothed.",
 							"pixels raster sprite",
+						),
+						toggle(
+							"showsOutlines",
+							"Outline view",
+							"Draws every path as a thin line with nothing filled.",
+							"wireframe lines fills off",
 						),
 					],
 				},

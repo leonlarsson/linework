@@ -14,9 +14,11 @@ import {
 	duplicateSelection,
 	exitGroup,
 	groupSelection,
+	hideOthers,
 	invertSelection,
 	joinShapes,
 	keySelection,
+	lockOthers,
 	makeClippingMask,
 	nudge,
 	outlineStroke,
@@ -25,12 +27,17 @@ import {
 	selectAll,
 	selectConnected,
 	selectUnderPointer,
+	showAll,
 	splitShapes,
 	stepFrame,
 	subdivideSelection,
 	toggleEditing,
 	togglePlaying,
+	toggleSelectionHidden,
+	toggleSelectionLocked,
+	toggleSolo,
 	ungroupSelection,
+	unlockAll,
 	weldSelection,
 } from "./commands";
 import { openDocFromFile, saveDocToFile } from "./persistence";
@@ -133,6 +140,49 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+L",
 		callback: selectConnected,
 		options: { meta: { name: "Select connected", group: "Select" } },
+	},
+	{
+		hotkey: "Alt+H",
+		callback: toggleSelectionHidden,
+		options: { meta: { name: "Hide or show selection", group: "Select" } },
+	},
+	{
+		hotkey: "Alt+L",
+		callback: toggleSelectionLocked,
+		options: { meta: { name: "Lock or unlock selection", group: "Select" } },
+	},
+	{
+		hotkey: "Alt+Shift+H",
+		callback: hideOthers,
+		options: { meta: { name: "Hide others", group: "Select" } },
+	},
+	{
+		hotkey: "Alt+Shift+L",
+		callback: lockOthers,
+		options: { meta: { name: "Lock others", group: "Select" } },
+	},
+	{
+		hotkey: "Mod+Alt+H",
+		callback: showAll,
+		options: { meta: { name: "Show all", group: "Select" } },
+	},
+	{
+		hotkey: "Mod+Alt+L",
+		callback: unlockAll,
+		options: { meta: { name: "Unlock all", group: "Select" } },
+	},
+	{
+		hotkey: "Alt+S",
+		callback: toggleSolo,
+		options: { meta: { name: "Solo", group: "View" } },
+	},
+	{
+		hotkey: "Alt+O",
+		callback: () => {
+			const { preferences, setPreferences } = editor();
+			setPreferences({ showsOutlines: !preferences.showsOutlines });
+		},
+		options: { meta: { name: "Outline view", group: "View" } },
 	},
 	{
 		hotkey: "Tab",

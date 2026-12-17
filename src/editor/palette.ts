@@ -1,5 +1,6 @@
 import { STARTERS } from "#/doc/starters";
 
+import { selectSame } from "./commands";
 import { pickFilesToImport } from "./importing";
 import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
@@ -30,6 +31,10 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Select same fill", group: "Select", run: () => selectSame("fill") },
+	{ name: "Select same stroke", group: "Select", run: () => selectSame("stroke") },
+	{ name: "Select same glow", group: "Select", run: () => selectSame("glow") },
+	{ name: "Select same effects", group: "Select", run: () => selectSame("effects") },
 	{ name: "Release text from path", group: "Arrange", run: releaseTextFromPath },
 	flip("Toggle layers", "showsLayers"),
 	flip("Toggle inspector", "showsInspector"),

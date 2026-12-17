@@ -105,6 +105,8 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Stroke outlines and offsets (`doc/stroker.ts`):** Outline stroke and Offset path walk a line down one side and back up the other (`strokeLoops`: each curve moved sideways in small pieces, joins at corners, caps at loose ends), then make one clean outline of loops that overlap themselves with `resolveNetwork()` from `doc/boolean.ts`, which keeps what the nonzero rule calls inside (`windingAt`). An offset adds the shape's own area to that band, or takes the band out of it. Both work on the shape as drawn (corners baked first) in its own space, so its transform still applies.
 
+**What the canvas shows (`editor/shown.ts`):** Solo (`soloIds` in the store, read with `soloOf()`) and Outline view (the `showsOutlines` preference) change only what the canvas draws and what a click on it finds: `shownDocOf()` gives the document with the other shapes hidden, or with every shape as a hairline and nothing filled, the Viewport draws that, and `pickableAt()` hit-tests it and hands back the shapes as the document has them. Nothing else reads it, so panels, commands and exports work on the real document.
+
 **Add a menu command:** a function in `editor/commands.ts` that works on the store, a line in the menu it belongs to (`ui/AppMenuBar.tsx`), and its key in `editor/useShortcuts.ts` if it has one. A command that can't apply right now is shown disabled.
 
 **The command palette (`editor/palette.ts`, `ui/Commands.tsx`):** Ctrl+K lists every shortcut in `useShortcuts.ts` (they are one list, `shortcuts()`, read by both the keys and the palette), the commands without a key listed in `palette.ts`, and the layers whose names match. A new shortcut shows up there by itself; a command with no key is added to `withoutKeys()`.
@@ -130,7 +132,7 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 `TODO.md` holds what's planned next, in order.
 
 - `<text>` in an imported SVG is left out. WOFF2 font files can't be read. A font brought in from a file is kept in the browser it was added in (`editor/fontStore.ts`), not in the document: opened elsewhere, its text keeps its outline and asks for the file again to be retyped.
-- Text on a path follows its line as the document has it, not as keyframes or effects move the line during playback.
+- Text on a path shares its line's place, turn and size (moving either moves both), and follows its line as the document has it, not as keyframes or effects move the line during playback.
 - Imported SVGs lose what shapes here can't hold: masks, patterns, filters, clip paths measured in an element's own box, and a gradient's exact placement (its direction and stops are kept, spread over the shape; `gradientLine` could now hold it).
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - A mask is a shape's outline: nothing fades by a mask's brightness, and a mask can't be feathered.

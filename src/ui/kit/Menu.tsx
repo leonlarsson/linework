@@ -125,6 +125,8 @@ interface IMenuItemProps {
 	onClick: () => void;
 	/** "danger" for a command that deletes. */
 	tone?: "danger";
+	/** The pointer or the keyboard came to the item, or left it: to preview what it would do. */
+	onHighlight?: (isHighlighted: boolean) => void;
 }
 
 export const MenuItem = ({
@@ -135,6 +137,7 @@ export const MenuItem = ({
 	disabled,
 	onClick,
 	tone,
+	onHighlight,
 }: IMenuItemProps) => {
 	return (
 		<BaseMenu.Item
@@ -142,6 +145,10 @@ export const MenuItem = ({
 			data-tone={tone}
 			disabled={disabled}
 			onClick={() => onClick()}
+			onPointerEnter={onHighlight && (() => onHighlight(true))}
+			onPointerLeave={onHighlight && (() => onHighlight(false))}
+			onFocus={onHighlight && (() => onHighlight(true))}
+			onBlur={onHighlight && (() => onHighlight(false))}
 		>
 			<Lead icon={icon} />
 

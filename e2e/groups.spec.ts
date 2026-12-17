@@ -441,3 +441,67 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes.at(-1)?.id ?? ""] }));
 	await expect(page.getByText("Group effects")).toHaveCount(0);
 });
+
+test("outline view, solo, hiding and locking by key, and selecting what shapes share", async ({
+	page,
+}) => {
+	await openEditor(page);
+	const names = () =>
+		read(page, (s) =>
+			s.selection.shapeIds.map((id) => s.doc.shapes.find((shape) => shape.id === id)?.name),
+		);
+	await page.locator("canvas").first().hover();
+	const inside = await onCanvas(page, [256, 180]);
+
+	// Outline view: nothing is filled, so a click inside the gem's facets finds no fill to take.
+	await page.keyboard.press("Alt+o");
+	expect(await read(page, (s) => s.preferences.showsOutlines)).toBe(true);
+	await page.mouse.click(inside.x, inside.y);
+	expect(await names()).toEqual([]);
+	await page.getByRole("button", { name: "Outline view" }).click();
+	expect(await read(page, (s) => s.preferences.showsOutlines)).toBe(false);
+	await page.waitForTimeout(650);
+	await page.mouse.click(inside.x, inside.y);
+	expect(await names()).toEqual(["Gem"]);
+
+	// Solo: only the gem is on the canvas, so a click beside it finds nothing; the document is untouched.
+	await page.keyboard.press("Alt+s");
+	expect(await read(page, (s) => s.soloIds?.length)).toBe(1);
+	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isHidden).length)).toBe(0);
+	const beside = await onCanvas(page, [200, 360]);
+	await page.waitForTimeout(650);
+	await page.mouse.click(beside.x, beside.y);
+	expect(await names()).toEqual([]);
+	await page.getByRole("button", { name: "Solo" }).click();
+	expect(await read(page, (s) => s.soloIds)).toBeNull();
+	await page.waitForTimeout(650);
+	await page.mouse.click(beside.x, beside.y);
+	expect(await names()).toEqual(["Halftone"]);
+
+	// Hide others and show all, each one undo step.
+	const total = await read(page, (s) => s.doc.shapes.length);
+	const steps = await read(page, (s) => s.past.length);
+	await page.keyboard.press("Alt+Shift+h");
+	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isHidden).length)).toBe(
+		total - 1,
+	);
+	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
+	await page.keyboard.press("Control+Alt+h");
+	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isHidden).length)).toBe(0);
+	await page.keyboard.press("Alt+l");
+	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isLocked).length)).toBe(1);
+	await page.keyboard.press("Control+Alt+l");
+	expect(await read(page, (s) => s.doc.shapes.filter((shape) => shape.isLocked).length)).toBe(0);
+
+	// Select same fill: the four sparks share one.
+	await act(page, (s) =>
+		s.select({
+			...s.selection,
+			shapeIds: [s.doc.shapes.find((shape) => shape.name === "Spark 1")?.id ?? ""],
+		}),
+	);
+	await page.getByRole("menuitem", { name: "Select", exact: true }).click();
+	await page.getByRole("menuitem", { name: "Select same" }).click();
+	await page.getByRole("menuitem", { name: "Fill", exact: true }).click();
+	expect((await names()).sort()).toEqual(["Spark 1", "Spark 2", "Spark 3", "Spark 4"]);
+});

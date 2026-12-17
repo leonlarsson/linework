@@ -47,6 +47,7 @@ import { applyMatrix, centerOf, isEmptyBounds, scaleOf, type TVec } from "#/lib/
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
 import { pointerOnCanvas } from "./pointer";
+import { soloOf } from "./shown";
 import {
 	editedShape,
 	editor,
@@ -1227,6 +1228,115 @@ export const isAnyEdgeCurved = () => {
 };
 
 // ---------------------------------------------------------------- layers
+
+/** Hides or locks several shapes as one undo step. */
+const setFlag = (shapeIds: Iterable<string>, flag: "isHidden" | "isLocked", value: boolean) => {
+	const ids = new Set(shapeIds);
+	editor().commit((doc) => {
+		for (const shape of doc.shapes) {
+			if (ids.has(shape.id) && shape[flag] !== value) {
+				shape[flag] = value;
+			}
+		}
+	});
+};
+
+const otherIds = () => {
+	const state = editor();
+	const selected = new Set(state.selection.shapeIds);
+	return state.doc.shapes.filter((shape) => !selected.has(shape.id)).map((shape) => shape.id);
+};
+
+const allIds = () => editor().doc.shapes.map((shape) => shape.id);
+
+/** Hides the selection, or shows it when all of it is hidden. */
+export const toggleSelectionHidden = () => {
+	const shapes = selectedShapes(editor());
+	setFlag(
+		shapes.map((shape) => shape.id),
+		"isHidden",
+		!shapes.every((shape) => shape.isHidden),
+	);
+};
+
+/** Locks the selection, or unlocks it when all of it is locked. */
+export const toggleSelectionLocked = () => {
+	const shapes = selectedShapes(editor());
+	setFlag(
+		shapes.map((shape) => shape.id),
+		"isLocked",
+		!shapes.every((shape) => shape.isLocked),
+	);
+};
+
+export const hideOthers = () => setFlag(otherIds(), "isHidden", true);
+
+export const lockOthers = () => setFlag(otherIds(), "isLocked", true);
+
+export const showAll = () => setFlag(allIds(), "isHidden", false);
+
+export const unlockAll = () => setFlag(allIds(), "isLocked", false);
+
+/** Solo: the canvas shows only the selection; again, and it shows everything. */
+export const toggleSolo = () => {
+	const state = editor();
+	if (soloOf(state)) {
+		state.setSolo(null);
+		return;
+	}
+	if (state.selection.shapeIds.length > 0) {
+		state.setSolo(state.selection.shapeIds);
+	}
+};
+
+export type TSharedLook = "fill" | "stroke" | "glow" | "effects";
+
+/** What of a shape's look two shapes must have alike to be "the same" in it. */
+const lookOf = (shape: TShape, look: TSharedLook) => {
+	switch (look) {
+		case "fill":
+			return JSON.stringify(shape.fill);
+		case "stroke":
+			return JSON.stringify(
+				shape.stroke.enabled
+					? [shape.stroke.paint, shape.stroke.width, shape.stroke.dashLength]
+					: null,
+			);
+		case "glow":
+			return JSON.stringify(
+				shape.glow.enabled ? [shape.glow.color, shape.glow.radius, shape.glow.strength] : null,
+			);
+		case "effects":
+			return JSON.stringify(
+				shape.effects
+					.filter((effect) => effect.enabled)
+					.map((effect) => effect.kind)
+					.sort(),
+			);
+	}
+};
+
+/** Selects every shape with the same fill, stroke, glow or effects as a selected one. */
+export const selectSame = (look: TSharedLook) => {
+	const state = editor();
+	const wanted = new Set(selectedShapes(state).map((shape) => lookOf(shape, look)));
+	if (wanted.size === 0) {
+		return;
+	}
+	const inside = enteredGroupOf(state);
+	const within =
+		inside === null ? null : new Set(membersOf(state.doc, inside).map((one) => one.id));
+	const shapeIds = state.doc.shapes
+		.filter(
+			(shape) =>
+				!shape.isHidden &&
+				!shape.isLocked &&
+				(!within || within.has(shape.id)) &&
+				wanted.has(lookOf(shape, look)),
+		)
+		.map((shape) => shape.id);
+	state.select({ ...NO_SELECTION, shapeIds });
+};
 
 export const setShapeHidden = (shapeId: string, isHidden: boolean) =>
 	editShape(shapeId, (shape) => {

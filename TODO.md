@@ -34,11 +34,9 @@ Planned work that has been discussed but not built yet, roughly in order within 
 
 On a par with the professional drawing and motion tools. Reaching what's under another shape is done: Alt+click goes one deeper each time, `[` and `]` step down and up through what's under the pointer, the right-click menu lists it by name, and the shape a click would take is outlined under the pointer.
 
-- [ ] **Outline a shape from the right-click list** while its name is under the pointer, before picking it.
-- [ ] **An outline view.** Fills off, every path a thin line, so anything can be clicked by its edge whatever covered it.
-- [ ] **Lock and hide by key**, for the selection and for everything but the selection, with one key each to unlock all and show all.
-- [ ] **Solo.** Show only the selected shapes, and switch back.
-- [ ] **Select by what shapes share**: the same fill, stroke, glow or effect as the selected one.
+Outline view (Alt+O), Solo (Alt+S), hiding and locking by key (the selection, everything else, and all back), Select same (fill, stroke, glow, effects) and outlining a shape from the right-click list are in.
+
+- [ ] **Select same, further:** the same font, the same stroke width alone, the same group depth.
 
 ## Canvas
 

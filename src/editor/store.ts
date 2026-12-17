@@ -112,6 +112,8 @@ export interface IPreferences {
 	showsGrid: boolean;
 	/** Draws the artboard at its own pixel size, enlarged without smoothing. */
 	showsPixels: boolean;
+	/** Outline view: the canvas draws every path as a thin line, with nothing filled. */
+	showsOutlines: boolean;
 	/** Leaves out whatever is off the artboard, as an export does. */
 	cropsToArtboard: boolean;
 	showsTimeline: boolean;
@@ -140,6 +142,7 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	gridSize: 16,
 	showsGrid: false,
 	showsPixels: false,
+	showsOutlines: false,
 	cropsToArtboard: false,
 	showsTimeline: true,
 	showsLayers: true,
@@ -229,6 +232,9 @@ export interface IEditorState {
 	setPreferences: (preferences: Partial<IPreferences>) => void;
 	setDialog: (dialog: TDialog) => void;
 	setGroupUnfolded: (groupId: string, isUnfolded: boolean) => void;
+	/** Solo: the only shapes the canvas shows, or null for all of them. Read it with `soloOf()`. */
+	soloIds: string[] | null;
+	setSolo: (shapeIds: string[] | null) => void;
 	/** Which stop of the gradient in hand is picked, on the canvas and in the panel alike. */
 	pickedStop: number;
 	setPickedStop: (index: number) => void;
@@ -383,9 +389,12 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				selectedKeyIds: [],
 				time: 0,
 				isPlaying: false,
+				soloIds: null,
 			}),
 
 		enterGroup: (enteredGroupId) => set({ enteredGroupId }),
+		soloIds: null,
+		setSolo: (soloIds) => set({ soloIds }),
 		pickedStop: 0,
 		setPickedStop: (pickedStop) => set({ pickedStop }),
 		select: (selection) => {

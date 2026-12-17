@@ -1,0 +1,87 @@
+import { mainColorOf } from "#/doc/paint";
+import type { TDoc, TShape } from "#/doc/schema";
+
+import type { IEditorState } from "./store";
+
+/**
+ * The document as the canvas shows it, which isn't always as it is: Solo leaves out all but
+ * some shapes, and Outline view draws every path as a thin line with nothing filled. Only the
+ * canvas and picking on it read this; the document itself, and every export, are untouched.
+ */
+
+type TState = Pick<IEditorState, "doc" | "soloIds" | "preferences" | "view" | "isPlaying">;
+
+/** A shape as a hairline of its paths, whatever its look: for Outline view. */
+const asOutline = (shape: TShape, width: number): TShape => ({
+	...shape,
+	fill: null,
+	surfaces: {},
+	stroke: {
+		...shape.stroke,
+		enabled: true,
+		paint: {
+			kind: "solid",
+			color: shape.stroke.enabled
+				? mainColorOf(shape.stroke.paint)
+				: shape.fill
+					? mainColorOf(shape.fill)
+					: mainColorOf(shape.stroke.paint),
+		},
+		width,
+		dashLength: 0,
+		trimStart: 0,
+		trimEnd: 1,
+	},
+	edges: shape.edges.map((edge) =>
+		edge.width === null && !edge.isHidden ? edge : { ...edge, width: null, isHidden: false },
+	),
+	glow: { ...shape.glow, enabled: false },
+	dots: { ...shape.dots, enabled: false },
+	opacity: 1,
+	blend: "normal",
+});
+
+let last: { doc: TDoc; solo: string[] | null; width: number | null; shown: TDoc } | null = null;
+
+/** The ids Solo shows, or null when it's off (or names nothing that's still there). */
+export const soloOf = (state: Pick<IEditorState, "doc" | "soloIds">): Set<string> | null => {
+	if (!state.soloIds) {
+		return null;
+	}
+	const ids = new Set(state.soloIds);
+	return state.doc.shapes.some((shape) => ids.has(shape.id)) ? ids : null;
+};
+
+export const shownDocOf = (state: TState): TDoc => {
+	const solo = state.isPlaying ? null : state.soloIds;
+	// A line one screen pixel wide at any zoom, in steps so zooming doesn't rebuild it every frame.
+	const width =
+		state.preferences.showsOutlines && !state.isPlaying
+			? 2 ** (Math.round(Math.log2(1.25 / state.view.zoom) * 2) / 2)
+			: null;
+	if (!solo && width === null) {
+		return state.doc;
+	}
+	if (last && last.doc === state.doc && last.solo === solo && last.width === width) {
+		return last.shown;
+	}
+	const only = soloOf(state);
+	const shown: TDoc = {
+		...state.doc,
+		groups:
+			width === null
+				? state.doc.groups
+				: state.doc.groups.map((group) => ({
+						...group,
+						opacity: 1,
+						blend: "normal" as const,
+						isClipped: false,
+					})),
+		shapes: state.doc.shapes.map((shape) => {
+			const kept = only && !only.has(shape.id) ? { ...shape, isHidden: true } : shape;
+			return width === null || kept.isHidden || kept.picture ? kept : asOutline(kept, width);
+		}),
+	};
+	last = { doc: state.doc, solo, width, shown };
+	return shown;
+};

@@ -26,10 +26,12 @@ import {
 	flipSelection,
 	groupSelection,
 	groupToEnter,
+	hideOthers,
 	invertSelection,
 	joinShapes,
 	keySelection,
 	keysPastEnd,
+	lockOthers,
 	makeClippingMask,
 	markSelectionAsDots,
 	outlineStroke,
@@ -40,17 +42,21 @@ import {
 	selectAll,
 	selectAllSurfaces,
 	selectConnected,
-	setShapeHidden,
-	setShapeLocked,
+	selectSame,
 	shadeSelectionAsFacets,
+	showAll,
 	smoothSelection,
 	splitShapes,
 	stepFrame,
 	subdivideSelection,
 	toggleEditing,
 	togglePlaying,
+	toggleSelectionHidden,
+	toggleSelectionLocked,
+	toggleSolo,
 	turnSelection,
 	ungroupSelection,
+	unlockAll,
 	weldSelection,
 } from "#/editor/commands";
 import { pickFilesToImport } from "#/editor/importing";
@@ -189,6 +195,18 @@ const SelectMenu = () => {
 			/>
 
 			<MenuItem label="Select all surfaces" disabled={!isEditing} onClick={selectAllSurfaces} />
+
+			<MenuSeparator />
+
+			<SubMenu label="Select same" disabled={count === 0 || isEditing}>
+				<MenuItem label="Fill" onClick={() => selectSame("fill")} />
+
+				<MenuItem label="Stroke" onClick={() => selectSame("stroke")} />
+
+				<MenuItem label="Glow" onClick={() => selectSame("glow")} />
+
+				<MenuItem label="Effects" onClick={() => selectSame("effects")} />
+			</SubMenu>
 
 			<MenuSeparator />
 
@@ -413,22 +431,46 @@ const ObjectMenu = () => {
 
 			<MenuItem
 				label={areHidden ? "Show" : "Hide"}
+				shortcut={keys("Alt+H")}
 				disabled={none}
-				onClick={() => {
-					for (const shape of shapes) {
-						setShapeHidden(shape.id, !areHidden);
-					}
-				}}
+				onClick={toggleSelectionHidden}
 			/>
 
 			<MenuItem
-				label={areLocked ? "Unlock" : "Lock"}
+				label="Hide others"
+				shortcut={keys("Alt+Shift+H")}
 				disabled={none}
-				onClick={() => {
-					for (const shape of shapes) {
-						setShapeLocked(shape.id, !areLocked);
-					}
-				}}
+				onClick={hideOthers}
+			/>
+
+			<MenuItem
+				label="Show all"
+				shortcut={keys("Mod+Alt+H")}
+				disabled={!doc.shapes.some((shape) => shape.isHidden)}
+				onClick={showAll}
+			/>
+
+			<MenuSeparator />
+
+			<MenuItem
+				label={areLocked ? "Unlock" : "Lock"}
+				shortcut={keys("Alt+L")}
+				disabled={none}
+				onClick={toggleSelectionLocked}
+			/>
+
+			<MenuItem
+				label="Lock others"
+				shortcut={keys("Alt+Shift+L")}
+				disabled={none}
+				onClick={lockOthers}
+			/>
+
+			<MenuItem
+				label="Unlock all"
+				shortcut={keys("Mod+Alt+L")}
+				disabled={!doc.shapes.some((shape) => shape.isLocked)}
+				onClick={unlockAll}
 			/>
 		</MenuBarMenu>
 	);
@@ -503,6 +545,8 @@ const PointsMenu = () => {
 };
 
 const ViewMenu = () => {
+	const isSolo = useEditor((s) => s.soloIds !== null);
+	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	const preferences = useEditor((s) => s.preferences);
 	const set = useEditor((s) => s.setPreferences);
 	return (
@@ -541,6 +585,21 @@ const ViewMenu = () => {
 				shortcut={keys("Mod+Shift+H")}
 				checked={preferences.cropsToArtboard}
 				onCheckedChange={(cropsToArtboard) => set({ cropsToArtboard })}
+			/>
+
+			<MenuCheckboxItem
+				label="Outline view"
+				shortcut={keys("Alt+O")}
+				checked={preferences.showsOutlines}
+				onCheckedChange={(showsOutlines) => set({ showsOutlines })}
+			/>
+
+			<MenuCheckboxItem
+				label="Solo"
+				shortcut={keys("Alt+S")}
+				checked={isSolo}
+				disabled={!isSolo && !hasSelection}
+				onCheckedChange={toggleSolo}
 			/>
 
 			<MenuCheckboxItem

@@ -563,6 +563,21 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 		if (beforeById.get(line.id) === line && beforeById.get(shape.id) === shape) {
 			continue;
 		}
+		const textBefore = beforeById.get(shape.id);
+		const placeOf = (one: TShape) => JSON.stringify([one.transform, one.origin]);
+		if (
+			beforeById.get(line.id) === line &&
+			textBefore?.text?.onPath?.lineId === line.id &&
+			placeOf(textBefore) !== placeOf(shape)
+		) {
+			// The text itself was moved, turned or resized: its line goes with it.
+			changes.set(line.id, {
+				...line,
+				transform: { ...shape.transform },
+				origin: [...shape.origin] as TVec,
+			});
+			continue;
+		}
 		const chain = lineOf(line);
 		if (!chain) {
 			continue;

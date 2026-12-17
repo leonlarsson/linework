@@ -88,8 +88,32 @@ const StartChapter = () => (
 			<p>
 				A click selects the top shape. To select a shape underneath, hold <Kbd>Alt</Kbd> and click
 				again. Each click goes one shape deeper. <Kbd>[</Kbd> and <Kbd>]</Kbd> do the same from the
-				keyboard. Right-click to list every shape under the pointer by name.
+				keyboard. Right-click to list every shape under the pointer by name; each is outlined on the
+				canvas as you point at its name.
 			</p>
+
+			<ul>
+				<li>
+					<b>View → Outline view</b> <Kbd>Alt</Kbd>+<Kbd>O</Kbd> draws every path as a thin line
+					with nothing filled, so any shape can be clicked by its edge.
+				</li>
+
+				<li>
+					<b>View → Solo</b> <Kbd>Alt</Kbd>+<Kbd>S</Kbd> shows only the selected shapes on the
+					canvas; again, and everything is back. Exports always show everything.
+				</li>
+
+				<li>
+					<Kbd>Alt</Kbd>+<Kbd>H</Kbd> hides the selection and <Kbd>Alt</Kbd>+<Kbd>L</Kbd> locks it.
+					With <Kbd>Shift</Kbd> they hide or lock everything else. <b>Object → Show all</b> and{" "}
+					<b>Unlock all</b> bring everything back.
+				</li>
+
+				<li>
+					<b>Select → Select same</b> selects every shape with the same fill, stroke, glow or
+					effects as the selected one.
+				</li>
+			</ul>
 		</Topic>
 
 		<Topic title="Layout">

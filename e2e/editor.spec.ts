@@ -959,6 +959,16 @@ test("text wraps in a box, follows a line, and keeps a font from a file across a
 	await page.keyboard.press("Control+z");
 	expect((await middleOf()).y).toBeCloseTo(linked.y, 3);
 	await page.keyboard.press("Control+Shift+z");
+	// Moving the text itself takes its line along: they share a place.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].transform.y += 25;
+		}),
+	);
+	expect(
+		await read(page, (s) => s.doc.shapes.find((shape) => shape.id === "line")?.transform.y),
+	).toBe(await read(page, (s) => s.doc.shapes[0].transform.y));
+	await page.keyboard.press("Control+z");
 	// With the line deleted, the text stays as it was on it.
 	await act(page, (s) =>
 		s.commit((doc) => {

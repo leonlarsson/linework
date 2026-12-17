@@ -4,6 +4,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from "react
 import { buildDisplayList } from "#/doc/displayList";
 import { membersOf } from "#/doc/groups";
 import { pointerOnCanvas } from "#/editor/pointer";
+import { shownDocOf } from "#/editor/shown";
 import { enteredGroupOf, type IView, toDoc, useEditor } from "#/editor/store";
 import { onRedrawRequest, toolOverlay } from "#/editor/toolOverlay";
 import { toolOf } from "#/editor/tools";
@@ -97,7 +98,7 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 			if (state.doc.background.isTransparent) {
 				drawCheckerboard(ctx, state.view, state.doc.width, state.doc.height);
 			}
-			const built = buildDisplayList(state.doc, state.time);
+			const built = buildDisplayList(shownDocOf(state), state.time);
 			// While working inside a group, everything outside it is drawn faint.
 			const inside = state.isPlaying ? null : enteredGroupOf(state);
 			const within =

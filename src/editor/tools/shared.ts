@@ -8,6 +8,7 @@ import { carryOverSurfaces } from "#/doc/topology";
 import { applyMatrix, type TVec } from "#/lib/math";
 
 import { shapesAt } from "../hitTest";
+import { shownDocOf } from "../shown";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 
 /** The document as it looks at the playhead. */
@@ -26,7 +27,15 @@ export const posedNow = (shapeId: string | null): IPosedShape | null =>
 export const pickableAt = (at: TVec, reach = pickReach()): IPosedShape[] => {
 	const state = editor();
 	const inside = enteredGroupOf(state);
-	const under = shapesAt(sceneNow(), at, reach);
+	// Picked as the canvas shows it (Solo, Outline view), then handed on as the document has it.
+	const shown = shownDocOf(state);
+	const scene = sceneNow();
+	const under =
+		shown === state.doc
+			? shapesAt(scene, at, reach)
+			: shapesAt(sceneOf(shown, state.time), at, reach).flatMap(
+					(posed) => scene.byId.get(posed.base.id) ?? [],
+				);
 	return inside === null
 		? under
 		: under.filter((posed) => unitOf(state.doc, posed.base, inside) !== null);

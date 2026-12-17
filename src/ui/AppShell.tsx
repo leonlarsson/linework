@@ -29,6 +29,7 @@ import { importFiles, importFromPaste } from "#/editor/importing";
 import { openStored, saveDocToFile, startAutosave } from "#/editor/persistence";
 import { NO_SELECTION, PANEL_SIZES, useEditor } from "#/editor/store";
 import { restoreFonts } from "#/editor/text";
+import { setOverlay } from "#/editor/toolOverlay";
 import { usePlayback } from "#/editor/usePlayback";
 import { useShortcuts } from "#/editor/useShortcuts";
 import { APP_NAME } from "#/lib/app";
@@ -151,7 +152,12 @@ const CanvasMenu = ({
 								key={shape.id}
 								label={shape.name}
 								icon={selectedIds.includes(shape.id) ? "check" : undefined}
-								onClick={() => select({ ...NO_SELECTION, shapeIds: [shape.id] })}
+								onClick={() => {
+									setOverlay({ hover: null });
+									select({ ...NO_SELECTION, shapeIds: [shape.id] });
+								}}
+								// Outlined on the canvas while its name is under the pointer.
+								onHighlight={(isOn) => setOverlay({ hover: isOn ? { shapeId: shape.id } : null })}
 							/>
 						))}
 					</SubMenu>
