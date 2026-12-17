@@ -162,6 +162,11 @@ const StartChapter = () => (
 				<li>Scroll the wheel to zoom toward the pointer.</li>
 
 				<li>
+					<Kbd>Shift+2</Kbd>, or the target button beside the layers' search, brings what's selected
+					to the middle of the canvas.
+				</li>
+
+				<li>
 					Hold <Kbd>Space</Kbd> and drag to pan. Tap <Kbd>Space</Kbd> to play or pause.
 				</li>
 

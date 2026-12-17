@@ -43,7 +43,14 @@ import {
 import { openDocFromFile, saveDocAs, saveDocToFile } from "./persistence";
 import { editor, type TToolId } from "./store";
 import { TOOLS, toolOf } from "./tools";
-import { fitArtboard, spaceGesture, zoomIn, zoomOut, zoomToActualSize } from "./view";
+import {
+	fitArtboard,
+	spaceGesture,
+	zoomIn,
+	zoomOut,
+	zoomToActualSize,
+	zoomToSelection,
+} from "./view";
 
 const step = (dx: number, dy: number) => () => {
 	const { preferences } = editor();
@@ -391,6 +398,11 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+1",
 		callback: zoomToActualSize,
 		options: { meta: { name: "Actual size", group: "View" } },
+	},
+	{
+		hotkey: "Shift+2",
+		callback: zoomToSelection,
+		options: { meta: { name: "Zoom to selection", group: "View" } },
 	},
 	{
 		hotkey: "Mod+=",

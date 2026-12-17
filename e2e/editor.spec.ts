@@ -1075,3 +1075,41 @@ test("with auto-select off, a drag moves the selection wherever it starts", asyn
 	expect(await read(page, (s) => s.selection.shapeIds)).not.toContain(fish);
 	expect((await read(page, (s) => s.selection.shapeIds)).length).toBeGreaterThan(0);
 });
+
+test("zoom to selection brings a layer picked in the list to the middle", async ({ page }) => {
+	await openEditor(page, "/template/neon-street");
+	// Nothing selected: nothing to go to.
+	await expect(page.getByRole("button", { name: "Zoom to selection" })).toBeDisabled();
+	await page.keyboard.press("Control+f");
+	await page.keyboard.type("grilled");
+	await page
+		.locator("[data-layer-row]")
+		.filter({ hasText: "Fish words" })
+		.first()
+		.locator("button")
+		.first()
+		.click();
+	const before = await read(page, (s) => s.view.zoom);
+	await page.getByRole("button", { name: "Zoom to selection" }).click();
+	const after = await read(page, (s) => s.view);
+	expect(after.zoom).toBeGreaterThan(before * 2);
+	// The text's middle is in the middle of the canvas.
+	const middle = await read(page, (s) => {
+		const shape = s.doc.shapes.find((each) => each.name === "Fish words");
+		const xs = shape?.points.map((point) => point.x + (shape?.transform.x ?? 0)) ?? [];
+		const ys = shape?.points.map((point) => point.y + (shape?.transform.y ?? 0)) ?? [];
+		return [
+			((Math.min(...xs) + Math.max(...xs)) / 2) * s.view.zoom + s.view.x - s.viewportSize.width / 2,
+			((Math.min(...ys) + Math.max(...ys)) / 2) * s.view.zoom +
+				s.view.y -
+				s.viewportSize.height / 2,
+		];
+	});
+	expect(Math.abs(middle[0])).toBeLessThan(4);
+	expect(Math.abs(middle[1])).toBeLessThan(4);
+	// The key does the same from the canvas.
+	await page.keyboard.press("Control+0");
+	await page.getByLabel("Search layers").blur();
+	await page.keyboard.press("Shift+2");
+	expect((await read(page, (s) => s.view.zoom)).toFixed(3)).toBe(after.zoom.toFixed(3));
+});

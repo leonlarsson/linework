@@ -21,6 +21,7 @@ import {
 	setShapeLocked,
 } from "#/editor/commands";
 import { enteredGroupOf, NO_SELECTION, useEditor } from "#/editor/store";
+import { zoomToSelection } from "#/editor/view";
 
 import { Icon, IconButton, InlineText, SearchField } from "./kit";
 
@@ -585,6 +586,15 @@ export const LayersPanel = () => {
 								list.current.scrollTop = 0;
 							}
 						}}
+					/>
+
+					<IconButton
+						size="sm"
+						icon="target"
+						label="Zoom to selection"
+						shortcut={formatForDisplay("Shift+2")}
+						disabled={count === 0}
+						onClick={zoomToSelection}
 					/>
 
 					{words.length > 0 && (

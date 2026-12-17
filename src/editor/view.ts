@@ -1,5 +1,7 @@
-import type { TVec } from "#/lib/math";
+import { sceneOf } from "#/doc/displayList";
+import { isEmptyBounds, type TVec } from "#/lib/math";
 
+import { boundsOfShapes } from "./hitTest";
 import { editor, MAX_ZOOM, MIN_ZOOM } from "./store";
 
 /** Zooms by `factor`, keeping the document point under `around` (a screen point) where it is. */
@@ -41,6 +43,42 @@ export const fitArtboard = () => {
 		zoom: fitted,
 		x: (viewportSize.width - doc.width * fitted) / 2,
 		y: (viewportSize.height - doc.height * fitted) / 2,
+	});
+};
+
+/** The closest Zoom to selection goes: a dot isn't blown up to fill the canvas. */
+const CLOSEST_ON_SELECTION = 8;
+
+/**
+ * Brings what's selected to the middle of the canvas, as large as fits with room around it:
+ * for finding a layer picked in the list, or getting close to work on one.
+ */
+export const zoomToSelection = () => {
+	const { doc, time, selection, viewportSize, setView } = editor();
+	if (viewportSize.width === 0 || viewportSize.height === 0) {
+		return;
+	}
+	const scene = sceneOf(doc, time);
+	const box = boundsOfShapes(
+		selection.shapeIds.flatMap((id) => {
+			const posed = scene.byId.get(id);
+			return posed ? [posed] : [];
+		}),
+	);
+	if (isEmptyBounds(box)) {
+		return;
+	}
+	const margin = 64;
+	const zoom = Math.min(
+		(viewportSize.width - margin * 2) / Math.max(box.maxX - box.minX, 1),
+		(viewportSize.height - margin * 2) / Math.max(box.maxY - box.minY, 1),
+		CLOSEST_ON_SELECTION,
+	);
+	const fitted = Math.min(Math.max(zoom, MIN_ZOOM), MAX_ZOOM);
+	setView({
+		zoom: fitted,
+		x: viewportSize.width / 2 - ((box.minX + box.maxX) / 2) * fitted,
+		y: viewportSize.height / 2 - ((box.minY + box.maxY) / 2) * fitted,
 	});
 };
 

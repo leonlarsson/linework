@@ -68,7 +68,7 @@ import {
 	releaseTextFromPath,
 	textAndLineOf,
 } from "#/editor/text";
-import { fitArtboard, zoomIn, zoomOut, zoomToActualSize } from "#/editor/view";
+import { fitArtboard, zoomIn, zoomOut, zoomToActualSize, zoomToSelection } from "#/editor/view";
 
 import { MenuBar, MenuBarMenu, MenuCheckboxItem, MenuItem, MenuSeparator, SubMenu } from "./kit";
 
@@ -560,6 +560,13 @@ const ViewMenu = () => {
 			<MenuItem label="Fit artboard" shortcut={keys("Mod+0")} onClick={fitArtboard} />
 
 			<MenuItem label="Actual size" shortcut={keys("Mod+1")} onClick={zoomToActualSize} />
+
+			<MenuItem
+				label="Zoom to selection"
+				shortcut={keys("Shift+2")}
+				disabled={!hasSelection}
+				onClick={zoomToSelection}
+			/>
 
 			<MenuSeparator />
 

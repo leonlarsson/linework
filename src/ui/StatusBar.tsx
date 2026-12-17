@@ -1,7 +1,7 @@
 import { topologyOf } from "#/doc/topology";
 import { editedShape, useEditor } from "#/editor/store";
 import { toolOf } from "#/editor/tools";
-import { fitArtboard, zoomAt, zoomToActualSize } from "#/editor/view";
+import { fitArtboard, zoomAt, zoomToActualSize, zoomToSelection } from "#/editor/view";
 
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger, Tooltip } from "./kit";
 
@@ -46,6 +46,7 @@ const SelectionSummary = () => {
 
 const ZoomMenu = () => {
 	const zoom = useEditor((s) => s.view.zoom);
+	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	return (
 		<Menu>
 			<MenuTrigger label="Zoom">{Math.round(zoom * 100)}%</MenuTrigger>
@@ -67,6 +68,8 @@ const ZoomMenu = () => {
 				<MenuItem label="Fit artboard" icon="fit" onClick={fitArtboard} />
 
 				<MenuItem label="Actual size" onClick={zoomToActualSize} />
+
+				<MenuItem label="Zoom to selection" disabled={!hasSelection} onClick={zoomToSelection} />
 			</MenuPopup>
 		</Menu>
 	);
