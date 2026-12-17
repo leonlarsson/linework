@@ -57,6 +57,7 @@ export type TToolId =
 	| "grid"
 	| "text"
 	| "bucket"
+	| "gradient"
 	| "eyedropper"
 	| "hand"
 	| "zoom";
@@ -228,6 +229,9 @@ export interface IEditorState {
 	setPreferences: (preferences: Partial<IPreferences>) => void;
 	setDialog: (dialog: TDialog) => void;
 	setGroupUnfolded: (groupId: string, isUnfolded: boolean) => void;
+	/** Which stop of the gradient in hand is picked, on the canvas and in the panel alike. */
+	pickedStop: number;
+	setPickedStop: (index: number) => void;
 	/** Steps into a group to work on what's in it (null: back out to the whole document). */
 	enterGroup: (groupId: string | null) => void;
 	setStatus: (status: string | null) => void;
@@ -368,6 +372,8 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			}),
 
 		enterGroup: (enteredGroupId) => set({ enteredGroupId }),
+		pickedStop: 0,
+		setPickedStop: (pickedStop) => set({ pickedStop }),
 		select: (selection) => {
 			const next = { ...get().selection, ...selection };
 			// Selecting something outside the group being worked in steps out as far as needed.

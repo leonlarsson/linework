@@ -3,6 +3,7 @@ import { type IPosedShape, sceneOf } from "#/doc/displayList";
 import { polygonsOfSurface } from "#/doc/topology";
 import { cornerHandlesOf } from "#/editor/cornerHandles";
 import { gizmoOf } from "#/editor/gizmo";
+import { gradientGeometryOf } from "#/editor/gradientHandles";
 import { handlePosition } from "#/editor/hitTest";
 import { type IEditorState, toScreen } from "#/editor/store";
 import { pointsOfSelection } from "#/editor/tools/edit";
@@ -366,8 +367,91 @@ const drawToolOverlay = (ctx: TContext, state: TState, overlay: IToolOverlay) =>
 	}
 };
 
+/**
+ * The gradient in hand, with the Gradient tool: its line from the first colour to the last, a
+ * ring at its start, a square at its end, and each stop as a dot of its own colour.
+ */
+const drawGradient = (ctx: TContext, state: IEditorState) => {
+	const geometry = gradientGeometryOf(state);
+	if (!geometry) {
+		return;
+	}
+	const tokens = canvasTokens();
+	const a = toScreen(state.view, geometry.start);
+	const b = toScreen(state.view, geometry.end);
+	// Dark under light, so the line reads on any colour.
+	for (const [color, width] of [
+		[tokens.bg, 3.5],
+		[tokens.text, 1.5],
+	] as const) {
+		ctx.strokeStyle = color;
+		ctx.lineWidth = width;
+		ctx.beginPath();
+		ctx.moveTo(a[0], a[1]);
+		ctx.lineTo(b[0], b[1]);
+		ctx.stroke();
+	}
+	if (geometry.paint.kind === "radial") {
+		// How far a radial gradient reaches, on the page.
+		const { box, posed, paint } = geometry;
+		const longer = Math.max(box.maxX - box.minX, box.maxY - box.minY);
+		const middle: TVec = [
+			box.minX + (box.maxX - box.minX) * paint.gradientCenter[0],
+			box.minY + (box.maxY - box.minY) * paint.gradientCenter[1],
+		];
+		const radius = Math.max(longer * paint.gradientRadius, 0.01);
+		ctx.beginPath();
+		for (let i = 0; i <= 64; i++) {
+			const angle = (i / 64) * TAU;
+			const [x, y] = toScreen(
+				state.view,
+				applyMatrix(posed.matrix, [
+					middle[0] + Math.cos(angle) * radius,
+					middle[1] + Math.sin(angle) * radius,
+				]),
+			);
+			if (i === 0) {
+				ctx.moveTo(x, y);
+			} else {
+				ctx.lineTo(x, y);
+			}
+		}
+		ctx.setLineDash([4, 3]);
+		ctx.strokeStyle = withAlpha(tokens.text, 0.7);
+		ctx.lineWidth = 1;
+		ctx.stroke();
+		ctx.setLineDash([]);
+	}
+	ctx.lineWidth = 1.5;
+	ctx.strokeStyle = tokens.text;
+	ctx.fillStyle = tokens.bg;
+	ctx.beginPath();
+	ctx.arc(a[0], a[1], 7, 0, TAU);
+	ctx.fill();
+	ctx.stroke();
+	ctx.beginPath();
+	ctx.rect(b[0] - 6.5, b[1] - 6.5, 13, 13);
+	ctx.fill();
+	ctx.stroke();
+	const picked = Math.min(state.pickedStop, geometry.stops.length - 1);
+	for (const stop of geometry.stops) {
+		const [x, y] = toScreen(state.view, stop.at);
+		const isPicked = stop.index === picked;
+		// A stop that's see-through still shows: the dark of the handle is under it.
+		ctx.fillStyle = tokens.bg;
+		ctx.beginPath();
+		ctx.arc(x, y, isPicked ? 5.5 : 4.5, 0, TAU);
+		ctx.fill();
+		ctx.fillStyle = stop.color;
+		ctx.fill();
+		ctx.strokeStyle = isPicked ? tokens.accent : tokens.text;
+		ctx.lineWidth = isPicked ? 2.5 : 1.5;
+		ctx.stroke();
+	}
+};
+
 /** Draws everything of the editor's own. `ctx` is in screen pixels. */
-export const drawOverlay = (ctx: TContext, state: TState, overlay: IToolOverlay) => {
+export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOverlay) => {
 	const tokens = canvasTokens();
 	const scene = sceneOf(state.doc, state.time);
 	drawArtboard(ctx, state);
@@ -395,6 +479,9 @@ export const drawOverlay = (ctx: TContext, state: TState, overlay: IToolOverlay)
 		drawEditing(ctx, state, overlay);
 	} else {
 		drawSelection(ctx, state);
+	}
+	if (state.tool === "gradient") {
+		drawGradient(ctx, state);
 	}
 	drawToolOverlay(ctx, state, overlay);
 };

@@ -4,6 +4,7 @@ import { surfaceProperty, surfaceTrackRenames } from "./animatable";
 import { rectShape } from "./makers";
 import { mixPaints } from "./mixPaint";
 import { splitEdge } from "./network";
+import { gradientAxisOf, resolvePaint } from "./paint";
 import { poseShape } from "./pose";
 import { repairDoc } from "./repair";
 import type { TPaint } from "./schema";
@@ -132,5 +133,64 @@ describe("keyframed paints on a shape", () => {
 		const repaired = repairDoc(raw);
 		expect(repaired?.animation.tracks[0].property).toBe("fill");
 		expect(repaired?.animation.tracks[0].keys[0].value).toEqual(red);
+	});
+});
+
+describe("a gradient placed by a line", () => {
+	const stops = [
+		{ offset: 0, color: "#000000" },
+		{ offset: 1, color: "#ffffff" },
+	];
+	const box = { minX: 100, minY: 0, maxX: 300, maxY: 100 };
+
+	it("runs between the two spots of its box", () => {
+		const paint: TPaint = {
+			kind: "linear",
+			stops,
+			gradientAngle: 0,
+			span: "shape",
+			gradientLine: [
+				[0.25, 0.5],
+				[1, 1],
+			],
+		};
+		expect(resolvePaint(paint, box, 0)).toMatchObject({ x1: 150, y1: 50, x2: 300, y2: 100 });
+		expect(gradientAxisOf(paint, box)).toEqual([
+			[150, 50],
+			[300, 100],
+		]);
+	});
+
+	it("lies across the whole box without one", () => {
+		const paint: TPaint = { kind: "linear", stops, gradientAngle: 0, span: "shape" };
+		expect(resolvePaint(paint, box, 0)).toMatchObject({ x1: 100, y1: 50, x2: 300, y2: 50 });
+	});
+
+	it("slides from one placed line to another between keyframes", () => {
+		const from: TPaint = {
+			kind: "linear",
+			stops,
+			gradientAngle: 0,
+			span: "shape",
+			gradientLine: [
+				[0, 0],
+				[1, 0],
+			],
+		};
+		const to: TPaint = {
+			kind: "linear",
+			stops,
+			gradientAngle: 0,
+			span: "shape",
+			gradientLine: [
+				[0, 1],
+				[1, 1],
+			],
+		};
+		const half = mixPaints(from, to, 0.5);
+		expect(half.kind === "linear" && half.gradientLine).toEqual([
+			[0, 0.5],
+			[1, 0.5],
+		]);
 	});
 });

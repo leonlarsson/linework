@@ -19,6 +19,7 @@ const TOOL_ICONS: Record<TToolId, TIconName> = {
 	grid: "grid",
 	text: "text",
 	bucket: "bucket",
+	gradient: "gradient",
 	eyedropper: "eyedropper",
 	hand: "hand",
 	zoom: "zoom",

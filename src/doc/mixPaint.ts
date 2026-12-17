@@ -78,6 +78,22 @@ export const mixPaints = (from: TPaint, to: TPaint, amount: number): TPaint => {
 			...to,
 			stops: mixStops(from.stops, to.stops, t),
 			gradientAngle: lerp(from.gradientAngle, to.gradientAngle, t),
+			// Two lines placed by hand slide into each other; a placed one and a fitted one change over.
+			gradientLine:
+				from.gradientLine && to.gradientLine
+					? [
+							[
+								lerp(from.gradientLine[0][0], to.gradientLine[0][0], t),
+								lerp(from.gradientLine[0][1], to.gradientLine[0][1], t),
+							],
+							[
+								lerp(from.gradientLine[1][0], to.gradientLine[1][0], t),
+								lerp(from.gradientLine[1][1], to.gradientLine[1][1], t),
+							],
+						]
+					: t < 1
+						? from.gradientLine
+						: to.gradientLine,
 		};
 	}
 	if (from.kind === "radial" && to.kind === "radial") {

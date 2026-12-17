@@ -81,6 +81,8 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add a tool:** its id in `TToolId` (`editor/store.ts`), a file in `src/editor/tools/` exporting an `ITool` (its name, key and hint, pointer handlers that read and write the store, a cursor, optionally what it draws on the overlay), listed in `TOOL_RAIL` (`editor/tools/index.ts`), with its icon in `TOOL_ICONS` (`ui/ToolRail.tsx`) and its settings, if any, in `ui/OptionsBar.tsx`. The tool rail, the shortcut, Help → Keyboard shortcuts and the status bar's hint pick it up.
 
+**Gradients on the canvas (`editor/gradientHandles.ts`, `editor/tools/gradient.ts`):** the Gradient tool works on the fill of the one selected shape, or on a surface's own fill once that surface is clicked. A linear gradient dragged there keeps its line as shares of the box it spans (`gradientLine`; without one it lies across the box by `gradientAngle`), a radial one its middle and radius. `gradientGeometryOf()` gives where the line and stops are on the page, for the tool and for the overlay that draws them; the stop picked on the canvas and in the panel is one (`pickedStop` in the store).
+
 **Add a paint kind:** its schema in `PaintSchema` (`doc/schema.ts`), how it resolves to paths or a gradient in `doc/paint.ts`, and its fields in `ui/PaintField.tsx`. Canvas and SVG need nothing if it's built from paths and gradients.
 
 **Add an effect:** its kind in `EffectKindSchema`, its name, description and defaults in `EFFECTS` (`doc/effects.ts`), and what it does to a posed shape there. It must come back to where it started after one loop: drive it with `loopPhase(effect, time, duration)`, never with raw time.
@@ -129,7 +131,7 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 
 - `<text>` in an imported SVG is left out. WOFF2 font files can't be read. A font brought in from a file is kept in the browser it was added in (`editor/fontStore.ts`), not in the document: opened elsewhere, its text keeps its outline and asks for the file again to be retyped.
 - Text on a path keeps the line as it was when put on it (`text.onPath`); changing the line afterwards means putting the text on it again.
-- Imported SVGs lose what shapes here can't hold: masks, patterns, filters, clip paths measured in an element's own box, and a gradient's exact placement (its direction and stops are kept, spread over the shape).
+- Imported SVGs lose what shapes here can't hold: masks, patterns, filters, clip paths measured in an element's own box, and a gradient's exact placement (its direction and stops are kept, spread over the shape; `gradientLine` could now hold it).
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - A mask is a shape's outline: nothing fades by a mask's brightness, and a mask can't be feathered.
 - Animated SVG is frame by frame (parts that don't change are shared), so long loops of busy artwork make large files.

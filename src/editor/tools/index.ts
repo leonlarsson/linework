@@ -5,6 +5,7 @@ import { notify } from "../toasts";
 
 import { dotTool } from "./dot";
 import { editTool } from "./edit";
+import { gradientTool } from "./gradient";
 import { handTool, zoomTool } from "./navigate";
 import { bucketTool, eyedropperTool } from "./paint";
 import { penTool } from "./pen";
@@ -31,6 +32,7 @@ export const TOOL_RAIL: (ITool | null)[] = [
 	textTool,
 	null,
 	bucketTool,
+	gradientTool,
 	eyedropperTool,
 	null,
 	handTool,

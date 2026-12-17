@@ -34,6 +34,11 @@ const LinearPaintSchema = z.object({
 	stops: z.array(GradientStopSchema).min(2),
 	/** The direction it runs in, in degrees: 0 is left to right, 90 top to bottom. */
 	gradientAngle: z.number().default(90),
+	/**
+	 * Where it starts and ends, each as a share of the box it spans ([0, 0] is the box's top
+	 * left corner). Without one it lies across the whole box in the direction of `gradientAngle`.
+	 */
+	gradientLine: z.tuple([VecSchema, VecSchema]).nullish(),
 	span: PaintSpanSchema.default("surface"),
 });
 

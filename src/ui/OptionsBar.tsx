@@ -14,26 +14,119 @@ import {
 	toggleEditing,
 	weldSelection,
 } from "#/editor/commands";
+import {
+	gradientTargetOf,
+	paintOfTarget,
+	setPaintOfTarget,
+	type TGradient,
+} from "#/editor/gradientHandles";
 import { enteredGroupOf, type TToolId, useEditor } from "#/editor/store";
 import { toolOf } from "#/editor/tools";
 import { editText } from "#/editor/tools/text";
 
-import { Button, IconButton, IconButtonGroup, InlineNumber, Switch, Tooltip } from "./kit";
+import {
+	Button,
+	ColorWell,
+	IconButton,
+	IconButtonGroup,
+	InlineNumber,
+	Switch,
+	Tooltip,
+} from "./kit";
 
 import styles from "./OptionsBar.module.css";
+
+/** The Gradient tool's bar: the gradient in hand's kind, its picked stop's color, and reversing it. */
+const GradientSettings = () => {
+	// Read so the bar follows the document, the playhead and the selection.
+	useEditor((s) => s.doc);
+	useEditor((s) => s.time);
+	useEditor((s) => s.selection);
+	const picked = useEditor((s) => s.pickedStop);
+	const palette = useEditor((s) => s.doc.palette);
+	const state = useEditor.getState();
+	const target = gradientTargetOf(state);
+	const paint = target ? paintOfTarget(state, target) : null;
+	const gradient = paint && (paint.kind === "linear" || paint.kind === "radial") ? paint : null;
+	const index = gradient ? Math.min(picked, gradient.stops.length - 1) : 0;
+	const set = (next: TGradient, coalesce?: string) => {
+		if (target) {
+			setPaintOfTarget(target, next, coalesce);
+		}
+	};
+	return (
+		<>
+			<Toggle
+				label="Radial"
+				checked={gradient?.kind === "radial"}
+				disabled={!gradient}
+				onChange={(isRadial) => {
+					if (!gradient) {
+						return;
+					}
+					const { stops, span } = gradient;
+					set(
+						isRadial
+							? { kind: "radial", stops, span, gradientCenter: [0.5, 0.5], gradientRadius: 0.6 }
+							: { kind: "linear", stops, span, gradientAngle: 0 },
+					);
+				}}
+			/>
+
+			<span className={styles.toggle}>
+				<ColorWell
+					label="Stop color"
+					color={gradient?.stops[index]?.color ?? null}
+					swatches={palette}
+					onChange={(color) => {
+						if (gradient) {
+							set(
+								{
+									...gradient,
+									stops: gradient.stops.map((stop, i) => (i === index ? { ...stop, color } : stop)),
+								},
+								`gradient-stop-color-${index}`,
+							);
+						}
+					}}
+				/>
+
+				<span>Stop color</span>
+			</span>
+
+			<Button
+				variant="ghost"
+				icon="flipH"
+				disabled={!gradient}
+				onClick={() => {
+					if (gradient) {
+						set({
+							...gradient,
+							stops: gradient.stops.map((stop) => ({ ...stop, offset: 1 - stop.offset })),
+						});
+					}
+				}}
+			>
+				Reverse
+			</Button>
+		</>
+	);
+};
 
 /** A switch with its words beside it, for a bar. */
 const Toggle = ({
 	label,
 	checked,
 	onChange,
+	disabled,
 }: {
 	label: string;
 	checked: boolean;
 	onChange: (checked: boolean) => void;
+	disabled?: boolean;
 }) => (
 	<span className={styles.toggle}>
-		<Switch label={label} checked={checked} onChange={onChange} />
+		<Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
 
 		<span>{label}</span>
 	</span>
@@ -435,6 +528,8 @@ const ToolSettings = ({ tool }: { tool: TToolId }) => {
 					</Button>
 				</>
 			);
+		case "gradient":
+			return <GradientSettings />;
 		default:
 			return null;
 	}

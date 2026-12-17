@@ -1,7 +1,8 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 
 import { mainColorOf, paintToCss } from "#/doc/paint";
 import type { TGradientStop, TPaint, TPaintKind } from "#/doc/schema";
+import { useEditor } from "#/editor/store";
 import { mixColors, withAlpha } from "#/lib/color";
 
 import {
@@ -82,7 +83,9 @@ interface IGradientStopsProps {
 
 /** A gradient's colours: a strip with a swatch per stop; the picked stop's colour and place below. */
 const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps) => {
-	const [picked, setPicked] = useState(0);
+	// The same stop is picked here and on the canvas, where the Gradient tool drags them.
+	const picked = useEditor((s) => s.pickedStop);
+	const setPicked = useEditor((s) => s.setPickedStop);
 	const index = Math.min(picked, stops.length - 1);
 	const stop = stops[index];
 	const setStop = (changes: Partial<TGradientStop>) =>
@@ -253,7 +256,8 @@ export const PaintField = ({
 						max={180}
 						step={1}
 						suffix="°"
-						onChange={(gradientAngle) => onChange({ ...value, gradientAngle })}
+						// An angle typed here lays it across the whole box again, whatever line was dragged on the canvas.
+						onChange={(gradientAngle) => onChange({ ...value, gradientAngle, gradientLine: null })}
 					/>
 
 					<Field label="">

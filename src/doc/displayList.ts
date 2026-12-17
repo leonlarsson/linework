@@ -503,6 +503,30 @@ const markerPath = (shape: TShape["dots"]["shape"], x: number, y: number, size: 
 
 const unionOf = (polygons: TVec[][]) => boundsOf(polygons.flat());
 
+/**
+ * The box a paint is laid across, in the shape's own space: one surface's own fill
+ * (`surfaceKey`), or the shape's fill (null), which spans the whole shape or, fitted to each
+ * surface, is shown on the first surface it fills. Null when there's nothing there to fill.
+ */
+export const paintBoxOf = (
+	{ shape, topology, index }: IPosedShape,
+	surfaceKey: string | null,
+): IBounds | null => {
+	const paint = surfaceKey === null ? shape.fill : shape.surfaces[surfaceKey];
+	const shapeBox = localBoundsOf(shape);
+	if (!paint || isEmptyBounds(shapeBox)) {
+		return null;
+	}
+	if (paint.kind === "solid" || paint.span === "shape") {
+		return shapeBox;
+	}
+	const surface =
+		surfaceKey === null
+			? topology.surfaces.find((one) => !(one.key in shape.surfaces))
+			: topology.surfaces.find((one) => one.key === surfaceKey);
+	return surface ? unionOf(polygonsOfSurface(surface, index)) : shapeBox;
+};
+
 /** One shape's items, in its own space (every item's matrix is the identity). */
 const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 	const items: IDrawItem[] = [];

@@ -23,6 +23,17 @@ export const resolvePaint = (paint: TPaint, box: IBounds, hueShift: number): TRe
 	const [cx, cy] = centerOf(box);
 	switch (paint.kind) {
 		case "linear": {
+			if (paint.gradientLine) {
+				const [[x1, y1], [x2, y2]] = paint.gradientLine;
+				return {
+					kind: "linear",
+					x1: box.minX + width * x1,
+					y1: box.minY + height * y1,
+					x2: box.minX + width * x2,
+					y2: box.minY + height * y2,
+					stops: tintStops(paint.stops, hueShift),
+				};
+			}
 			const angle = degToRad(paint.gradientAngle);
 			const dx = Math.cos(angle);
 			const dy = Math.sin(angle);
@@ -48,6 +59,30 @@ export const resolvePaint = (paint: TPaint, box: IBounds, hueShift: number): TRe
 		default:
 			return { kind: "solid", color: tint(paint.color, hueShift) };
 	}
+};
+
+/**
+ * The line a gradient runs along in `box`: from its first colour to its last. For a radial one,
+ * from its middle straight out to its edge.
+ */
+export const gradientAxisOf = (
+	paint: Extract<TPaint, { kind: "linear" | "radial" }>,
+	box: IBounds,
+): [TVec, TVec] => {
+	const resolved = resolvePaint(paint, box, 0);
+	if (resolved.kind === "linear") {
+		return [
+			[resolved.x1, resolved.y1],
+			[resolved.x2, resolved.y2],
+		];
+	}
+	if (resolved.kind === "radial") {
+		return [
+			[resolved.cx, resolved.cy],
+			[resolved.cx + resolved.r, resolved.cy],
+		];
+	}
+	return [centerOf(box), centerOf(box)];
 };
 
 /** A pattern, as paths to draw clipped to what it fills. */

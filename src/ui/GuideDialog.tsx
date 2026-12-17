@@ -298,6 +298,13 @@ const LookChapter = () => (
 				</li>
 
 				<li>
+					<b>Gradient</b> tool <Kbd>L</Kbd>: drag across a shape to lay a gradient from where the
+					drag starts to where it ends. Then drag its two ends and the stops between them on the
+					shape itself. Double-click the line to add a stop; drag a stop off the line to remove it.
+					Click a surface with a fill of its own to work on that one.
+				</li>
+
+				<li>
 					<b>Facets</b> shades each surface slightly differently, as if lit from one side. This
 					makes a flat drawing look cut and folded.
 				</li>
