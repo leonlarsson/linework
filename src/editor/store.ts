@@ -319,7 +319,18 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				isPlaying: false,
 			}),
 
-		select: (selection) => set({ selection: { ...get().selection, ...selection } }),
+		select: (selection) => {
+			const next = { ...get().selection, ...selection };
+			// Text has no points of its own to work on: its outline is drawn from its words.
+			const isText =
+				next.editingId !== null &&
+				get().doc.shapes.some((shape) => shape.id === next.editingId && shape.text !== null);
+			set({
+				selection: isText
+					? { ...NO_SELECTION, shapeIds: next.editingId ? [next.editingId] : [] }
+					: next,
+			});
+		},
 		setTool: (tool) => set({ tool, status: null }),
 		setView: (view) => set({ view: { ...view, zoom: clamp(view.zoom, MIN_ZOOM, MAX_ZOOM) } }),
 		setViewportSize: (width, height) => set({ viewportSize: { width, height } }),

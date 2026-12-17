@@ -52,6 +52,10 @@ export const surfaceKeyOf = (edgeIds: Iterable<string>) => [...new Set(edgeIds)]
 
 export const edgeIdsOfSurfaceKey = (key: string) => key.split("+");
 
+/** What fills a surface: its own fill, or the shape's; null when it's empty (or kept empty). */
+export const paintOfSurface = (shape: Pick<TShape, "surfaces" | "fill">, key: string) =>
+	key in shape.surfaces ? shape.surfaces[key] : shape.fill;
+
 const EMPTY: ITopology = { surfaces: [] };
 
 const cache = new WeakMap<TEdge[], { points: TPoint[]; topology: ITopology }>();
@@ -318,14 +322,14 @@ export const carryOverSurfaces = (
 	if (hadFills) {
 		const beforeIndex = indexShape(before);
 		const filledBefore = topologyOf(before)
-			.surfaces.filter((surface) => before.surfaces[surface.key])
+			.surfaces.filter((surface) => surface.key in before.surfaces)
 			.map((surface) => ({
 				key: surface.key,
 				polygons: polygonsOfSurface(surface, beforeIndex),
 			}));
 		const afterIndex = indexShape(after);
 		for (const surface of now.surfaces) {
-			if (after.surfaces[surface.key]) {
+			if (surface.key in after.surfaces) {
 				continue;
 			}
 			const spot = pointInsidePolygons(polygonsOfSurface(surface, afterIndex));

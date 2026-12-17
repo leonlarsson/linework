@@ -46,6 +46,7 @@ import {
 import { pickFilesToImport } from "#/editor/importing";
 import { openDocFromFile, saveDocToFile } from "#/editor/persistence";
 import { selectedShapes, useEditor } from "#/editor/store";
+import { convertTextToShapes } from "#/editor/text";
 import { fitArtboard, zoomIn, zoomOut, zoomToActualSize } from "#/editor/view";
 
 import { MenuBar, MenuBarMenu, MenuCheckboxItem, MenuItem, MenuSeparator, SubMenu } from "./kit";
@@ -325,6 +326,14 @@ const ObjectMenu = () => {
 				shortcut={keys("Mod+Alt+X")}
 				disabled={count < 2}
 				onClick={() => combineSelection("exclude")}
+			/>
+
+			<MenuSeparator />
+
+			<MenuItem
+				label="Convert to shapes"
+				disabled={!shapes.some((shape) => shape.text && !shape.isLocked)}
+				onClick={() => void convertTextToShapes()}
 			/>
 
 			<MenuSeparator />

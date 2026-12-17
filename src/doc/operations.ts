@@ -124,15 +124,16 @@ export const fanSurfaces = (shape: TShape, surfaceKeys: string[]) => {
 		const polygons = polygonsOfSurface(surface, index);
 		const inside = polygons.length === 1 && isConvexAround(polygons[0], mean);
 		const middle = addPoint(shape, inside ? mean : spot);
-		const fill = shape.surfaces[surface.key];
+		const hasOwn = surface.key in shape.surfaces;
+		const fill = shape.surfaces[surface.key] ?? null;
 		for (const corner of corners) {
 			addEdge(shape, middle, corner);
 		}
-		if (fill) {
+		if (hasOwn) {
 			delete shape.surfaces[surface.key];
 			const cut = freshTopologyOf(shape);
 			for (const piece of cut.surfaces) {
-				if (piece.boundary.some((half) => half.from === middle) && !shape.surfaces[piece.key]) {
+				if (piece.boundary.some((half) => half.from === middle) && !(piece.key in shape.surfaces)) {
 					shape.surfaces[piece.key] = fill;
 				}
 			}

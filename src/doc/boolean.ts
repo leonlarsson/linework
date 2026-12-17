@@ -13,7 +13,13 @@ import {
 import { newId } from "./ids";
 import { dropDoubledEdges, mergePoints, removeLoosePoints, splitEdge } from "./network";
 import type { TEdge, TPoint, TShape } from "./schema";
-import { freshTopologyOf, type IHalfEdge, indexShape, polygonsOfSurface } from "./topology";
+import {
+	freshTopologyOf,
+	type IHalfEdge,
+	indexShape,
+	paintOfSurface,
+	polygonsOfSurface,
+} from "./topology";
 
 /**
  * Combining shapes by the areas they enclose. Every shape's edges go into one network, cut
@@ -143,7 +149,7 @@ interface ICut {
 const areasOf = (shape: Pick<TShape, "points" | "edges" | "surfaces" | "fill">) => {
 	const { surfaces } = freshTopologyOf(shape);
 	const index = indexShape(shape);
-	const filled = surfaces.filter((surface) => shape.fill !== null || shape.surfaces[surface.key]);
+	const filled = surfaces.filter((surface) => paintOfSurface(shape, surface.key) !== null);
 	return (filled.length > 0 ? filled : surfaces).map((surface) =>
 		polygonsOfSurface(surface, index),
 	);

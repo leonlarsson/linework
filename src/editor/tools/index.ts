@@ -1,6 +1,7 @@
 import { keepOnHotReload } from "#/lib/hot";
 
 import { NO_SELECTION, type TToolId, useEditor } from "../store";
+import { notify } from "../toasts";
 
 import { dotTool } from "./dot";
 import { editTool } from "./edit";
@@ -72,7 +73,10 @@ leaving.leave = (id, next) => {
 	if (next === "edit" && !selection.editingId && selection.shapeIds.length === 1) {
 		// Edit points with one shape selected: straight into its points.
 		const [shapeId] = selection.shapeIds;
-		if (doc.shapes.some((shape) => shape.id === shapeId && !shape.isLocked)) {
+		const shape = doc.shapes.find((candidate) => candidate.id === shapeId);
+		if (shape?.text) {
+			notify("Text has no points to edit", "Use Object → Convert to shapes first.");
+		} else if (shape && !shape.isLocked) {
 			select({ ...NO_SELECTION, shapeIds: [shapeId], editingId: shapeId });
 		}
 	}

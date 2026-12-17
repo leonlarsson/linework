@@ -29,7 +29,7 @@ import {
 import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
 import { displayListToSvg } from "#/doc/svg";
-import { edgeIdsOfSurfaceKey, freshTopologyOf, topologyOf } from "#/doc/topology";
+import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
@@ -149,6 +149,10 @@ export const toggleEditing = () => {
 		return;
 	}
 	const [first] = unlocked(selectedShapes(state));
+	if (first?.text) {
+		notify("Text has no points to edit", "Use Object → Convert to shapes first.");
+		return;
+	}
 	if (first) {
 		state.select({ ...NO_SELECTION, shapeIds: [first.id], editingId: first.id });
 		state.setTool("edit");
@@ -493,7 +497,18 @@ const eachSelected = (recipe: (shape: TShape) => void, changesSurfaces = false) 
 };
 
 export const flipSelection = (across: "horizontal" | "vertical") =>
-	eachSelected((shape) => flipShape(shape, across));
+	eachSelected((shape) => {
+		if (shape.text) {
+			// Text is flipped by its transform: its points are drawn again from its words.
+			if (across === "horizontal") {
+				shape.transform.scaleX *= -1;
+			} else {
+				shape.transform.scaleY *= -1;
+			}
+			return;
+		}
+		flipShape(shape, across);
+	});
 
 export const turnSelection = (degrees: number) => {
 	const state = editor();
@@ -507,7 +522,13 @@ export const turnSelection = (degrees: number) => {
 
 export const centerOrigins = () => eachSelected(centerOrigin);
 
-export const applyTransforms = () => eachSelected(applyTransform);
+export const applyTransforms = () =>
+	eachSelected((shape) => {
+		// Not text: its points are drawn from its words, so there's nothing to work a transform into.
+		if (!shape.text) {
+			applyTransform(shape);
+		}
+	});
 
 export const resetTransforms = () =>
 	eachSelected((shape) => {
@@ -529,6 +550,8 @@ export const joinShapes = () => {
 			return;
 		}
 		applyTransform(into);
+		// Joined with other lines it's no longer the words it spelled.
+		into.text = null;
 		for (const other of others) {
 			const copy = structuredClone(other);
 			transformPoints(copy, matrixOfShape(copy));
@@ -603,16 +626,22 @@ export const combineSelection = (kind: TBooleanKind) => {
 		if (!into) {
 			return;
 		}
-		const paint = into.fill ?? Object.values(into.surfaces)[0] ?? null;
+		const paint = into.fill ?? Object.values(into.surfaces).find((own) => own !== null) ?? null;
 		applyTransform(into);
+		// No longer the words it spelled, if it was text.
+		into.text = null;
 		into.points = result.points;
 		into.edges = result.edges;
-		// Holes stay empty: with any, the fill goes on the surfaces that are part of the result.
-		into.fill = result.isWhole ? paint : null;
-		into.surfaces =
-			paint && !result.isWhole
-				? Object.fromEntries(result.filledKeys.map((key) => [key, paint]))
-				: {};
+		into.fill = paint;
+		// Holes are kept empty under the fill.
+		const filled = new Set(result.filledKeys);
+		into.surfaces = paint
+			? Object.fromEntries(
+					freshTopologyOf(into)
+						.surfaces.filter((surface) => !filled.has(surface.key))
+						.map((surface) => [surface.key, null]),
+				)
+			: {};
 		doc.shapes = doc.shapes.filter((shape) => !ids.has(shape.id));
 		// The points the keyframes moved are gone with the old outline.
 		doc.animation.tracks = doc.animation.tracks.filter(
@@ -652,7 +681,7 @@ export const partsOfShape = (
 	}
 	if (new Set(partOf.values()).size > 1) {
 		for (const surface of topologyOf(shape).surfaces) {
-			if (surface.holes.length === 0 || !(shape.fill || shape.surfaces[surface.key])) {
+			if (surface.holes.length === 0 || !paintOfSurface(shape, surface.key)) {
 				continue;
 			}
 			const outline = partOf.get(surface.boundary[0]?.from ?? "");
@@ -696,6 +725,8 @@ export const splitShapes = () => {
 			// Each part gets an origin of its own, so the points have to be where they're seen.
 			const whole = structuredClone(shape);
 			applyTransform(whole);
+			// Its parts are plain shapes, not the words it spelled.
+			whole.text = null;
 			const parts = partsOfShape(whole).map((pointIds, i) => {
 				const part = structuredClone(whole);
 				part.id = newId();
@@ -918,6 +949,9 @@ export const fillSelectedSurfaces = (paint: TPaint | null, coalesce?: string) =>
 			for (const key of state.selection.surfaceKeys) {
 				if (paint) {
 					shape.surfaces[key] = paint;
+				} else if (shape.fill) {
+					// Under the shape's own fill, the surface is kept empty.
+					shape.surfaces[key] = null;
 				} else {
 					delete shape.surfaces[key];
 				}
@@ -936,7 +970,7 @@ export const shadeSelectionAsFacets = (color?: string) => {
 	for (const shape of shapes) {
 		const keys =
 			editing && state.selection.surfaceKeys.length > 0 ? state.selection.surfaceKeys : undefined;
-		const first = Object.values(shape.surfaces).find((paint) => paint.kind === "solid");
+		const first = Object.values(shape.surfaces).find((paint) => paint?.kind === "solid");
 		const base =
 			color ??
 			(shape.fill?.kind === "solid" ? shape.fill.color : null) ??

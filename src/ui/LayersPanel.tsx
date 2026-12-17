@@ -227,11 +227,18 @@ const LayerRow = ({
 				}
 			}}
 		>
-			<span
-				className={styles.chip}
-				style={{ background: color ?? "transparent" }}
-				data-none={color === null || undefined}
-			/>
+			{shape.text ? (
+				// Text says so by a letter in its colour, where other shapes have a dot.
+				<span className={styles.letter} style={{ color: color ?? undefined }} aria-hidden="true">
+					T
+				</span>
+			) : (
+				<span
+					className={styles.chip}
+					style={{ background: color ?? "transparent" }}
+					data-none={color === null || undefined}
+				/>
+			)}
 
 			{isRenaming ? (
 				<InlineText

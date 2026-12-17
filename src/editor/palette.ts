@@ -3,6 +3,7 @@ import { STARTERS } from "#/doc/starters";
 import { pickFilesToImport } from "./importing";
 import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
+import { convertTextToShapes } from "./text";
 import { type ICommand, shortcutCommands } from "./useShortcuts";
 
 /**
@@ -26,6 +27,7 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Import…", group: "File", run: pickFilesToImport },
 	{ name: "Paste SVG code…", group: "File", run: () => editor().setDialog("pasteSvg") },
 	{ name: "Guide", group: "Help", run: () => editor().setDialog("guide") },
+	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	flip("Toggle layers", "showsLayers"),
 	flip("Toggle inspector", "showsInspector"),
 	flip("Toggle timeline", "showsTimeline"),

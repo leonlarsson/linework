@@ -467,8 +467,8 @@ export const networkOfSubpaths = (subpaths: ISubpath[], options: INetworkOptions
 
 /**
  * Fills a shape made from subpaths the way their fill rule says: a ring is one path with a
- * hole in it, so only the surfaces the rule calls inside get the fill. When that's all of
- * them, the fill is the shape's own.
+ * hole in it: the fill is the shape's own, and the surfaces the rule calls outside are kept
+ * empty.
  */
 export const fillByRule = (
 	shape: TShape,
@@ -487,12 +487,13 @@ export const fillByRule = (
 		const winding = windingNumber(outlines, spot);
 		return isEvenOdd ? Math.abs(winding) % 2 === 1 : winding !== 0;
 	});
-	if (inside.length === surfaces.length) {
-		shape.fill = fill;
-		return;
-	}
-	for (const surface of inside) {
-		shape.surfaces[surface.key] = fill;
+	// One fill for the shape, with the surfaces the rule calls outside kept empty.
+	shape.fill = fill;
+	const filled = new Set(inside.map((surface) => surface.key));
+	for (const surface of surfaces) {
+		if (!filled.has(surface.key)) {
+			shape.surfaces[surface.key] = null;
+		}
 	}
 };
 

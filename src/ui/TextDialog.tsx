@@ -2,9 +2,11 @@ import type { Font } from "opentype.js";
 import { useEffect, useRef, useState } from "react";
 
 import { mainColorOf } from "#/doc/paint";
-import { useEditor } from "#/editor/store";
+import type { TText } from "#/doc/schema";
+import { shapeById, useEditor } from "#/editor/store";
 import {
 	addFontFile,
+	changeText,
 	DEFAULT_FONT_ID,
 	fontChoices,
 	type ITextLayout,
@@ -12,6 +14,7 @@ import {
 	loadFont,
 	placeText,
 } from "#/editor/text";
+import { textTargetId } from "#/editor/tools/text";
 
 import {
 	ColorField,
@@ -19,8 +22,8 @@ import {
 	Hint,
 	IconButton,
 	NumberField,
+	SegmentedField,
 	SelectField,
-	SwitchField,
 	TextAreaField,
 } from "./kit";
 
@@ -64,33 +67,42 @@ const Preview = ({ layout, color }: { layout: ITextLayout | null; color: string 
 	return <canvas ref={canvas} className={styles.preview} aria-label="Text preview" />;
 };
 
-/** The Text tool's dialog: what to write, in which font, how large. It becomes shapes. */
-export const TextDialog = () => {
-	const isOpen = useEditor((s) => s.dialog === "text");
-	const setDialog = useEditor((s) => s.setDialog);
+const ALIGNMENTS: { value: TText["align"]; label: string }[] = [
+	{ value: "left", label: "Left" },
+	{ value: "center", label: "Center" },
+	{ value: "right", label: "Right" },
+];
+
+/**
+ * What to write, in which font, how large: for new text, or for a text shape whose words are
+ * being changed (`editText`). Either way it stays text, to change again later.
+ */
+const TextForm = ({ onClose }: { onClose: () => void }) => {
 	const brush = useEditor((s) => s.brush);
 	const palette = useEditor((s) => s.doc.palette);
 	const artboardHeight = useEditor((s) => s.doc.height);
+	// The text being changed, as it was when the dialog opened.
+	const [target] = useState(() => {
+		const shape = shapeById(useEditor.getState().doc, textTargetId());
+		return shape?.text ? { id: shape.id, text: shape.text } : null;
+	});
+	const was = target?.text;
 
-	const [text, setText] = useState("Hello");
-	const [fontId, setFontId] = useState(DEFAULT_FONT_ID);
-	const [size, setSize] = useState<number | null>(null);
-	const [letterSpacing, setLetterSpacing] = useState(0);
-	const [lineHeight, setLineHeight] = useState(1.15);
-	const [isPerLetter, setPerLetter] = useState(true);
+	const [content, setContent] = useState(was?.content ?? "Hello");
+	const [fontId, setFontId] = useState(was?.fontId ?? DEFAULT_FONT_ID);
+	// Until a size is chosen, a sixth of the artboard's height: readable on any artboard.
+	const [size, setSize] = useState(was?.size ?? Math.max(Math.round(artboardHeight / 6), 8));
+	const [letterSpacing, setLetterSpacing] = useState(Math.round((was?.letterSpacing ?? 0) * 100));
+	const [lineHeight, setLineHeight] = useState(was?.lineHeight ?? 1.15);
+	const [align, setAlign] = useState<TText["align"]>(was?.align ?? "center");
 	const [ownColor, setOwnColor] = useState<string | null>(null);
 	const [choices, setChoices] = useState(fontChoices);
 	const [loaded, setLoaded] = useState<{ id: string; font: Font } | null>(null);
 	const fileInput = useRef<HTMLInputElement>(null);
 
-	// Until a size is chosen, a sixth of the artboard's height: readable on any artboard.
-	const shownSize = size ?? Math.max(Math.round(artboardHeight / 6), 8);
 	const color = ownColor ?? mainColorOf(brush.fill ?? brush.stroke.paint);
 
 	useEffect(() => {
-		if (!isOpen) {
-			return;
-		}
 		let isCurrent = true;
 		loadFont(fontId).then(
 			(font) => {
@@ -103,25 +115,51 @@ export const TextDialog = () => {
 		return () => {
 			isCurrent = false;
 		};
-	}, [isOpen, fontId]);
+	}, [fontId]);
 
 	const font = loaded?.id === fontId ? loaded.font : null;
-	const options = { text, size: shownSize, letterSpacing: letterSpacing / 100, lineHeight };
-	const layout = font ? layoutText(font, options) : null;
+	const text: TText = {
+		content,
+		fontId,
+		size,
+		letterSpacing: letterSpacing / 100,
+		lineHeight,
+		align,
+	};
+	const layout = font
+		? layoutText(font, {
+				text: content,
+				size,
+				letterSpacing: letterSpacing / 100,
+				lineHeight,
+				align,
+			})
+		: null;
 	const missing = layout ? [...new Set(layout.missing)] : [];
+	// A font from a file is only known while the page stays open.
+	const isFontGone = !choices.some((choice) => choice.id === fontId);
 
 	return (
 		<Dialog
-			open={isOpen}
-			onOpenChange={(open) => setDialog(open ? "text" : null)}
-			title="Text"
+			open
+			onOpenChange={(open) => {
+				if (!open) {
+					onClose();
+				}
+			}}
+			title={target ? "Edit text" : "Text"}
 			closeLabel="Cancel"
 			wide
 			confirm={{
-				label: "Place text",
+				label: target ? "Update text" : "Place text",
 				disabled: !layout || layout.letters.length === 0,
 				onConfirm: () => {
-					void placeText({ ...options, fontId, color, isPerLetter });
+					if (target) {
+						changeText(target.id, text);
+						useEditor.getState().endCoalescing();
+					} else {
+						void placeText({ ...text, color });
+					}
 				},
 			}}
 		>
@@ -129,8 +167,8 @@ export const TextDialog = () => {
 				<div className={styles.fields}>
 					<TextAreaField
 						label="Text"
-						value={text}
-						onChange={setText}
+						value={content}
+						onChange={setContent}
 						placeholder="Type here. Enter starts a new line."
 						startsFocused
 					/>
@@ -138,7 +176,10 @@ export const TextDialog = () => {
 					<SelectField
 						label="Font"
 						value={fontId}
-						options={choices.map((choice) => ({ value: choice.id, label: choice.label }))}
+						options={[
+							...choices.map((choice) => ({ value: choice.id, label: choice.label })),
+							...(isFontGone ? [{ value: fontId, label: "Missing font" }] : []),
+						]}
 						onChange={setFontId}
 						action={
 							<IconButton
@@ -173,7 +214,7 @@ export const TextDialog = () => {
 
 					<NumberField
 						label="Size"
-						value={shownSize}
+						value={size}
 						min={4}
 						max={2000}
 						step={1}
@@ -201,24 +242,21 @@ export const TextDialog = () => {
 						onChange={setLineHeight}
 					/>
 
-					<ColorField label="Color" value={color} swatches={palette} onChange={setOwnColor} />
+					<SegmentedField label="Align" value={align} options={ALIGNMENTS} onChange={setAlign} />
 
-					<SwitchField
-						label="One shape per letter"
-						checked={isPerLetter}
-						onChange={setPerLetter}
-						hint={
-							isPerLetter
-								? "Each letter can be moved, rotated and filled separately."
-								: "The text is one shape. Object → Split shape separates it later."
-						}
-					/>
+					{!target && (
+						<ColorField label="Color" value={color} swatches={palette} onChange={setOwnColor} />
+					)}
 				</div>
 
 				<div className={styles.side}>
 					<Preview layout={layout} color={color} />
 
 					{!font && <Hint>Loading font…</Hint>}
+
+					{isFontGone && (
+						<Hint>This text's font file isn't loaded. Upload it again, or pick another font.</Hint>
+					)}
 
 					{missing.length > 0 && (
 						<Hint>
@@ -236,4 +274,12 @@ export const TextDialog = () => {
 			</div>
 		</Dialog>
 	);
+};
+
+/** The Text tool's dialog. */
+export const TextDialog = () => {
+	const isOpen = useEditor((s) => s.dialog === "text");
+	const setDialog = useEditor((s) => s.setDialog);
+	// Mounted only while open, so it starts from the text it was opened for.
+	return isOpen ? <TextForm onClose={() => setDialog(null)} /> : null;
 };

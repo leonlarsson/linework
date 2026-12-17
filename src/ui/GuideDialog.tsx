@@ -176,12 +176,17 @@ const DrawChapter = () => (
 			<p>
 				<Kbd>T</Kbd>, then click where the text should go. Type the text, then choose a font, a size
 				and a color. The app includes five fonts, and you can load your own TTF, OTF or WOFF file.
-				The text is placed as outline shapes, one per letter by default.
 			</p>
 
 			<p>
-				Each letter is then a regular shape. You can fill it, edit its points, and add effects and
-				keyframes. Placed text can't be retyped. To change the wording, place the text again.
+				Text stays text. Select it and change its words, font, size, spacing or alignment in the
+				side panel, or double-click it to open them. Fill, stroke, glow, effects and keyframes work
+				as on any shape.
+			</p>
+
+			<p>
+				To edit the letters' points, use <b>Object → Convert to shapes</b>. Each letter becomes a
+				regular shape in a group, and the words can no longer be retyped.
 			</p>
 		</Topic>
 

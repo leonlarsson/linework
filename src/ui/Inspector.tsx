@@ -5,7 +5,7 @@ import { isStraightEdge } from "#/doc/bezier";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { poseShape } from "#/doc/pose";
-import type { TBlend, TDoc, TShape } from "#/doc/schema";
+import type { TBlend, TDoc, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { changeAnimated, changeShapes } from "#/editor/change";
 import {
@@ -27,6 +27,7 @@ import {
 	weldSelection,
 } from "#/editor/commands";
 import { editedShape, type ISelection, selectedShapes, useEditor } from "#/editor/store";
+import { changeText, convertTextToShapes, fontChoices, loadFont } from "#/editor/text";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import { editShape } from "#/editor/tools/shared";
 
@@ -45,10 +46,13 @@ import {
 	PanelFilter,
 	SearchField,
 	Section,
+	SegmentedField,
 	SelectField,
 	SliderField,
 	SwitchField,
+	TextAreaField,
 	TextField,
+	Tooltip,
 	VectorField,
 } from "./kit";
 import { PaintField } from "./PaintField";
@@ -300,6 +304,96 @@ interface IShapeSectionsProps {
 	doc: TDoc;
 }
 
+const TEXT_ALIGNMENTS: { value: TText["align"]; label: string }[] = [
+	{ value: "left", label: "Left" },
+	{ value: "center", label: "Center" },
+	{ value: "right", label: "Right" },
+];
+
+/** A text shape's words and how they're set. Its outline is drawn again as they change. */
+const TextSection = ({ shape }: { shape: TShape }) => {
+	const text = shape.text;
+	const fontId = text?.fontId;
+	// At hand before the first key is pressed, so typing changes the document in step.
+	useEffect(() => {
+		if (fontId) {
+			void loadFont(fontId).catch(() => undefined);
+		}
+	}, [fontId]);
+	if (!text) {
+		return null;
+	}
+	const choices = fontChoices();
+	const change = (changes: Partial<TText>) => changeText(shape.id, changes);
+	return (
+		<Section title="Text" id="shape-text">
+			<TextAreaField
+				label="Text"
+				value={text.content}
+				rowCount={2}
+				onChange={(content) => change({ content })}
+			/>
+
+			<SelectField
+				label="Font"
+				value={text.fontId}
+				options={[
+					...choices.map((choice) => ({ value: choice.id, label: choice.label })),
+					...(choices.some((choice) => choice.id === text.fontId)
+						? []
+						: [{ value: text.fontId, label: "Missing font" }]),
+				]}
+				onChange={(next) => change({ fontId: next })}
+			/>
+
+			<NumberField
+				label="Size"
+				value={text.size}
+				min={4}
+				max={2000}
+				step={1}
+				suffix="px"
+				onChange={(size) => change({ size })}
+			/>
+
+			<NumberField
+				label="Letter spacing"
+				value={Math.round(text.letterSpacing * 100)}
+				min={-20}
+				max={200}
+				step={1}
+				suffix="%"
+				onChange={(value) => change({ letterSpacing: value / 100 })}
+			/>
+
+			<NumberField
+				label="Line height"
+				value={text.lineHeight}
+				min={0.5}
+				max={4}
+				step={0.05}
+				suffix="×"
+				onChange={(lineHeight) => change({ lineHeight })}
+			/>
+
+			<SegmentedField
+				label="Align"
+				value={text.align}
+				options={TEXT_ALIGNMENTS}
+				onChange={(align) => change({ align })}
+			/>
+
+			<FieldRow>
+				<Tooltip label="Makes each letter a plain shape with points to edit. The words can't be retyped after.">
+					<Button size="sm" onClick={() => void convertTextToShapes()}>
+						Convert to shapes
+					</Button>
+				</Tooltip>
+			</FieldRow>
+		</Section>
+	);
+};
+
 const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	const { transform } = shown;
 	return (
@@ -509,7 +603,7 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	const options = useEditor((s) => s.toolOptions);
 	const setOptions = useEditor((s) => s.setToolOptions);
 	const surfaceCount = topologyOf(shown).surfaces.length;
-	const ownFills = Object.keys(shown.surfaces).length;
+	const ownFills = Object.values(shown.surfaces).filter((paint) => paint !== null).length;
 	return (
 		<Section title="Facets" icon="triangle" id="shape-facets" defaultOpen={false}>
 			<Hint>
@@ -564,7 +658,10 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 					disabled={ownFills === 0}
 					onClick={() =>
 						changeShapes(shapeIds, (draft) => {
-							draft.surfaces = {};
+							// Surfaces kept empty stay so: a letter's holes aren't fills to clear.
+							draft.surfaces = Object.fromEntries(
+								Object.entries(draft.surfaces).filter(([, paint]) => paint === null),
+							);
 						})
 					}
 				>
@@ -905,7 +1002,9 @@ export const Inspector = () => {
 	return (
 		<div ref={scroller} className={styles.inspector} data-reserves-action="">
 			<header className={styles.header}>
-				<span className={styles.kind}>{editing ? "Editing" : "Shape"}</span>
+				<span className={styles.kind}>
+					{editing ? "Editing" : shapes.every((shape) => shape.text) ? "Text" : "Shape"}
+				</span>
 
 				<span className={styles.title}>
 					{shapes.length === 1 ? first.name : `${shapes.length} shapes`}
@@ -927,6 +1026,8 @@ export const Inspector = () => {
 						</Hint>
 					</Section>
 				)}
+
+				{first.text && shapes.length === 1 && <TextSection shape={first} />}
 
 				<TransformSection {...props} />
 

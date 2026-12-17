@@ -19,6 +19,7 @@ import { editor, NO_SELECTION, shapeById } from "../store";
 import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
 
 import { pickReach, sceneNow } from "./shared";
+import { editText } from "./text";
 import type { IPointer, ITool } from "./types";
 
 interface IStart {
@@ -157,6 +158,12 @@ const onDown = (pointer: IPointer) => {
 		return;
 	}
 	const id = hit.base.id;
+	if (pointer.clickCount >= 2 && !pointer.alt && hit.base.text) {
+		// Double click on text: its words, not its points.
+		drag = null;
+		setTimeout(() => editText(id), 0);
+		return;
+	}
 	if (pointer.clickCount >= 2 && !pointer.alt) {
 		// Double click: into the shape, to work on its points. Not with Alt, which is clicked
 		// again and again to go deeper.

@@ -387,13 +387,14 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 	const sharesOneBox =
 		shape.fill !== null && (shape.fill.kind === "solid" || shape.fill.span === "shape");
 	for (const surface of topology.surfaces) {
-		const own = shape.surfaces[surface.key];
-		const paint = own ?? shape.fill;
+		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.
+		const hasOwn = surface.key in shape.surfaces;
+		const paint = hasOwn ? shape.surfaces[surface.key] : shape.fill;
 		if (!paint) {
 			continue;
 		}
 		const path = pathOfSurface(surface, index);
-		if (!own && sharesOneBox) {
+		if (!hasOwn && sharesOneBox) {
 			together.push(...path);
 			continue;
 		}

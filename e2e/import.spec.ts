@@ -52,10 +52,10 @@ test("an SVG comes in as shapes that can be edited and animated", async ({ page 
 	const shapes = await read(page, (s) => s.doc.shapes);
 	const [ring, square, circle, tick, ellipse, bead] = shapes;
 
-	// Named after its id; its hole is left empty, so the fill is on the one surface around it.
+	// Named after its id; the fill is the shape's own, and its hole is a surface kept empty.
 	expect(ring.name).toBe("ring");
-	expect(ring.fill).toBeNull();
-	expect(Object.values(ring.surfaces)).toEqual([{ kind: "solid", color: "#222222" }]);
+	expect(ring.fill).toEqual({ kind: "solid", color: "#222222" });
+	expect(Object.values(ring.surfaces)).toEqual([null]);
 	expect(ring.stroke.enabled).toBe(false);
 
 	// A class rule from the style sheet, a group's transform, rounded corners.
@@ -230,10 +230,10 @@ test("a path of several pieces splits into a shape for each, and a saved documen
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
 	const parts = await read(page, (s) => s.doc.shapes);
 	expect(parts.map((part) => part.points.length)).toEqual([4, 4, 8]);
-	// The ring still has its fill on the surface around the hole, and only there.
-	expect(parts[0].fill).toBeNull();
-	expect(Object.keys(parts[2].surfaces)).toHaveLength(1);
-	expect(Object.keys(parts[0].surfaces)).toHaveLength(1);
+	// Every part keeps the fill, and the ring keeps its hole empty.
+	expect(parts.every((part) => part.fill?.kind === "solid")).toBe(true);
+	expect(Object.values(parts[2].surfaces)).toEqual([null]);
+	expect(Object.keys(parts[0].surfaces)).toHaveLength(0);
 	// Each part turns around its own middle.
 	expect(parts[0].origin[0]).toBeLessThan(parts[1].origin[0]);
 	// One undo puts the whole back.
@@ -253,16 +253,19 @@ test("a path of several pieces splits into a shape for each, and a saved documen
 	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
 });
 
-test("typed text becomes a shape for every letter, holes and all", async ({ page }) => {
+test("typed text is a shape of its own that can be retyped, then turned into letters", async ({
+	page,
+}) => {
 	await openEditor(page);
 	await startBlank(page);
 	await page.keyboard.press("t");
 	const box = await page.locator("canvas").first().boundingBox();
 	const view = await read(page, (s) => s.view);
-	await page.mouse.click(
-		(box?.x ?? 0) + 200 * view.zoom + view.x,
-		(box?.y ?? 0) + 300 * view.zoom + view.y,
-	);
+	const spot = {
+		x: (box?.x ?? 0) + 200 * view.zoom + view.x,
+		y: (box?.y ?? 0) + 300 * view.zoom + view.y,
+	};
+	await page.mouse.click(spot.x, spot.y);
 	const text = page.getByRole("dialog").getByRole("textbox", { name: "Text", exact: true });
 	await expect(text).toBeFocused();
 	// Typing goes into the box: none of it reaches the editor's single-key shortcuts.
@@ -271,28 +274,66 @@ test("typed text becomes a shape for every letter, holes and all", async ({ page
 	expect(await read(page, (s) => s.tool)).toBe("text");
 	expect(await read(page, (s) => s.isPlaying)).toBe(false);
 	await page.getByRole("button", { name: "Place text" }).click();
-	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(7);
-	const letters = await read(page, (s) => s.doc.shapes);
-	expect(letters.map((letter) => letter.name).join("")).toBe("Gobigör");
-	// The o is a ring: its fill sits on the surface around the hole, and only there.
-	const o = letters[1];
-	expect(o.fill).toBeNull();
-	expect(Object.keys(o.surfaces)).toHaveLength(1);
-	// The ö keeps its dots: three parts, one shape.
-	expect(Object.keys(letters[5].surfaces).length + (letters[5].fill ? 1 : 0)).toBeGreaterThan(0);
-	expect(letters.every((letter) => !letter.stroke.enabled)).toBe(true);
-	// The text's middle is where the tool was clicked.
-	const xs = letters.flatMap((letter) => letter.points.map((point) => point.x));
-	const ys = letters.flatMap((letter) => letter.points.map((point) => point.y));
-	expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeGreaterThan(170);
-	expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeLessThan(230);
-	expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeGreaterThan(260);
-	expect((Math.min(...ys) + Math.max(...ys)) / 2).toBeLessThan(340);
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(1);
+	let [shape] = await read(page, (s) => s.doc.shapes);
+	expect(shape.text?.content).toBe("Go big\nör");
+	expect(shape.name).toBe("Go big ör");
+	// One fill for all of it, with the holes of o, b, g and ö kept empty.
+	expect(shape.fill?.kind).toBe("solid");
+	expect(Object.values(shape.surfaces).filter((paint) => paint === null)).toHaveLength(4);
+	expect(shape.stroke.enabled).toBe(false);
 	// Placed, selected, and the keys are the editor's again.
-	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(7);
+	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([shape.id]);
 	expect(await read(page, (s) => s.tool)).toBe("select");
+
+	// Its words are retyped in the inspector, and the outline follows.
+	const pointCount = shape.points.length;
+	const words = page.getByRole("textbox", { name: "Text", exact: true });
+	await words.fill("Go");
+	await expect.poll(() => read(page, (s) => s.doc.shapes[0].text?.content)).toBe("Go");
+	[shape] = await read(page, (s) => s.doc.shapes);
+	expect(shape.points.length).toBeLessThan(pointCount);
+	expect(shape.name).toBe("Go");
+
+	// A double click opens the words, not the points; neither does the key for point editing.
+	const middle = await read(page, (s) => {
+		const [only] = s.doc.shapes;
+		return [only.origin[0] + only.transform.x, only.origin[1] + only.transform.y];
+	});
+	const blank = {
+		x: (box?.x ?? 0) + 20 * view.zoom + view.x,
+		y: (box?.y ?? 0) + 20 * view.zoom + view.y,
+	};
+	await page.mouse.click(blank.x, blank.y);
+	await page.waitForTimeout(700);
+	// On the stem of the G, left of the text's middle.
+	const g = await read(page, (s) => {
+		const [only] = s.doc.shapes;
+		const left = Math.min(...only.points.map((point) => point.x));
+		return left + only.transform.x + 4;
+	});
+	// (A little below the middle, clear of the handle on the selection's side.)
+	await page.mouse.dblclick(
+		(box?.x ?? 0) + g * view.zoom + view.x,
+		(box?.y ?? 0) + (middle[1] + 12) * view.zoom + view.y,
+	);
+	await expect(page.getByRole("dialog")).toContainText("Edit text");
+	await page.getByRole("dialog").getByRole("textbox", { name: "Text", exact: true }).fill("Goo");
+	await page.getByRole("button", { name: "Update text" }).click();
+	await expect.poll(() => read(page, (s) => s.doc.shapes[0].text?.content)).toBe("Goo");
+	await page.keyboard.press("Tab");
+	expect(await read(page, (s) => s.selection.editingId)).toBeNull();
+	await expect(page.getByText("Text has no points to edit")).toBeVisible();
+
+	// Converted, each letter is a plain shape in a group, looking as it did.
+	await page.getByRole("button", { name: "Convert to shapes" }).click();
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(3);
+	const letters = await read(page, (s) => s.doc.shapes);
+	expect(letters.map((letter) => letter.name).join("")).toBe("Goo");
+	expect(letters.every((letter) => letter.text === null && letter.groupId !== null)).toBe(true);
+	expect(await read(page, (s) => s.doc.groups.map((group) => group.name))).toEqual(["Goo"]);
 	await page.keyboard.press("Control+z");
-	expect(await read(page, (s) => s.doc.shapes.length)).toBe(0);
+	expect(await read(page, (s) => s.doc.shapes.map((one) => one.text?.content))).toEqual(["Goo"]);
 });
 
 /** A paste as the browser delivers it: text on the clipboard, or a file. */

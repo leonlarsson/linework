@@ -65,7 +65,10 @@ const paintAt = (pointer: IPointer) => {
 	editShape(
 		found.shapeId,
 		(shape) => {
-			if (pointer.shift) {
+			if (pointer.shift && shape.fill) {
+				// Under the shape's own fill, empty is something to say: the surface is kept empty.
+				shape.surfaces[found.key] = null;
+			} else if (pointer.shift) {
 				delete shape.surfaces[found.key];
 			} else {
 				shape.surfaces[found.key] = paint;

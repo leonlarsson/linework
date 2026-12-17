@@ -1,6 +1,6 @@
 import { curveOfEdge, isInsidePolygons, nearestOnCurve } from "#/doc/bezier";
 import { type IPosedShape, type IScene, localBoundsOf } from "#/doc/displayList";
-import { polygonsOfSurface } from "#/doc/topology";
+import { paintOfSurface, polygonsOfSurface } from "#/doc/topology";
 import {
 	applyMatrix,
 	boundsOf,
@@ -100,7 +100,7 @@ export const hitInShape = (
 	}
 	if (options.surfaces !== "none") {
 		for (const surface of posed.topology.surfaces) {
-			if (options.surfaces === "filled" && !shape.surfaces[surface.key] && !shape.fill) {
+			if (options.surfaces === "filled" && !paintOfSurface(shape, surface.key)) {
 				continue;
 			}
 			if (isInsidePolygons(polygonsOfSurface(surface, index), local)) {

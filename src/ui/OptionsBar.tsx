@@ -15,6 +15,7 @@ import {
 } from "#/editor/commands";
 import { type TToolId, useEditor } from "#/editor/store";
 import { toolOf } from "#/editor/tools";
+import { editText } from "#/editor/tools/text";
 
 import { Button, IconButton, IconButtonGroup, InlineNumber, Switch } from "./kit";
 
@@ -39,6 +40,12 @@ const Toggle = ({
 
 const SelectOptions = () => {
 	const count = useEditor((s) => s.selection.shapeIds.length);
+	const shapes = useEditor((s) => s.doc.shapes);
+	const selectedIds = useEditor((s) => s.selection.shapeIds);
+	// One text selected: its words are what there is to edit, not its points.
+	const only =
+		selectedIds.length === 1 ? shapes.find((shape) => shape.id === selectedIds[0]) : null;
+	const textId = only?.text && !only.isLocked ? only.id : null;
 	return (
 		<>
 			<IconButtonGroup>
@@ -165,9 +172,15 @@ const SelectOptions = () => {
 				/>
 			</IconButtonGroup>
 
-			<Button variant="ghost" icon="edit" disabled={count !== 1} onClick={toggleEditing}>
-				Edit points
-			</Button>
+			{textId ? (
+				<Button variant="ghost" icon="text" onClick={() => editText(textId)}>
+					Edit text
+				</Button>
+			) : (
+				<Button variant="ghost" icon="edit" disabled={count !== 1} onClick={toggleEditing}>
+					Edit points
+				</Button>
+			)}
 		</>
 	);
 };

@@ -233,6 +233,26 @@ export const PictureSchema = z.object({
 });
 export type TPicture = z.output<typeof PictureSchema>;
 
+/**
+ * Text that can still be retyped. The shape's points and edges are the letters' outlines,
+ * drawn again from these whenever they change (`editor/text.ts`), so everything that draws or
+ * exports a shape needs no font. Lines are laid out from the shape's own (0, 0): the first
+ * baseline, at the side or middle the text is aligned to.
+ */
+export const TextSchema = z.object({
+	content: z.string(),
+	/** One of the fonts that come with the app, or one brought in from a file (`own:<file name>`). */
+	fontId: z.string().default("inter"),
+	/** The height of the font's em box, in the shape's own units. */
+	size: z.number().min(1).max(4000).default(64),
+	/** Added between letters, as a share of the size. */
+	letterSpacing: z.number().min(-1).max(4).default(0),
+	/** From one line's baseline to the next, as a multiple of the size. */
+	lineHeight: z.number().min(0.1).max(10).default(1.15),
+	align: z.enum(["left", "center", "right"]).default("center"),
+});
+export type TText = z.output<typeof TextSchema>;
+
 export const ShapeSchema = z.object({
 	id: z.string(),
 	name: z.string().default("Shape"),
@@ -242,10 +262,15 @@ export const ShapeSchema = z.object({
 	groupId: z.string().nullable().default(null),
 	points: z.array(PointSchema).default([]),
 	edges: z.array(EdgeSchema).default([]),
-	/** Each surface's own fill, by its key (the edges around it, see `surfaceKeyOf`). */
-	surfaces: z.record(z.string(), PaintSchema).default({}),
+	/**
+	 * Each surface's own fill, by its key (the edges around it, see `surfaceKeyOf`). Null keeps
+	 * a surface empty whatever the shape's fill is: the hole of a letter, a cut-out.
+	 */
+	surfaces: z.record(z.string(), PaintSchema.nullable()).default({}),
 	/** What fills the surfaces that have no fill of their own; null leaves them empty. */
 	fill: PaintSchema.nullable().default(null),
+	/** The words this shape spells, when it's text: its points are then drawn from them (`TextSchema`). */
+	text: TextSchema.nullable().default(null),
 	/** An imported picture, drawn across the box around the shape's points, under its fills and lines. */
 	picture: PictureSchema.nullable().default(null),
 	stroke: StrokeSchema.prefault({}),
