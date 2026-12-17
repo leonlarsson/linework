@@ -34,7 +34,7 @@ import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from 
 import { rectPath, type TPath, transformPath } from "./path";
 import { groupOpacityAt, poseShape, tracksOfShape } from "./pose";
 import type { TBackground, TBlend, TDoc, TEdge, TGroup, TPaint, TShape } from "./schema";
-import { outlineAlong } from "./textOnPath";
+import { outlineAlong, sizedCurves } from "./textOnPath";
 import {
 	type IShapeIndex,
 	type ITopology,
@@ -230,21 +230,34 @@ const poseTextsOnLines = (shapes: IPosedShape[], byId: Map<string, IPosedShape>)
 			continue;
 		}
 		// Unmoved lines are the very objects the document holds: nothing to work out for those.
-		const hasMovedPoints =
-			line.shape.points !== line.base.points || line.shape.edges !== line.base.edges;
-		const chain = hasMovedPoints ? lineOfShape(line.shape) : null;
+		const now = line.shape.transform;
+		const was = line.base.transform;
+		const hasMoved =
+			line.shape.points !== line.base.points ||
+			line.shape.edges !== line.base.edges ||
+			now.scaleX !== was.scaleX ||
+			now.scaleY !== was.scaleY;
+		const chain = hasMoved ? lineOfShape(line.shape) : null;
+		// The text is set along the line at the size it has now, and isn't resized itself.
+		const curves = chain ? sizedCurves(chain.curves, line.shape) : null;
 		const outline =
-			chain && JSON.stringify(chain.curves) !== JSON.stringify(onPath.curves)
-				? outlineAlong(posed.base, posed.shape, chain.curves, chain.isClosed)
+			chain && curves && JSON.stringify(curves) !== JSON.stringify(onPath.curves)
+				? outlineAlong(posed.base, posed.shape, curves, chain.isClosed)
 				: null;
 		if (outline) {
 			posed.shape = { ...posed.shape, ...outline };
 			posed.index = indexShape(posed.shape);
 		}
-		if (line.matrix.some((value, i) => Math.abs(value - posed.matrix[i]) > 1e-9)) {
-			posed.matrix = line.matrix;
-			posed.inverse = line.inverse;
-			posed.copies = symmetryMatrices(posed.shape).map((copy) => multiply(line.matrix, copy));
+		// Where the line is, turned as it is, without its size.
+		const hasSize = now.scaleX !== 1 || now.scaleY !== 1;
+		const matrix =
+			hasSize && now.scaleX !== 0 && now.scaleY !== 0
+				? multiply(line.matrix, around(line.shape.origin, scaling(1 / now.scaleX, 1 / now.scaleY)))
+				: line.matrix;
+		if (matrix.some((value, i) => Math.abs(value - posed.matrix[i]) > 1e-9)) {
+			posed.matrix = matrix;
+			posed.inverse = invert(matrix);
+			posed.copies = symmetryMatrices(posed.shape).map((copy) => multiply(matrix, copy));
 		}
 	}
 };

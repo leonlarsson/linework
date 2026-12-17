@@ -112,4 +112,20 @@ describe("text riding a line that moves", () => {
 		expect(scene.byId.get("text")?.matrix).toEqual(scene.byId.get("line")?.matrix);
 		expect(scene.byId.get("text")?.matrix[4]).toBe(40);
 	});
+
+	it("keeps its letters' size where the line is resized", () => {
+		const doc = lineAndText();
+		doc.animation.tracks.push({
+			id: "t",
+			shapeId: "line",
+			property: "scaleX",
+			keys: [{ id: "k", time: 0, value: 2, ease: "linear" }],
+		});
+		const scene = sceneOf(doc, 0);
+		// The line is twice as long; the text on it is at its own size, where it was along it.
+		expect(scene.byId.get("line")?.matrix[0]).toBe(2);
+		const text = scene.byId.get("text");
+		expect(text?.matrix[0]).toBeCloseTo(1, 9);
+		expect(text?.shape.points[1].x).toBeCloseTo(75, 3);
+	});
 });

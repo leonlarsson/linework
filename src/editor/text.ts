@@ -12,7 +12,7 @@ import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
 import type { TDoc, TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
-import { measurePath, startOnPath } from "#/doc/textOnPath";
+import { measurePath, sizedCurves, startOnPath } from "#/doc/textOnPath";
 import { keepOnHotReload } from "#/lib/hot";
 import type { TVec } from "#/lib/math";
 
@@ -520,8 +520,8 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 		if (!shape.text || !onPath?.lineId) {
 			continue;
 		}
-		const line = nextById.get(onPath.lineId);
-		if (!line || line.text) {
+		const found = nextById.get(onPath.lineId);
+		if (!found || found.text) {
 			changes.set(shape.id, {
 				...shape,
 				text: { ...shape.text, onPath: { ...onPath, lineId: null } },
@@ -529,47 +529,54 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 			continue;
 		}
 		// Neither has changed: nothing to do (unchanged shapes are the very same objects).
-		if (beforeById.get(line.id) === line && beforeById.get(shape.id) === shape) {
+		if (beforeById.get(found.id) === found && beforeById.get(shape.id) === shape) {
 			continue;
 		}
 		const textBefore = beforeById.get(shape.id);
 		const placeOf = (one: TShape) => JSON.stringify([one.transform, one.origin]);
+		let line: TShape = found;
 		if (
-			beforeById.get(line.id) === line &&
-			textBefore?.text?.onPath?.lineId === line.id &&
+			beforeById.get(found.id) === found &&
+			textBefore?.text?.onPath?.lineId === found.id &&
 			placeOf(textBefore) !== placeOf(shape)
 		) {
-			// The text itself was moved, turned or resized: its line goes with it.
-			changes.set(line.id, {
-				...line,
-				transform: { ...shape.transform },
+			// The text itself was moved, turned or resized: its line goes with it. The text has
+			// no size of its own on a line, so resizing it resizes the line.
+			line = {
+				...found,
+				transform: {
+					...shape.transform,
+					scaleX: found.transform.scaleX * shape.transform.scaleX,
+					scaleY: found.transform.scaleY * shape.transform.scaleY,
+				},
 				origin: [...shape.origin] as TVec,
-			});
-			continue;
+			};
+			changes.set(line.id, line);
 		}
 		const chain = lineOfShape(line);
 		if (!chain) {
 			continue;
 		}
+		// Along the line at the size it's resized to, at its place and turn.
+		const curves = sizedCurves(chain.curves, line);
+		const place = {
+			transform: { ...line.transform, scaleX: 1, scaleY: 1 },
+			origin: [...line.origin] as TVec,
+		};
 		const isSame =
-			JSON.stringify(chain.curves) === JSON.stringify(onPath.curves) &&
+			JSON.stringify(curves) === JSON.stringify(onPath.curves) &&
 			chain.isClosed === onPath.isClosed &&
-			JSON.stringify([line.transform, line.origin]) ===
+			JSON.stringify([place.transform, place.origin]) ===
 				JSON.stringify([shape.transform, shape.origin]);
 		if (isSame) {
 			continue;
 		}
 		const text = {
 			...shape.text,
-			onPath: { ...onPath, curves: chain.curves, isClosed: chain.isClosed },
+			onPath: { ...onPath, curves, isClosed: chain.isClosed },
 		};
 		const font = fontNow(text.fontId);
-		const placed = {
-			...shape,
-			text,
-			transform: { ...line.transform },
-			origin: [...line.origin] as TVec,
-		};
+		const placed = { ...shape, text, ...place };
 		if (!font) {
 			// Its font isn't read yet: the letters are set again as soon as it is.
 			changes.set(shape.id, placed);
@@ -613,7 +620,8 @@ export const putTextOnPath = () => {
 		(doc) => {
 			const shape = doc.shapes.find((candidate) => candidate.id === id);
 			if (shape) {
-				shape.transform = { ...pair.line.transform };
+				// The line's place and turn, not its size: the letters keep theirs.
+				shape.transform = { ...pair.line.transform, scaleX: 1, scaleY: 1 };
 				shape.origin = [...pair.line.origin];
 				doc.animation.tracks = doc.animation.tracks.filter(
 					(track) =>
@@ -629,7 +637,7 @@ export const putTextOnPath = () => {
 	changeText(id, {
 		onPath: {
 			lineId: pair.line.id,
-			curves: chain.curves,
+			curves: sizedCurves(chain.curves, pair.line),
 			isClosed: chain.isClosed,
 			offset: 0,
 			width: 0,

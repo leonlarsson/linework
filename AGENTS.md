@@ -132,7 +132,7 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 `TODO.md` holds what's planned next, in order.
 
 - `<text>` in an imported SVG is left out. WOFF2 font files can't be read. A font brought in from a file is kept in the browser it was added in (`editor/fontStore.ts`), not in the document: opened elsewhere, its text keeps its outline and asks for the file again to be retyped.
-- Text on a path shares its line's place, turn and size (moving either moves both), so its letters are squeezed where the line is resized more one way than the other.
+- Text on a path shares its line's place and turn (moving either moves both) and is set along the line at the line's size (`sizedCurves()`), so it can't be moved or resized apart from its line without releasing it.
 - Imported SVGs lose what shapes here can't hold: masks, patterns, filters, clip paths measured in an element's own box, and a gradient's exact placement (its direction and stops are kept, spread over the shape; `gradientLine` could now hold it).
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - A mask is a shape's outline: nothing fades by a mask's brightness, and a mask can't be feathered.

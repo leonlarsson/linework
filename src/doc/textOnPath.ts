@@ -49,6 +49,26 @@ export type TMeasuredPath = ReturnType<typeof measurePath>;
 export const startOnPath = (total: number, width: number, align: TText["align"], offset: number) =>
 	(align === "left" ? 0 : align === "right" ? total - width : (total - width) / 2) + offset * total;
 
+/**
+ * A line's curves at the size its shape is resized to (around its origin). Text on a line is
+ * set along these, and takes the line's place and turn but not its size, so resizing the line
+ * makes the path longer or shorter without squeezing the letters.
+ */
+export const sizedCurves = (
+	curves: TOnPath["curves"],
+	line: Pick<TShape, "transform" | "origin">,
+): TOnPath["curves"] => {
+	const { scaleX, scaleY } = line.transform;
+	if (scaleX === 1 && scaleY === 1) {
+		return curves;
+	}
+	const [ox, oy] = line.origin;
+	return curves.map(
+		(curve) =>
+			curve.map(([x, y]): TVec => [ox + (x - ox) * scaleX, oy + (y - oy) * scaleY]) as typeof curve,
+	);
+};
+
 /** Which letter each point of a text on a line belongs to, by where the letters stand on it. */
 const lettersOfPoints = new WeakMap<TShape["points"], Int32Array>();
 
