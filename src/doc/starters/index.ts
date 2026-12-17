@@ -24,7 +24,8 @@ export const STARTERS: IStarter[] = [
 	{
 		id: "kaleidoscope",
 		name: "Kaleidoscope",
-		description: "Three shapes, mirrored and rotated.",
+		description:
+			"A mandala from a few drawn parts, mirrored all the way round, in rings that turn.",
 		create: createKaleidoscopeDoc,
 	},
 	{
