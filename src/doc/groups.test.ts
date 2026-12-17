@@ -6,6 +6,7 @@ import { buildDisplayList, sceneOf } from "./displayList";
 import { newEffect } from "./effects";
 import { groupsForCopies, isMask, masksOf, membersOf, tidyGroups, topGroupIdOf } from "./groups";
 import { makeGroup, newDoc, newShape, rectShape } from "./makers";
+import { repairDoc } from "./repair";
 import { displayListToSvg } from "./svg";
 
 const docOf = (groupIds: (string | null)[], groups: string[]) =>
@@ -177,5 +178,30 @@ describe("a group as one thing", () => {
 		doc.groups[0].effects = [{ ...newEffect("blink"), amount: 0.5, cycleCount: 1 }];
 		expect(buildDisplayList(doc, doc.animation.duration * 0.25).groups).toHaveLength(3);
 		expect(buildDisplayList(doc, doc.animation.duration * 0.75).groups).toHaveLength(1);
+	});
+});
+
+describe("a group's opacity with keyframes", () => {
+	it("fades the group's layer between them, and survives a repair", () => {
+		const doc = newDoc({
+			shapes: [rectShape(0, 0, 100, 100), rectShape(200, 0, 100, 100)],
+			groups: [makeGroup("Pair", { id: "g" })],
+		});
+		doc.shapes[0].groupId = "g";
+		doc.shapes[1].groupId = "g";
+		doc.animation.tracks.push({
+			id: "t",
+			shapeId: "g",
+			property: "opacity",
+			keys: [
+				{ id: "a", time: 0, value: 1, ease: "linear" },
+				{ id: "b", time: 2, value: 0, ease: "linear" },
+			],
+		});
+		expect(buildDisplayList(doc, 0).groups[0].layers).toBeUndefined();
+		expect(buildDisplayList(doc, 1).groups[0].layers?.[0]).toMatchObject({ id: "g", opacity: 0.5 });
+		// Faded right out: nothing of it is drawn.
+		expect(buildDisplayList(doc, 2).groups).toHaveLength(0);
+		expect(repairDoc(JSON.parse(JSON.stringify(doc)))?.animation.tracks).toHaveLength(1);
 	});
 });

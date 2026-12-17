@@ -9,6 +9,7 @@ import {
 import { labelOfProperty, pointOfProperty } from "#/doc/animatable";
 import { EASES, nameOfEase } from "#/doc/easing";
 import { effectInfo } from "#/doc/effects";
+import { pathOfGroup } from "#/doc/groups";
 import type { TEase, TShape, TTrack } from "#/doc/schema";
 import {
 	fitKeysToLoop,
@@ -464,7 +465,7 @@ const Transport = ({ query, onQueryChange }: ITransportProps) => {
 
 // ---------------------------------------------------------------- the panel
 
-const effectsNote = (shape: TShape) =>
+const effectsNote = (shape: Pick<TShape, "effects">) =>
 	shape.effects
 		.filter((effect) => effect.enabled)
 		.map((effect) => `${effectInfo(effect.kind).label} ×${effect.cycleCount}`)
@@ -495,28 +496,56 @@ export const Timeline = () => {
 
 	// The selected shapes; with nothing selected, or asked for all, every shape that moves.
 	const onlySelected = !showsAll && selectedIds.length > 0;
-	const listed = shapes
-		.filter((shape) =>
-			onlySelected
-				? selectedIds.includes(shape.id)
-				: selectedIds.includes(shape.id) ||
-					shape.effects.some((effect) => effect.enabled) ||
-					tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0),
-		)
-		.reverse()
-		.map((shape) => {
-			const own = tracks.filter((track) => track.shapeId === shape.id && track.keys.length > 0);
-			const all = rowsOf(own);
-			// A search keeps a shape by its name (with all its rows) or by the rows that match.
-			const rowsShown =
-				words.length === 0 || matches(shape.name) ? all : all.filter((row) => matches(row.label));
-			return {
-				shape,
-				own,
-				rows: rowsShown,
-				isMatch: words.length === 0 || matches(shape.name) || rowsShown.length > 0,
-			};
+	// A group with keyframes of its own (its opacity) has a row too, like a shape: it stands
+	// for the group in the list, named for it, and a click on its name selects what's in it.
+	const groups = useEditor((s) => s.doc.groups);
+	const groupRows = groups
+		.filter((group) => tracks.some((track) => track.shapeId === group.id && track.keys.length > 0))
+		.map((group) => {
+			const memberIds = shapes
+				.filter((shape) =>
+					pathOfGroup({ groups }, shape.groupId).some((one) => one.id === group.id),
+				)
+				.map((shape) => shape.id);
+			return { id: group.id, name: group.name, effects: group.effects, memberIds };
 		});
+	const listed = [
+		...groupRows
+			.filter((group) => !onlySelected || group.memberIds.some((id) => selectedIds.includes(id)))
+			.map((group) => ({
+				...group,
+				isSelected:
+					group.memberIds.length > 0 && group.memberIds.every((id) => selectedIds.includes(id)),
+			})),
+		...shapes
+			.filter((shape) =>
+				onlySelected
+					? selectedIds.includes(shape.id)
+					: selectedIds.includes(shape.id) ||
+						shape.effects.some((effect) => effect.enabled) ||
+						tracks.some((track) => track.shapeId === shape.id && track.keys.length > 0),
+			)
+			.reverse()
+			.map((shape) => ({
+				id: shape.id,
+				name: shape.name,
+				effects: shape.effects,
+				memberIds: [shape.id],
+				isSelected: selectedIds.includes(shape.id),
+			})),
+	].map((shape) => {
+		const own = tracks.filter((track) => track.shapeId === shape.id && track.keys.length > 0);
+		const all = rowsOf(own);
+		// A search keeps a shape by its name (with all its rows) or by the rows that match.
+		const rowsShown =
+			words.length === 0 || matches(shape.name) ? all : all.filter((row) => matches(row.label));
+		return {
+			shape,
+			own,
+			rows: rowsShown,
+			isMatch: words.length === 0 || matches(shape.name) || rowsShown.length > 0,
+		};
+	});
 	const shown = listed.filter((entry) => entry.isMatch);
 	const hiddenCount = onlySelected
 		? shapes.filter(
@@ -625,7 +654,7 @@ export const Timeline = () => {
 
 					{shown.map(({ shape, own, rows: shapeRows }) => {
 						const note = effectsNote(shape);
-						const isSelected = selectedIds.includes(shape.id);
+						const { isSelected } = shape;
 						const isShapeFolded = foldedIds.includes(shape.id);
 						return (
 							<div key={shape.id} className={styles.group}>
@@ -646,7 +675,7 @@ export const Timeline = () => {
 										type="button"
 										className={styles.shapeName}
 										onClick={() =>
-											useEditor.getState().select({ ...NO_SELECTION, shapeIds: [shape.id] })
+											useEditor.getState().select({ ...NO_SELECTION, shapeIds: shape.memberIds })
 										}
 									>
 										{shape.name}

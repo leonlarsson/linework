@@ -6,10 +6,17 @@ import { cornerRadiusOf } from "#/doc/corners";
 import { membersOf, pathOfGroup } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
-import { poseShape } from "#/doc/pose";
+import { groupOpacityAt, poseShape } from "#/doc/pose";
 import type { TBlend, TDoc, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
-import { changeAnimated, changeGroup, changeShapes } from "#/editor/change";
+import { keyStateOf } from "#/editor/animate";
+import {
+	changeAnimated,
+	changeGroup,
+	changeGroupOpacity,
+	changeShapes,
+	toggleGroupOpacityKey,
+} from "#/editor/change";
 import {
 	applyTransforms,
 	clearKeys,
@@ -455,52 +462,66 @@ const wholeGroupOf = (doc: TDoc, shapes: TShape[]) => {
 };
 
 /** What a group has as one thing: how much of it shows, how it blends, and its own effects. */
-const GroupSection = ({ group }: { group: TGroup }) => (
-	<>
-		<Section title="Group" id="group-look">
-			<SliderField
-				label="Opacity"
-				hint="Fades the group as one: its shapes don't show through each other."
-				value={Math.round(group.opacity * 100)}
-				min={0}
-				max={100}
-				step={1}
-				suffix="%"
-				onChange={(value) =>
-					changeGroup(
-						group.id,
-						(draft) => {
-							draft.opacity = value / 100;
-						},
-						`group-opacity-${group.id}`,
-					)
+const GroupSection = ({ group }: { group: TGroup }) => {
+	// As it stands at the playhead: its opacity may have keyframes.
+	const opacity = useEditor((s) => groupOpacityAt(s.doc, group, s.time));
+	const keyState = useEditor((s) => keyStateOf(s.doc, group.id, "opacity", s.time));
+	return (
+		<>
+			<Section title="Group" id="group-look">
+				<SliderField
+					label="Opacity"
+					hint="Fades the group as one: its shapes don't show through each other."
+					value={Math.round(opacity * 100)}
+					min={0}
+					max={100}
+					step={1}
+					suffix="%"
+					action={
+						<IconButton
+							icon={keyState === "onKey" ? "keyframeFilled" : "keyframe"}
+							label={
+								keyState === "onKey"
+									? "Remove group opacity keyframe"
+									: keyState === "animated"
+										? "Add group opacity keyframe"
+										: "Animate group opacity"
+							}
+							size="sm"
+							tone="amber"
+							isBare
+							isActive={keyState !== "none"}
+							onClick={() => toggleGroupOpacityKey(group.id)}
+						/>
+					}
+					onChange={(value) => changeGroupOpacity(group.id, value / 100)}
+				/>
+
+				<SelectField
+					label="Blend"
+					hint="How the group as a whole mixes with what's under it."
+					value={group.blend}
+					options={BLENDS}
+					onChange={(blend) =>
+						changeGroup(group.id, (draft) => {
+							draft.blend = blend;
+						})
+					}
+				/>
+			</Section>
+
+			<EffectsSection
+				title="Group effects"
+				id="group-effects"
+				effects={group.effects}
+				isForGroup
+				onChange={(recipe, coalesce) =>
+					changeGroup(group.id, (draft) => recipe(draft.effects), coalesce && `group-${coalesce}`)
 				}
 			/>
-
-			<SelectField
-				label="Blend"
-				hint="How the group as a whole mixes with what's under it."
-				value={group.blend}
-				options={BLENDS}
-				onChange={(blend) =>
-					changeGroup(group.id, (draft) => {
-						draft.blend = blend;
-					})
-				}
-			/>
-		</Section>
-
-		<EffectsSection
-			title="Group effects"
-			id="group-effects"
-			effects={group.effects}
-			isForGroup
-			onChange={(recipe, coalesce) =>
-				changeGroup(group.id, (draft) => recipe(draft.effects), coalesce && `group-${coalesce}`)
-			}
-		/>
-	</>
-);
+		</>
+	);
+};
 
 const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	const { transform } = shown;

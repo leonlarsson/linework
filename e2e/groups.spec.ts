@@ -581,3 +581,52 @@ test("a shape in a group that an effect has turned still follows the pointer", a
 	expect(await picked()).toBe(1);
 	expect(await read(page, (s) => s.selection.shapeIds[0] === s.doc.shapes[0].id)).toBe(true);
 });
+
+test("a group's opacity takes keyframes, shows in the timeline, and goes with the group", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.select({
+			...s.selection,
+			shapeIds: s.doc.shapes
+				.filter((shape) => ["Gem", "Halftone"].includes(shape.name))
+				.map((shape) => shape.id),
+		}),
+	);
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+g");
+	await page.getByRole("button", { name: "Animate group opacity" }).click();
+	await act(page, (s) => s.setTime(1.5));
+	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();
+	await opacity.fill("20");
+	await opacity.press("Enter");
+	await opacity.blur();
+	const keys = () =>
+		read(page, (s) =>
+			s.doc.animation.tracks
+				.filter((track) => s.doc.groups.some((group) => group.id === track.shapeId))
+				.map((track) => track.keys.map((key) => [key.time, key.value])),
+		);
+	// A second keyframe at the playhead; the group's own opacity is left as it was.
+	expect(await keys()).toEqual([
+		[
+			[0, 1],
+			[1.5, 0.2],
+		],
+	]);
+	expect(await read(page, (s) => s.doc.groups[0].opacity)).toBe(1);
+	// Halfway between them the field shows the value in between.
+	await act(page, (s) => s.setTime(0.75));
+	await expect(opacity).toHaveValue("60");
+	// The group has a row of its own in the timeline.
+	const timeline = page.getByRole("region", { name: "Timeline" });
+	await expect(timeline.getByRole("button", { name: "Group 1" })).toBeVisible();
+	await expect(timeline.getByText("Opacity")).toBeVisible();
+	// Ungrouped, its keyframes go with it; undo brings both back.
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+Shift+g");
+	expect(await keys()).toEqual([]);
+	await page.keyboard.press("Control+z");
+	expect((await keys())[0]).toHaveLength(2);
+});

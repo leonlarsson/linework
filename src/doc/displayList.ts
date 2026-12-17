@@ -32,7 +32,7 @@ import { applyEffects, worksOnGroupAsOne } from "./effects";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
-import { poseShape } from "./pose";
+import { groupOpacityAt, poseShape, tracksOfShape } from "./pose";
 import type { TBackground, TBlend, TDoc, TEdge, TGroup, TPaint, TShape } from "./schema";
 import { outlineAlong } from "./textOnPath";
 import {
@@ -262,6 +262,7 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 		(group) =>
 			group.opacity < 1 ||
 			group.blend !== "normal" ||
+			tracksOfShape(doc, group.id).length > 0 ||
 			group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
 	);
 	if (lively.length === 0) {
@@ -299,7 +300,7 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 		const standIn = {
 			transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
 			origin: middle,
-			opacity: group.opacity,
+			opacity: groupOpacityAt(doc, group, time),
 		};
 		applyEffects(standIn as TShape, time, doc.animation.duration, asOne);
 		const matrix = matrixOfShape(standIn);

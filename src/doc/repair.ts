@@ -22,8 +22,11 @@ export const repairDoc = (input: unknown): TDoc | null => {
 		return null;
 	}
 	const doc = parsed.data;
-	// Tracks sorted by time, and none for shapes that are gone.
-	const shapeIds = new Set(doc.shapes.map((shape) => shape.id));
+	// Tracks sorted by time, and none for shapes (or groups, which keyframe their opacity) that are gone.
+	const shapeIds = new Set([
+		...doc.shapes.map((shape) => shape.id),
+		...doc.groups.map((group) => group.id),
+	]);
 	doc.animation.tracks = doc.animation.tracks
 		.filter((track) => shapeIds.has(track.shapeId))
 		.map((track) => ({ ...track, keys: [...track.keys].sort((a, b) => a.time - b.time) }))

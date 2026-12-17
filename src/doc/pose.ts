@@ -12,7 +12,7 @@ import { ease } from "./easing";
 import { applyEffects, effectsMovePoints } from "./effects";
 import { inheritedEffects } from "./groups";
 import { mixPaints } from "./mixPaint";
-import type { TDoc, TEffect, TKeyValue, TShape, TTrack } from "./schema";
+import type { TDoc, TEffect, TGroup, TKeyValue, TShape, TTrack } from "./schema";
 
 /** Between two keyframe values of the same kind: numbers, positions, or colours. */
 export const mixValues = (from: TKeyValue, to: TKeyValue, t: number): TKeyValue => {
@@ -85,10 +85,28 @@ export const isShapeAnimated = (doc: Pick<TDoc, "animation">, shape: TShape) =>
 	tracksOfShape(doc, shape.id).some((track) => track.keys.length > 0) ||
 	shape.effects.some((effect) => effect.enabled);
 
+/**
+ * How much of a group shows at `time`. A group's opacity is keyframed like a shape's, in a
+ * track that names the group where a shape's names the shape.
+ */
+export const groupOpacityAt = (
+	doc: Pick<TDoc, "animation">,
+	group: Pick<TGroup, "id" | "opacity">,
+	time: number,
+): number => {
+	const track = trackOf(doc, group.id, "opacity");
+	const sampled = track && track.keys.length > 0 ? sampleTrack(track, time) : undefined;
+	return typeof sampled === "number" ? sampled : group.opacity;
+};
+
 /** Whether the document moves at all. */
 export const isDocAnimated = (doc: TDoc) =>
 	doc.shapes.some((shape) => isShapeAnimated(doc, shape)) ||
-	doc.groups.some((group) => group.effects.some((effect) => effect.enabled));
+	doc.groups.some(
+		(group) =>
+			group.effects.some((effect) => effect.enabled) ||
+			tracksOfShape(doc, group.id).some((track) => track.keys.length > 0),
+	);
 
 /**
  * The shape as it is at `time`: its keyframed properties set, then its effects applied. The

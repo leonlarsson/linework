@@ -336,6 +336,18 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				}
 				// Whatever was done to the shapes, a group's stay together.
 				tidyGroups(draft as TDoc);
+				// A group that's gone takes its own keyframes with it.
+				if (doc.groups.length > 0 && draft.animation.tracks.length > 0) {
+					const kept = new Set(draft.groups.map((group) => group.id));
+					const gone = new Set(
+						doc.groups.filter((group) => !kept.has(group.id)).map((group) => group.id),
+					);
+					if (gone.size > 0 && draft.animation.tracks.some((track) => gone.has(track.shapeId))) {
+						draft.animation.tracks = draft.animation.tracks.filter(
+							(track) => !gone.has(track.shapeId),
+						);
+					}
+				}
 			});
 			if (next === doc) {
 				return;
