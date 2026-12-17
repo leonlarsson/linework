@@ -1,6 +1,7 @@
 import { groupsForCopies, unitOf } from "#/doc/groups";
 import { copyOfShape } from "#/doc/operations";
 import {
+	applyMatrix,
 	boundsOverlap,
 	degToRad,
 	distance,
@@ -16,6 +17,8 @@ import { exitGroup, selectUnderPointer } from "../commands";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
 import { boundsOfShape } from "../hitTest";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
+import { changeText } from "../text";
+import { boxWidthAt, textBoxHandleOf } from "../textBoxHandle";
 import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
 
 import { pickableAt, sceneNow } from "./shared";
@@ -54,7 +57,9 @@ type TDrag =
 			key: string;
 	  }
 	| { kind: "turn"; center: TVec; fromAngle: number; starts: Map<string, IStart>; key: string }
-	| { kind: "box"; from: TVec; isAdding: boolean; before: string[] };
+	| { kind: "box"; from: TVec; isAdding: boolean; before: string[] }
+	/** The bar beside a text: its box's width. `grabOffset` is how far off the edge it was taken. */
+	| { kind: "textBox"; shapeId: string; grabOffset: number };
 
 let drag: TDrag | null = null;
 let gestureCount = 0;
@@ -99,6 +104,15 @@ const OPPOSITE: Record<TGizmoHandle, TGizmoHandle> = {
 	w: "e",
 };
 
+const TEXT_BOX_HINT = "Drag: set the width the text wraps at · Double-click: no wrapping";
+
+/** The bar beside the selected text, when the pointer is on it. */
+const textBoxAt = (pointer: IPointer) => {
+	const state = editor();
+	const handle = textBoxHandleOf(state);
+	return handle && distance(handle.at, pointer.doc) <= 8 / state.view.zoom ? handle : null;
+};
+
 /** The gizmo handle under the pointer, or "turn" for the one that turns. */
 const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
 	const state = editor();
@@ -120,6 +134,23 @@ const onDown = (pointer: IPointer) => {
 	gestureCount++;
 	const key = `select-${gestureCount}`;
 
+	const textBox = textBoxAt(pointer);
+	if (textBox) {
+		if (pointer.clickCount >= 2) {
+			// Double click on the bar: no box, each line as long as it's typed.
+			state.endCoalescing();
+			changeText(textBox.shapeId, { boxWidth: null });
+			state.endCoalescing();
+			drag = null;
+			return;
+		}
+		// A step of its own, not one with whatever last changed the text.
+		state.endCoalescing();
+		const posed = sceneNow().byId.get(textBox.shapeId);
+		const x = posed ? applyMatrix(posed.inverse, pointer.doc)[0] : textBox.edgeX;
+		drag = { kind: "textBox", shapeId: textBox.shapeId, grabOffset: x - textBox.edgeX };
+		return;
+	}
 	if (gizmo && handle === "turn") {
 		drag = {
 			kind: "turn",
@@ -238,9 +269,23 @@ const copyToMove = () => {
 };
 
 const hover = (pointer: IPointer) => {
-	const handle = handleAt(pointer);
-	const cursor = handle === "turn" ? "grab" : handle ? HANDLE_CURSORS[handle] : null;
-	const hit = handle ? null : (pickableAt(pointer.doc)[0] ?? null);
+	const textBox = textBoxAt(pointer);
+	const handle = textBox ? null : handleAt(pointer);
+	const cursor = textBox
+		? "ew-resize"
+		: handle === "turn"
+			? "grab"
+			: handle
+				? HANDLE_CURSORS[handle]
+				: null;
+	const hit = handle || textBox ? null : (pickableAt(pointer.doc)[0] ?? null);
+	// Over the bar beside a text, the status bar says what it does.
+	const state = editor();
+	if (textBox && state.status !== TEXT_BOX_HINT) {
+		state.setStatus(TEXT_BOX_HINT);
+	} else if (!textBox && state.status === TEXT_BOX_HINT) {
+		state.setStatus(null);
+	}
 	const overlay = toolOverlay();
 	const hoverId = hit ? hit.base.id : null;
 	const before = overlay.hover && "shapeId" in overlay.hover ? overlay.hover.shapeId : null;
@@ -256,6 +301,15 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 		return;
 	}
 	switch (drag.kind) {
+		case "textBox": {
+			const boxWidth = boxWidthAt(state, pointer.doc, drag.grabOffset);
+			const text = shapeById(state.doc, drag.shapeId)?.text;
+			if (boxWidth !== null && text && text.boxWidth !== boxWidth) {
+				changeText(drag.shapeId, { boxWidth });
+				state.setStatus(`Box width ${boxWidth} px`);
+			}
+			return;
+		}
 		case "move": {
 			let dx = pointer.doc[0] - drag.from[0];
 			let dy = pointer.doc[1] - drag.from[1];

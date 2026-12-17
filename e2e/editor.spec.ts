@@ -846,6 +846,32 @@ test("text wraps in a box, follows a line, and keeps a font from a file across a
 	expect(await read(page, (s) => s.doc.shapes[0].text?.boxWidth)).toBeGreaterThan(0);
 	expect(await heightOf()).toBeGreaterThan(oneLine * 2);
 
+	// The bar beside the text sets the box's width by dragging, as one undo step.
+	const bar = await read(page, (s) => {
+		const shape = s.doc.shapes[0];
+		const ys = shape.points.map((point) => point.y);
+		const edge = (shape.text?.boxWidth ?? 0) / 2;
+		return {
+			x: shape.transform.x + edge + 14 / s.view.zoom,
+			y: shape.transform.y + (Math.min(...ys) + Math.max(...ys)) / 2,
+			boxWidth: shape.text?.boxWidth ?? 0,
+			steps: s.past.length,
+		};
+	});
+	await page.keyboard.press("v");
+	const grab = await onCanvas(page, [bar.x, bar.y]);
+	const drop = await onCanvas(page, [bar.x + 30, bar.y]);
+	await page.mouse.move(grab.x, grab.y);
+	await page.mouse.down();
+	await page.mouse.move((grab.x + drop.x) / 2, grab.y, { steps: 2 });
+	await page.mouse.move(drop.x, drop.y, { steps: 2 });
+	await page.mouse.up();
+	// Centered text grows both ways: 30 px at the edge is 60 px of width.
+	expect(await read(page, (s) => s.doc.shapes[0].text?.boxWidth)).toBeCloseTo(bar.boxWidth + 60, 0);
+	expect(await read(page, (s) => s.past.length)).toBe(bar.steps + 1);
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes[0].text?.boxWidth)).toBe(bar.boxWidth);
+
 	// On a line: the letters follow it, and the text takes the line's place.
 	await act(page, (s) =>
 		s.commit((doc) => {

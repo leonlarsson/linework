@@ -6,6 +6,7 @@ import { gizmoOf } from "#/editor/gizmo";
 import { gradientGeometryOf } from "#/editor/gradientHandles";
 import { handlePosition } from "#/editor/hitTest";
 import { type IEditorState, toScreen } from "#/editor/store";
+import { textBoxHandleOf } from "#/editor/textBoxHandle";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import type { IToolOverlay } from "#/editor/tools/types";
 import { withAlpha } from "#/lib/color";
@@ -179,6 +180,37 @@ const drawSelection = (ctx: TContext, state: TState) => {
 	}
 	if (selected.length === 1) {
 		drawOrigin(ctx, state, selected[0]);
+	}
+	const textBox = textBoxHandleOf(state);
+	if (textBox) {
+		// Where the text wraps, and the bar that moves it: solid once the text has a box.
+		const from = toScreen(state.view, textBox.line[0]);
+		const to = toScreen(state.view, textBox.line[1]);
+		const [x, y] = toScreen(state.view, textBox.at);
+		const length = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1;
+		const along: TVec = [(to[0] - from[0]) / length, (to[1] - from[1]) / length];
+		ctx.strokeStyle = tokens.accent;
+		if (textBox.isWrapped) {
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(from[0], from[1]);
+			ctx.lineTo(to[0], to[1]);
+			ctx.stroke();
+		}
+		ctx.lineCap = "round";
+		ctx.lineWidth = 6;
+		ctx.strokeStyle = tokens.accent;
+		ctx.beginPath();
+		ctx.moveTo(x - along[0] * 7, y - along[1] * 7);
+		ctx.lineTo(x + along[0] * 7, y + along[1] * 7);
+		ctx.stroke();
+		if (!textBox.isWrapped) {
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = tokens.bg;
+			ctx.stroke();
+		}
+		ctx.lineCap = "butt";
+		ctx.lineWidth = 1;
 	}
 };
 

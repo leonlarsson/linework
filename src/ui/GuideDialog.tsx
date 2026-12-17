@@ -212,10 +212,11 @@ const DrawChapter = () => (
 			</p>
 
 			<p>
-				<b>Wrap lines</b> in the Text section breaks lines between words at a box width.{" "}
-				<b>Object → Put text on path</b>, with a text and a line selected, sets the letters along
-				the line; <b>Path offset</b> slides them along it. A font added from a file is kept in this
-				browser for later visits.
+				<b>Wrap lines</b> in the Text section breaks lines between words at a box width. With the
+				Select tool, drag the bar beside a selected text to set that width on the canvas;
+				double-click the bar to stop wrapping. <b>Object → Put text on path</b>, with a text and a
+				line selected, sets the letters along the line; <b>Path offset</b> slides them along it. A
+				font added from a file is kept in this browser for later visits.
 			</p>
 		</Topic>
 
