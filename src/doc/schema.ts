@@ -271,6 +271,13 @@ export const TextSchema = z.object({
 			isClosed: z.boolean().default(false),
 			/** Where the text starts, moved along the line by this share of its length. */
 			offset: z.number().min(-1).max(1).default(0),
+			/**
+			 * How the letters stand on the line, kept so they can ride it as it moves during
+			 * playback without the font: the run's whole width, and for each letter drawn the
+			 * distance from the run's start to its middle, and its own width.
+			 */
+			width: z.number().default(0),
+			letters: z.array(z.tuple([z.number(), z.number()])).default([]),
 		})
 		.nullable()
 		.default(null),

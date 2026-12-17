@@ -6,17 +6,15 @@ import groteskUrl from "@fontsource/space-grotesk/files/space-grotesk-latin-700-
 import type { Font } from "opentype.js";
 
 import { isOutlineProperty } from "#/doc/animatable";
-import { flattenCurve, type TCurve } from "#/doc/bezier";
-import { bakeCorners } from "#/doc/corners";
-import { chainsOf } from "#/doc/displayList";
+import { lineOfShape } from "#/doc/displayList";
 import { newId } from "#/doc/ids";
 import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
 import type { TDoc, TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
-import { indexShape } from "#/doc/topology";
+import { measurePath, startOnPath } from "#/doc/textOnPath";
 import { keepOnHotReload } from "#/lib/hot";
-import { distance, type TVec } from "#/lib/math";
+import type { TVec } from "#/lib/math";
 
 import { keepFont, keptFont, keptFontNames } from "./fontStore";
 import { editor, NO_SELECTION, selectedShapes, setDocFollower, shapeById } from "./store";
@@ -172,6 +170,8 @@ export interface ILetter {
 
 export interface ITextLayout {
 	letters: ILetter[];
+	/** On a line: the run's width and where each letter drawn stands in it (`onPath.letters`). */
+	run?: { width: number; letters: [number, number][] };
 	/** The box around all of it. */
 	x: number;
 	y: number;
@@ -213,37 +213,6 @@ const wrapLine = (font: Font, line: string, options: ITextOptions, width: number
 	return lines;
 };
 
-/** A line to set letters along: its length, and the place and direction at a distance along it. */
-const measurePath = (onPath: NonNullable<TText["onPath"]>) => {
-	const spots: TVec[] = [];
-	for (const curve of onPath.curves) {
-		const flat = flattenCurve(curve as TCurve, 24);
-		spots.push(...(spots.length > 0 ? flat.slice(1) : flat));
-	}
-	const lengths = [0];
-	for (let i = 1; i < spots.length; i++) {
-		lengths.push(lengths[i - 1] + distance(spots[i - 1], spots[i]));
-	}
-	const total = lengths[lengths.length - 1];
-	const at = (along: number) => {
-		const s = onPath.isClosed && total > 0 ? ((along % total) + total) % total : along;
-		// Past either end, the line runs on straight.
-		let i = 1;
-		while (i < spots.length - 1 && lengths[i] < s) {
-			i += 1;
-		}
-		const from = spots[i - 1];
-		const to = spots[i];
-		const span = lengths[i] - lengths[i - 1] || 1;
-		const t = (s - lengths[i - 1]) / span;
-		return {
-			spot: [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t] as TVec,
-			angle: Math.atan2(to[1] - from[1], to[0] - from[0]),
-		};
-	};
-	return { total, at, spots };
-};
-
 const tidy = (value: number) => Math.round(value * 1000) / 1000;
 
 /** The letters of one row, each turned to follow the line under it. */
@@ -256,17 +225,17 @@ const layoutOnPath = (font: Font, options: ITextOptions): ITextLayout => {
 	const characters = [...line];
 	const width = widthOf(font, line, options);
 	const align = options.align ?? "center";
-	const start =
-		(align === "left" ? 0 : align === "right" ? path.total - width : (path.total - width) / 2) +
-		onPath.offset * path.total;
+	const start = startOnPath(path.total, width, align, onPath.offset);
 	const letters: ILetter[] = [];
+	const stands: [number, number][] = [];
 	const missing: string[] = [];
 	let x = 0;
 	glyphs.forEach((glyph, i) => {
 		const advance = (glyph.advanceWidth ?? 0) * scale;
 		const next = glyphs[i + 1];
 		const character = characters[i] ?? "";
-		const { spot, angle } = path.at(start + x + advance / 2);
+		const middle = x + advance / 2;
+		const { spot, angle } = path.at(start + middle);
 		x += advance + (next ? font.getKerningValue(glyph, next) * scale : 0);
 		if (next) {
 			x += options.letterSpacing * options.size;
@@ -298,6 +267,7 @@ const layoutOnPath = (font: Font, options: ITextOptions): ITextLayout => {
 			.join("");
 		if (d !== "") {
 			letters.push({ character, d });
+			stands.push([tidy(middle), tidy(advance)]);
 		}
 	});
 	const xs = path.spots.map((spot) => spot[0]);
@@ -306,6 +276,7 @@ const layoutOnPath = (font: Font, options: ITextOptions): ITextLayout => {
 	const top = Math.min(...ys) - options.size;
 	return {
 		letters,
+		run: { width, letters: stands },
 		x: left,
 		y: top,
 		width: Math.max(...xs) + options.size - left,
@@ -387,6 +358,14 @@ const outlineOf = (font: Font, text: TText) => {
 	const made = d === "" ? null : filledShapeFromPathData(d, "", INK);
 	return {
 		layout,
+		// On a line, the text keeps where its letters stand, for riding the line as it moves.
+		text:
+			text.onPath && layout.run
+				? {
+						...text,
+						onPath: { ...text.onPath, width: layout.run.width, letters: layout.run.letters },
+					}
+				: text,
 		points: made?.points ?? [],
 		edges: made?.edges ?? [],
 		surfaces: made?.surfaces ?? {},
@@ -448,7 +427,7 @@ const setText = (shapeId: string, text: TText, font: Font) => {
 	if (!before?.text) {
 		return;
 	}
-	const { layout, points, edges, surfaces } = outlineOf(font, text);
+	const { layout, points, edges, surfaces, text: laid } = outlineOf(font, text);
 	// A change of alignment alone leaves the words where they are: only the side they grow
 	// from changes. So the shape is moved back by as far as its outline moved over.
 	const fontBefore = fontNow(before.text.fontId);
@@ -466,7 +445,7 @@ const setText = (shapeId: string, text: TText, font: Font) => {
 			if (shape.name === titleOf(shape.text.content)) {
 				shape.name = titleOf(text.content);
 			}
-			shape.text = text;
+			shape.text = laid;
 			shape.points = points;
 			shape.edges = edges;
 			shape.surfaces = surfaces;
@@ -524,16 +503,6 @@ export const textAndLineOf = (shapes: TShape[]) => {
 		: null;
 };
 
-/** The line a shape draws for text to follow: its longest, with its corners as they're drawn. */
-const lineOf = (shape: TShape) => {
-	const baked = structuredClone(shape);
-	bakeCorners(baked);
-	const [chain] = chainsOf(baked.edges, indexShape(baked)).sort(
-		(a, b) => b.curves.length - a.curves.length,
-	);
-	return chain ?? null;
-};
-
 /**
  * Keeps every text that follows a line on that line: after a change to the line (its points,
  * its place, its turn or size) or to the text's own place, the text is laid along the line as
@@ -578,7 +547,7 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 			});
 			continue;
 		}
-		const chain = lineOf(line);
+		const chain = lineOfShape(line);
 		if (!chain) {
 			continue;
 		}
@@ -607,8 +576,14 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 			void loadFont(text.fontId).then(() => changeText(shape.id, {}));
 			continue;
 		}
-		const { points, edges, surfaces } = outlineOf(font, text);
-		changes.set(shape.id, { ...placed, points, edges, surfaces });
+		const laid = outlineOf(font, text);
+		changes.set(shape.id, {
+			...placed,
+			text: laid.text,
+			points: laid.points,
+			edges: laid.edges,
+			surfaces: laid.surfaces,
+		});
 	}
 	return changes.size === 0
 		? next
@@ -628,7 +603,7 @@ export const putTextOnPath = () => {
 		notify("Select a text and a line", "The text is set along the line.");
 		return;
 	}
-	const chain = lineOf(pair.line);
+	const chain = lineOfShape(pair.line);
 	if (!chain) {
 		return;
 	}
@@ -652,7 +627,14 @@ export const putTextOnPath = () => {
 		{ coalesce: `text-${id}` },
 	);
 	changeText(id, {
-		onPath: { lineId: pair.line.id, curves: chain.curves, isClosed: chain.isClosed, offset: 0 },
+		onPath: {
+			lineId: pair.line.id,
+			curves: chain.curves,
+			isClosed: chain.isClosed,
+			offset: 0,
+			width: 0,
+			letters: [],
+		},
 		boxWidth: null,
 	});
 	state.endCoalescing();

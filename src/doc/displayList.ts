@@ -27,12 +27,14 @@ import {
 	reverseCurve,
 	type TCurve,
 } from "./bezier";
+import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
 import { poseShape } from "./pose";
 import type { TBackground, TBlend, TDoc, TEdge, TGroup, TPaint, TShape } from "./schema";
+import { outlineAlong } from "./textOnPath";
 import {
 	type IShapeIndex,
 	type ITopology,
@@ -192,6 +194,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	});
 	poseGroups(doc, time, shapes);
 	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
+	poseTextsOnLines(shapes, byId);
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
 			const masks = masksOf(doc, posed.base).flatMap((mask) => byId.get(mask.id) ?? []);
@@ -202,6 +205,48 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	}
 	lastScene = { doc, time, shapes, byId };
 	return lastScene;
+};
+
+/** The line a shape draws for text to follow: its longest, with its corners as they're drawn. */
+export const lineOfShape = (shape: TShape): IChain | null => {
+	const baked = structuredClone(shape);
+	bakeCorners(baked);
+	const [chain] = chainsOf(baked.edges, indexShape(baked)).sort(
+		(a, b) => b.curves.length - a.curves.length,
+	);
+	return chain ?? null;
+};
+
+/**
+ * A text that follows a line rides it at every moment: where keyframes or effects have moved
+ * the line's points, the letters are put along it as it is now, and wherever the line is
+ * moved, turned or resized as a whole (by itself or by its group), the text is too.
+ */
+const poseTextsOnLines = (shapes: IPosedShape[], byId: Map<string, IPosedShape>) => {
+	for (const posed of shapes) {
+		const onPath = posed.base.text?.onPath;
+		const line = onPath?.lineId ? byId.get(onPath.lineId) : undefined;
+		if (!onPath || !line || line === posed) {
+			continue;
+		}
+		// Unmoved lines are the very objects the document holds: nothing to work out for those.
+		const hasMovedPoints =
+			line.shape.points !== line.base.points || line.shape.edges !== line.base.edges;
+		const chain = hasMovedPoints ? lineOfShape(line.shape) : null;
+		const outline =
+			chain && JSON.stringify(chain.curves) !== JSON.stringify(onPath.curves)
+				? outlineAlong(posed.base, posed.shape, chain.curves, chain.isClosed)
+				: null;
+		if (outline) {
+			posed.shape = { ...posed.shape, ...outline };
+			posed.index = indexShape(posed.shape);
+		}
+		if (line.matrix.some((value, i) => Math.abs(value - posed.matrix[i]) > 1e-9)) {
+			posed.matrix = line.matrix;
+			posed.inverse = line.inverse;
+			posed.copies = symmetryMatrices(posed.shape).map((copy) => multiply(line.matrix, copy));
+		}
+	}
 };
 
 const NO_MASKS: IPosedShape[] = [];

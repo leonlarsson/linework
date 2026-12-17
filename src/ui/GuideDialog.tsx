@@ -241,8 +241,9 @@ const DrawChapter = () => (
 				double-click the bar to stop wrapping. <b>Object → Put text on path</b>, with a text and a
 				line selected, sets the letters along the line; <b>Path offset</b> slides them along it. The
 				text follows its line from then on: move, resize or reshape the line and the letters go with
-				it. Hide the line to show the text alone. A font added from a file is kept in this browser
-				for later visits.
+				it. Animate the line (keyframes on its points, a wiggle, a spin) and the text rides it. Hide
+				the line to show the text alone. A font added from a file is kept in this browser for later
+				visits.
 			</p>
 		</Topic>
 

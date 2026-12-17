@@ -505,3 +505,79 @@ test("outline view, solo, hiding and locking by key, and selecting what shapes s
 	await page.getByRole("menuitem", { name: "Fill", exact: true }).click();
 	expect((await names()).sort()).toEqual(["Spark 1", "Spark 2", "Spark 3", "Spark 4"]);
 });
+
+test("a shape in a group that an effect has turned still follows the pointer", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+			doc.animation.tracks = [];
+		}),
+	);
+	const rectangle = async (x: number, y: number) => {
+		await page.keyboard.press("r");
+		const from = await onCanvas(page, [x, y]);
+		const to = await onCanvas(page, [x + 60, y + 60]);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 3 });
+		await page.mouse.up();
+	};
+	await rectangle(100, 100);
+	await rectangle(300, 100);
+	await page.keyboard.press("v");
+	// Grouped, with a spin a quarter of the way round at the playhead.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.groups.push({
+				id: "g",
+				name: "Pair",
+				parentId: null,
+				isClipped: false,
+				opacity: 1,
+				blend: "normal",
+				effects: [
+					{
+						id: "spin",
+						kind: "spin",
+						enabled: true,
+						amount: 1,
+						cycleCount: 1,
+						phase: 0,
+						angle: 90,
+						waveLength: 120,
+					},
+				],
+			});
+			for (const shape of doc.shapes) {
+				shape.groupId = "g";
+				shape.fill = { kind: "solid", color: "#ff3366" };
+			}
+		}),
+	);
+	await act(page, (s) => s.setTime(s.doc.animation.duration / 4));
+	await act(page, (s) => s.enterGroup("g"));
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] }));
+	// The first rectangle is drawn a quarter turn round the pair's middle: at (230, 30).
+	const grab = await onCanvas(page, [230, 30]);
+	const drop = await onCanvas(page, [230, 70]);
+	await page.mouse.move(grab.x, grab.y);
+	await page.mouse.down();
+	await page.mouse.move(grab.x, (grab.y + drop.y) / 2, { steps: 2 });
+	await page.mouse.move(drop.x, drop.y, { steps: 2 });
+	await page.mouse.up();
+	// It went where the pointer took it: down the page by 40, so a click there finds it, and
+	// one where it was finds nothing.
+	const picked = () => read(page, (s) => s.selection.shapeIds.length);
+	await page.waitForTimeout(650);
+	const empty = await onCanvas(page, [20, 480]);
+	await page.mouse.click(empty.x, empty.y);
+	await act(page, (s) => s.enterGroup("g"));
+	expect(await picked()).toBe(0);
+	await page.waitForTimeout(650);
+	const there = await onCanvas(page, [230, 95]);
+	await page.mouse.click(there.x, there.y);
+	expect(await picked()).toBe(1);
+	expect(await read(page, (s) => s.selection.shapeIds[0] === s.doc.shapes[0].id)).toBe(true);
+});

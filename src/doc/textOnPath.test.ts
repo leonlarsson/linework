@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+
+import { pointProperty } from "./animatable";
+import { lineOfShape, sceneOf } from "./displayList";
+import { newDoc, newShape } from "./makers";
+import type { TShape } from "./schema";
+
+/** A line from (0, 0) to (100, 0), and a "text" of two letters standing on it at 25 and 75. */
+const lineAndText = () => {
+	const line = newShape({
+		points: [
+			{ id: "a", x: 0, y: 0, isDot: false, cornerRadius: null },
+			{ id: "b", x: 100, y: 0, isDot: false, cornerRadius: null },
+		],
+		edges: [
+			{
+				id: "e",
+				a: "a",
+				b: "b",
+				handleA: null,
+				handleB: null,
+				color: null,
+				width: null,
+				isHidden: false,
+			},
+		],
+	});
+	line.id = "line";
+	const chain = lineOfShape(line);
+	const text: TShape = newShape({
+		points: [
+			{ id: "p", x: 25, y: -5, isDot: false, cornerRadius: null },
+			{ id: "q", x: 75, y: -5, isDot: false, cornerRadius: null },
+		],
+		edges: [
+			{
+				id: "f",
+				a: "p",
+				b: "q",
+				handleA: [0, -10],
+				handleB: null,
+				color: null,
+				width: null,
+				isHidden: false,
+			},
+		],
+		text: {
+			content: "ab",
+			fontId: "inter",
+			size: 10,
+			letterSpacing: 0,
+			lineHeight: 1,
+			align: "left",
+			boxWidth: null,
+			onPath: {
+				lineId: "line",
+				curves: chain?.curves ?? [],
+				isClosed: false,
+				offset: 0,
+				width: 100,
+				letters: [
+					[25, 10],
+					[75, 10],
+				],
+			},
+		},
+	});
+	text.id = "text";
+	return newDoc({ shapes: [line, text] });
+};
+
+describe("text riding a line that moves", () => {
+	it("stays as drawn while the line is where the text was set on it", () => {
+		const doc = lineAndText();
+		const text = sceneOf(doc, 0).byId.get("text");
+		expect(text?.shape.points).toBe(doc.shapes[1].points);
+	});
+
+	it("is put along the line as keyframes have its points", () => {
+		const doc = lineAndText();
+		// The line's end swings down: at the keyframe the line runs from (0, 0) to (0, 100).
+		doc.animation.tracks.push({
+			id: "t",
+			shapeId: "line",
+			property: pointProperty("b"),
+			keys: [{ id: "k", time: 0, value: [0, 100], ease: "linear" }],
+		});
+		const text = sceneOf(doc, 0).byId.get("text");
+		const [p, q] = text?.shape.points ?? [];
+		// Each letter a quarter turn round, standing off the line to the same side as before.
+		expect(p.x).toBeCloseTo(5, 3);
+		expect(p.y).toBeCloseTo(25, 3);
+		expect(q.x).toBeCloseTo(5, 3);
+		expect(q.y).toBeCloseTo(75, 3);
+		// A curve's handle turns with its letter.
+		const handle = text?.shape.edges[0].handleA;
+		expect(handle?.[0]).toBeCloseTo(10, 3);
+		expect(handle?.[1]).toBeCloseTo(0, 3);
+		// The document's own outline is untouched.
+		expect(doc.shapes[1].points[0]).toMatchObject({ x: 25, y: -5 });
+	});
+
+	it("goes where the line is moved as a whole", () => {
+		const doc = lineAndText();
+		doc.animation.tracks.push({
+			id: "t",
+			shapeId: "line",
+			property: "x",
+			keys: [{ id: "k", time: 0, value: 40, ease: "linear" }],
+		});
+		const scene = sceneOf(doc, 0);
+		expect(scene.byId.get("text")?.matrix).toEqual(scene.byId.get("line")?.matrix);
+		expect(scene.byId.get("text")?.matrix[4]).toBe(40);
+	});
+});

@@ -1,3 +1,7 @@
+import { produce } from "immer";
+
+import { sceneOf } from "#/doc/displayList";
+import { worksOnGroupAsOne } from "#/doc/effects";
 import { groupsForCopies, unitOf } from "#/doc/groups";
 import { copyOfShape } from "#/doc/operations";
 import {
@@ -41,6 +45,11 @@ type TDrag =
 			from: TVec;
 			starts: Map<string, IStart>;
 			hasMoved: boolean;
+			/**
+			 * Set when a group's effect is moving or turning what's dragged: turns a move on the
+			 * page into the move to give the shapes, so they stay under the pointer.
+			 */
+			toOwn: [number, number, number, number] | null;
 			key: string;
 			/** Alt is held: moving drags copies, and letting go without moving picks what's under. */
 			isAlt: boolean;
@@ -63,6 +72,53 @@ type TDrag =
 
 let drag: TDrag | null = null;
 let gestureCount = 0;
+
+/**
+ * Where a group's own effect (a spin, a sway, a pulse) is at work on the shapes being moved,
+ * a move of theirs isn't the same move on the page. This measures what one unit each way does
+ * on the page right now and gives back the inverse: the move to make for a move wanted. Null
+ * when no group effect is in play.
+ */
+const moveThroughGroups = (
+	starts: Map<string, IStart>,
+): [number, number, number, number] | null => {
+	const { doc, time } = editor();
+	const [probeId] = starts.keys();
+	const hasGroupEffect = doc.groups.some((group) =>
+		group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
+	);
+	if (!hasGroupEffect || probeId === undefined) {
+		return null;
+	}
+	const placeAfter = (dx: number, dy: number): TVec | null => {
+		const trial = produce(doc, (draft) => {
+			for (const [id, start] of starts) {
+				writeAnimated(draft, id, "x", start.x + dx);
+				writeAnimated(draft, id, "y", start.y + dy);
+			}
+		});
+		const posed = sceneOf(trial, time).byId.get(probeId);
+		return posed ? applyMatrix(posed.matrix, posed.shape.origin) : null;
+	};
+	const at = placeAfter(0, 0);
+	const right = placeAfter(1, 0);
+	const down = placeAfter(0, 1);
+	if (!at || !right || !down) {
+		return null;
+	}
+	const a = right[0] - at[0];
+	const b = down[0] - at[0];
+	const c = right[1] - at[1];
+	const d = down[1] - at[1];
+	const det = a * d - b * c;
+	if (
+		Math.abs(det) < 1e-6 ||
+		(Math.abs(a - 1) < 1e-6 && Math.abs(d - 1) < 1e-6 && Math.abs(b) < 1e-6 && Math.abs(c) < 1e-6)
+	) {
+		return null;
+	}
+	return [d / det, -b / det, -c / det, a / det];
+};
 
 const numberAt = (shapeId: string, property: string) => {
 	const { doc, time } = editor();
@@ -246,6 +302,7 @@ const onDown = (pointer: IPointer) => {
 		from: pointer.doc,
 		starts: startsOf(editor().selection.shapeIds),
 		hasMoved: false,
+		toOwn: null,
 		key,
 		isAlt: pointer.alt,
 		hasPicked: !keeps,
@@ -319,6 +376,9 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			if (!drag.hasMoved && drag.isAlt) {
 				drag.starts = copyToMove();
 			}
+			if (!drag.hasMoved) {
+				drag.toOwn = moveThroughGroups(drag.starts);
+			}
 			drag.hasMoved = true;
 			if (pointer.shift) {
 				if (Math.abs(dx) > Math.abs(dy)) {
@@ -331,12 +391,14 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 				dx = snapTo(dx, state.preferences.gridSize);
 				dy = snapTo(dy, state.preferences.gridSize);
 			}
-			const { starts } = drag;
+			const { starts, toOwn } = drag;
+			const ownX = toOwn ? toOwn[0] * dx + toOwn[1] * dy : dx;
+			const ownY = toOwn ? toOwn[2] * dx + toOwn[3] * dy : dy;
 			state.commit(
 				(doc) => {
 					for (const [id, start] of starts) {
-						writeAnimated(doc, id, "x", start.x + dx);
-						writeAnimated(doc, id, "y", start.y + dy);
+						writeAnimated(doc, id, "x", start.x + ownX);
+						writeAnimated(doc, id, "y", start.y + ownY);
 					}
 				},
 				{ coalesce: drag.key },
