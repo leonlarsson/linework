@@ -18,6 +18,7 @@ import {
 	keySelection,
 	makeClippingMask,
 	nudge,
+	outlineStroke,
 	pasteSoon,
 	releaseClippingMask,
 	selectAll,
@@ -220,6 +221,11 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+Shift+G",
 		callback: ungroupSelection,
 		options: { meta: { name: "Ungroup", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+O",
+		callback: outlineStroke,
+		options: { meta: { name: "Outline stroke", group: "Arrange" } },
 	},
 	{
 		hotkey: "Mod+Alt+M",

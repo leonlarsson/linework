@@ -239,6 +239,12 @@ const DrawChapter = () => (
 				<b>Exclude</b> keeps everything except where they overlap. The result takes the look of the
 				bottom shape, and curves stay curves.
 			</p>
+
+			<p>
+				<b>Object → Outline stroke</b> <Kbd>Ctrl+Alt+O</Kbd> turns a stroke into a filled shape with
+				points of its own. <b>Object → Offset path</b> makes a copy of a shape's outline moved out
+				or in by a distance, with round or sharp corners.
+			</p>
 		</Topic>
 
 		<Topic title="Snapping">

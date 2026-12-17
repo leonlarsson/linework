@@ -60,6 +60,7 @@ import {
 } from "./kit";
 import { LayersPanel } from "./LayersPanel";
 import { NewDialog } from "./NewDialog";
+import { OffsetDialog } from "./OffsetDialog";
 import { OptionsBar } from "./OptionsBar";
 import { PasteSvgDialog } from "./PasteSvgDialog";
 import { PreferencesDialog } from "./PreferencesDialog";
@@ -574,6 +575,8 @@ export const AppShell = () => {
 			<TextDialog />
 
 			<PasteSvgDialog />
+
+			<OffsetDialog />
 
 			<Question />
 

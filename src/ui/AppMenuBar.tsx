@@ -26,6 +26,7 @@ import {
 	keySelection,
 	makeClippingMask,
 	markSelectionAsDots,
+	outlineStroke,
 	partsOfShape,
 	pasteClipboard,
 	releaseClippingMask,
@@ -192,6 +193,7 @@ const SelectMenu = () => {
 
 const ObjectMenu = () => {
 	const doc = useEditor((s) => s.doc);
+	const setDialog = useEditor((s) => s.setDialog);
 	const selection = useEditor((s) => s.selection);
 	const shapes = selectedShapes({ doc, selection });
 	const count = shapes.length;
@@ -350,6 +352,15 @@ const ObjectMenu = () => {
 			/>
 
 			<MenuSeparator />
+
+			<MenuItem
+				label="Outline stroke"
+				shortcut={keys("Mod+Alt+O")}
+				disabled={!shapes.some((shape) => shape.stroke.enabled && !shape.isLocked)}
+				onClick={outlineStroke}
+			/>
+
+			<MenuItem label="Offset path…" disabled={none} onClick={() => setDialog("offset")} />
 
 			<MenuItem
 				label="Convert to shapes"

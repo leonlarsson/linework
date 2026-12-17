@@ -230,13 +230,14 @@ export const localBoundsOf = (shape: Pick<TShape, "points" | "edges">): IBounds 
 	return spots.length > 0 ? boundsOf(spots) : EMPTY_BOUNDS;
 };
 
-interface IChain {
+/** A run of curves, each starting where the last ended; closed when it comes back round. */
+export interface IChain {
 	curves: TCurve[];
 	isClosed: boolean;
 }
 
 /** Edges strung together into lines, so corners along a line are joined rather than capped. */
-const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
+export const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
 	const at = new Map<string, TEdge[]>();
 	for (const edge of edges) {
 		if (!index.pointById.has(edge.a) || !index.pointById.has(edge.b)) {

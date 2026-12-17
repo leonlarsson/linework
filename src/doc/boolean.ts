@@ -5,13 +5,20 @@ import {
 	flattenCurve,
 	isInsidePolygons,
 	isStraightCurve,
+	isStraightEdge,
 	pointInsidePolygons,
 	pointOnCurve,
 	segmentCrossing,
 	type TCurve,
 } from "./bezier";
 import { newId } from "./ids";
-import { dropDoubledEdges, mergePoints, removeLoosePoints, splitEdge } from "./network";
+import {
+	dissolvePoint,
+	dropDoubledEdges,
+	mergePoints,
+	removeLoosePoints,
+	splitEdge,
+} from "./network";
 import type { TEdge, TPoint, TShape } from "./schema";
 import {
 	freshTopologyOf,
@@ -238,6 +245,22 @@ export const combineShapes = (
 			network.edges.push({ ...edge, id, a, b, color: null, width: null, isHidden: false });
 		}
 	});
+	return resolveNetwork(network, owner, (p) => isWanted(kind, isInside(p)));
+};
+
+/**
+ * Makes one clean outline of a network whose edges cross each other: cuts them wherever they
+ * cross or touch, asks `isWanted` of each piece the plane then falls into, and keeps the edges
+ * with a wanted piece on one side only. With `owner`, edges of the same owner aren't checked
+ * against each other (a shape's own edges already meet only at points). Null when nothing is left.
+ */
+export const resolveNetwork = (
+	network: TNetwork,
+	owner: Map<string, number> | null,
+	isWantedAt: (p: TVec) => boolean,
+	/** Takes out the points a straight run of the result doesn't need. */
+	mergesStraightRuns = false,
+): ICombined | null => {
 	mergeTwins(network);
 
 	// Every cut to make, found before any is made.
@@ -279,13 +302,32 @@ export const combineShapes = (
 		}
 	}
 	// Two edges of different shapes crossing: both are cut there.
+	const boxes = network.edges.map((edge) => {
+		const curve = curves.get(edge.id);
+		return curve ? boxOf(curve) : null;
+	});
 	for (let i = 0; i < network.edges.length; i++) {
+		const a = boxes[i];
+		if (!a) {
+			continue;
+		}
 		for (let j = i + 1; j < network.edges.length; j++) {
+			const b = boxes[j];
+			// Most pairs are nowhere near each other.
+			if (
+				!b ||
+				a[2] < b[0] - NEAR ||
+				b[2] < a[0] - NEAR ||
+				a[3] < b[1] - NEAR ||
+				b[3] < a[1] - NEAR
+			) {
+				continue;
+			}
 			const one = network.edges[i];
 			const other = network.edges[j];
 			const first = curves.get(one.id);
 			const second = curves.get(other.id);
-			if (!first || !second || owner.get(one.id) === owner.get(other.id)) {
+			if (!first || !second || (owner && owner.get(one.id) === owner.get(other.id))) {
 				continue;
 			}
 			for (const crossing of curveCrossings(first, second)) {
@@ -319,7 +361,7 @@ export const combineShapes = (
 				continue;
 			}
 			whole = cut.t;
-			owner.set(made.restEdgeId, owner.get(edgeId) ?? 0);
+			owner?.set(made.restEdgeId, owner.get(edgeId) ?? 0);
 			const joins = cut.joinsPointId ?? (cut.crossingId && crossingPoint.get(cut.crossingId));
 			if (joins && network.points.some((point) => point.id === joins)) {
 				mergePoints(network, joins, made.pointId);
@@ -337,7 +379,7 @@ export const combineShapes = (
 	const index = indexShape(network);
 	for (const surface of freshTopologyOf(network).surfaces) {
 		const spot = pointInsidePolygons(polygonsOfSurface(surface, index));
-		if (!spot || !isWanted(kind, isInside(spot))) {
+		if (!spot || !isWantedAt(spot)) {
 			continue;
 		}
 		for (const half of [...surface.boundary, ...surface.holes.flat()]) {
@@ -352,12 +394,47 @@ export const combineShapes = (
 		return null;
 	}
 
+	if (mergesStraightRuns) {
+		for (const point of [...network.points]) {
+			const [first, second, ...more] = network.edges.filter(
+				(edge) => edge.a === point.id || edge.b === point.id,
+			);
+			if (
+				!first ||
+				!second ||
+				more.length > 0 ||
+				!isStraightEdge(first) ||
+				!isStraightEdge(second)
+			) {
+				continue;
+			}
+			const before = network.points.find(
+				(other) => other.id === (first.a === point.id ? first.b : first.a),
+			);
+			const after = network.points.find(
+				(other) => other.id === (second.a === point.id ? second.b : second.a),
+			);
+			if (!before || !after) {
+				continue;
+			}
+			const run = Math.hypot(after.x - before.x, after.y - before.y);
+			const off =
+				(after.x - before.x) * (point.y - before.y) - (after.y - before.y) * (point.x - before.x);
+			// On the line between its neighbours, and between them.
+			const along =
+				(point.x - before.x) * (after.x - before.x) + (point.y - before.y) * (after.y - before.y);
+			if (run > NEAR && Math.abs(off) / run < NEAR && along > 0 && along < run * run) {
+				dissolvePoint(network, point.id);
+			}
+		}
+	}
+
 	const outline = freshTopologyOf(network);
 	const outlineIndex = indexShape(network);
 	const filledKeys = outline.surfaces
 		.filter((surface) => {
 			const spot = pointInsidePolygons(polygonsOfSurface(surface, outlineIndex));
-			return spot !== null && isWanted(kind, isInside(spot));
+			return spot !== null && isWantedAt(spot);
 		})
 		.map((surface) => surface.key);
 	return {

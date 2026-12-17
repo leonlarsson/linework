@@ -663,3 +663,50 @@ test("corners are rounded from the panel and by dragging a corner's ring, and st
 		await read(page, (s) => s.doc.shapes[0].points.every((point) => point.cornerRadius === null)),
 	).toBe(true);
 });
+
+test("a stroke becomes an outline, and an outline is offset in a new shape", async ({ page }) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].stroke.width = 12;
+			doc.shapes[0].stroke.join = "miter";
+		}),
+	);
+
+	// Only a stroke: the rectangle itself becomes the ring its stroke drew, with a hole.
+	await page.keyboard.press("Control+Alt+o");
+	let [ring] = await read(page, (s) => s.doc.shapes);
+	expect(ring.name).toBe("Rectangle");
+	expect(ring.points).toHaveLength(8);
+	expect(ring.stroke.enabled).toBe(false);
+	expect(ring.fill?.kind).toBe("solid");
+	expect(Object.values(ring.surfaces)).toEqual([null]);
+	await page.keyboard.press("Control+z");
+	[ring] = await read(page, (s) => s.doc.shapes);
+	expect(ring.points).toHaveLength(4);
+
+	// Offset path, from the menu: a new, larger shape behind, the original untouched.
+	await page.getByRole("menuitem", { name: "Object" }).click();
+	await page.getByRole("menuitem", { name: /Offset path/ }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("textbox", { name: "Distance" }).fill("20");
+	await dialog.getByRole("button", { name: "Miter" }).click();
+	await dialog.getByRole("button", { name: "Offset", exact: true }).click();
+	const shapes = await read(page, (s) => s.doc.shapes);
+	expect(shapes.map((shape) => shape.name)).toEqual(["Rectangle offset", "Rectangle"]);
+	const widthOf = (shape: (typeof shapes)[number]) => {
+		const xs = shape.points.map((point) => point.x);
+		return Math.max(...xs) - Math.min(...xs);
+	};
+	expect(widthOf(shapes[0]) - widthOf(shapes[1])).toBeCloseTo(40, 3);
+	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([shapes[0].id]);
+});

@@ -1,6 +1,6 @@
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
-import { combineShapes, type TBooleanKind } from "#/doc/boolean";
+import { combineShapes, type ICombined, type TBooleanKind } from "#/doc/boolean";
 import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
 import {
@@ -36,6 +36,7 @@ import {
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
+import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
 import { centerOf, isEmptyBounds, scaleOf } from "#/lib/math";
@@ -715,6 +716,139 @@ export const partsOfShape = (
 	}
 	const parts = [...new Set(partOf.values())];
 	return lone.size > 0 ? [...parts, lone] : parts;
+};
+
+/** Gives a shape an outline worked out elsewhere: one fill, its holes kept empty, no stroke of its own unless asked. */
+const takeOutline = (shape: TShape, outline: ICombined, paint: TPaint | null) => {
+	shape.points = outline.points;
+	shape.edges = outline.edges;
+	shape.cornerRadius = 0;
+	shape.text = null;
+	shape.fill = paint;
+	const filled = new Set(outline.filledKeys);
+	shape.surfaces = paint
+		? Object.fromEntries(
+				freshTopologyOf(shape)
+					.surfaces.filter((surface) => !filled.has(surface.key))
+					.map((surface) => [surface.key, null]),
+			)
+		: {};
+};
+
+const ownPaintOf = (shape: TShape) =>
+	shape.fill ?? Object.values(shape.surfaces).find((own) => own !== null) ?? null;
+
+const dropPointTracks = (doc: TDoc, shapeId: string) => {
+	doc.animation.tracks = doc.animation.tracks.filter(
+		(track) => !(track.shapeId === shapeId && track.property.startsWith("pt:")),
+	);
+};
+
+/**
+ * Turns the selected shapes' strokes into filled shapes with points of their own. A shape
+ * that was only a stroke becomes its outline; one with fills keeps them and gets the outline
+ * as a new shape on top.
+ */
+export const outlineStroke = () => {
+	const state = editor();
+	if (state.selection.editingId) {
+		return;
+	}
+	const made = unlocked(selectedShapes(state)).flatMap((shape) => {
+		const outline = shape.picture || !shape.stroke.enabled ? null : outlineOfShapeStroke(shape);
+		return outline ? [{ shape, outline, newId: newId() }] : [];
+	});
+	if (made.length === 0) {
+		notify("Nothing to outline", "The selection has no stroke.");
+		return;
+	}
+	const selected: string[] = [];
+	state.commit((doc) => {
+		for (const { shape: before, outline, newId: id } of made) {
+			const at = doc.shapes.findIndex((candidate) => candidate.id === before.id);
+			const shape = doc.shapes[at];
+			if (!shape) {
+				continue;
+			}
+			const paint = structuredClone(before.stroke.paint);
+			if (ownPaintOf(before) === null) {
+				takeOutline(shape, structuredClone(outline), paint);
+				shape.stroke.enabled = false;
+				dropPointTracks(doc, shape.id);
+				selected.push(shape.id);
+				continue;
+			}
+			const stroke = structuredClone(before);
+			stroke.id = id;
+			stroke.name = `${before.name} stroke`;
+			takeOutline(stroke, structuredClone(outline), paint);
+			stroke.stroke.enabled = false;
+			shape.stroke.enabled = false;
+			doc.shapes.splice(at + 1, 0, stroke);
+			selected.push(shape.id, id);
+		}
+	});
+	state.select({ ...NO_SELECTION, shapeIds: selected });
+	notify(made.length === 1 ? "Outlined the stroke" : `Outlined ${made.length} strokes`);
+};
+
+/**
+ * Moves the selected shapes' outlines out by `distance` (in, when it's negative), as new
+ * shapes beside them or in their place.
+ */
+export const offsetSelection = (
+	distance: number,
+	join: TShape["stroke"]["join"],
+	keepsOriginal: boolean,
+) => {
+	const state = editor();
+	if (state.selection.editingId || distance === 0) {
+		return;
+	}
+	const shapes = unlocked(selectedShapes(state)).filter((shape) => shape.picture === null);
+	const made = shapes.flatMap((shape) => {
+		const outline = offsetOfShape(shape, distance, join);
+		return outline ? [{ shape, outline, newId: newId() }] : [];
+	});
+	if (made.length === 0) {
+		notify(
+			"Nothing left",
+			distance < 0 ? "The selection is too small to move in that far." : "Nothing to offset.",
+		);
+		return;
+	}
+	const selected: string[] = [];
+	state.commit((doc) => {
+		for (const { shape: before, outline, newId: id } of made) {
+			const at = doc.shapes.findIndex((candidate) => candidate.id === before.id);
+			const shape = doc.shapes[at];
+			if (!shape) {
+				continue;
+			}
+			// A line that encloses nothing becomes an outline, which takes the line's colour.
+			const isOpen = freshTopologyOf(before).surfaces.length === 0;
+			const paint = isOpen ? structuredClone(before.stroke.paint) : ownPaintOf(before);
+			if (!keepsOriginal) {
+				takeOutline(shape, structuredClone(outline), paint);
+				shape.stroke.enabled = isOpen ? false : shape.stroke.enabled;
+				dropPointTracks(doc, shape.id);
+				selected.push(shape.id);
+				continue;
+			}
+			const copy = structuredClone(before);
+			copy.id = id;
+			copy.name = `${before.name} offset`;
+			takeOutline(copy, structuredClone(outline), paint);
+			copy.stroke.enabled = isOpen ? false : copy.stroke.enabled;
+			// A larger one goes behind, a smaller one in front, so both can be seen.
+			doc.shapes.splice(distance > 0 ? at : at + 1, 0, copy);
+			selected.push(id);
+		}
+	});
+	state.select({ ...NO_SELECTION, shapeIds: selected });
+	if (made.length < shapes.length) {
+		notify("Some shapes were left out", "They are too small to move in that far.");
+	}
 };
 
 /**

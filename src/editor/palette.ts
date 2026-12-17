@@ -28,6 +28,7 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Paste SVG code…", group: "File", run: () => editor().setDialog("pasteSvg") },
 	{ name: "Guide", group: "Help", run: () => editor().setDialog("guide") },
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
+	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	flip("Toggle layers", "showsLayers"),
 	flip("Toggle inspector", "showsInspector"),
 	flip("Toggle timeline", "showsTimeline"),
