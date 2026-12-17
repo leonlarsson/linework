@@ -1306,13 +1306,7 @@ const title = (): IMade => {
 		look: { glow: glow(VIOLET, 12, 0.9) },
 	});
 	words.name = "Title";
-	return {
-		shapes: [
-			ribbon,
-			words,
-			...caption(null, [WIDTH / 2, 1056], "ONE STAR  8 PLANETS  2 DWARFS  1 COMET", 11, `${INK}99`),
-		],
-	};
+	return { shapes: [ribbon, words] };
 };
 
 /**
