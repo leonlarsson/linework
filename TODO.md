@@ -13,6 +13,10 @@ Planned work that has been discussed but not built yet, roughly in order within 
 - [ ] **Layers list at scale.** Drawing only the rows in view and keeping the selected shape's row in view are done. Still to do: show which rows have keyframes or effects without a row per track.
 - [ ] **Timeline at scale, next.** The timeline lists the selected shapes (all that move when nothing is selected, or by its switch), folds a shape's tracks under its row, and searches shapes and tracks. Still to do: drawing only the rows in view, as the layers list does.
 
+## Making something big by hand
+
+- [ ] **Could a person make the largest template by hand? (owner's question, 2026-12-17):** go through building something of that size with only the editor, with no code, and write down every place it's slow or can't be done: working with hundreds of layers and nested groups, selecting what's under other things, dragging curves, moving one thing around a path by keyframes, repeating a part (a moon system, a row of bands) and changing all copies at once, scattering many points, timing many tracks together. Then order what's missing for a power user and for a newcomer, and build from the top.
+
 ## Starting and saving
 
 - [ ] **The New screen, next.** Shown when nothing was open last, and by File → New: a blank artboard from a size list or a custom width and height, an SVG or image to import, a document file to open, the templates, and the recent documents. Still to do: a way in for drawing with AI, once that exists (see AI below); nothing is shown for it until then.
