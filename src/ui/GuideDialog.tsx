@@ -363,6 +363,12 @@ const AnimateChapter = () => (
 				The red dot in the timeline is <b>Auto-key</b>. When it is on, every change adds a keyframe,
 				even for a property that has none yet.
 			</p>
+
+			<p>
+				Fills and stroke colors are keyframed whole. Set a color at one keyframe and a gradient at
+				the next and the fill blends between them; so do two gradients or two patterns of a kind. A
+				selected surface's own fill has a keyframe button too.
+			</p>
 		</Topic>
 
 		<Topic title="Animating points">

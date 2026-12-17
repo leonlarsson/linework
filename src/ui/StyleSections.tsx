@@ -1,4 +1,4 @@
-import type { TDots, TGlow, TPaint, TStroke } from "#/doc/schema";
+import type { TDots, TGlow, TKeyValue, TPaint, TStroke } from "#/doc/schema";
 
 import { KeyButton } from "./KeyButton";
 import {
@@ -28,7 +28,9 @@ export interface ILookTarget {
 	 * Sets an animatable property (see `ANIMATABLE`): as a keyframe where the shapes have
 	 * keyframes for it. The brush has no keyframes and just changes.
 	 */
-	setAnimatable: (property: string, value: number | string, recipe: (look: ILook) => void) => void;
+	setAnimatable: (property: string, value: TKeyValue, recipe: (look: ILook) => void) => void;
+	/** Takes a property's keyframes away, as part of the change named by `coalesce`. */
+	clearAnimatable: (property: string, coalesce: string) => void;
 	/** The shapes whose look this is, for keyframe buttons; empty for the brush. */
 	shapeIds: string[];
 	swatches: string[];
@@ -70,7 +72,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				isForStroke
 				disabled={!stroke.enabled}
 				swatches={target.swatches}
-				colorAction={keyButton(target, "strokeColor", "stroke color")}
+				action={keyButton(target, "strokePaint", "stroke color")}
 				onChange={(paint) => {
 					if (
 						!paint ||
@@ -78,15 +80,9 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 					) {
 						return;
 					}
-					if (paint.kind === "solid" && stroke.paint.kind === "solid") {
-						target.setAnimatable("strokeColor", paint.color, (look) => {
-							look.stroke.paint = paint;
-						});
-						return;
-					}
-					target.change((look) => {
+					target.setAnimatable("strokePaint", paint, (look) => {
 						look.stroke.paint = paint;
-					}, "stroke-paint");
+					});
 				}}
 			/>
 
@@ -230,17 +226,19 @@ export const FillSection = ({ target }: ILookSectionProps) => {
 				label="Paint"
 				value={fill}
 				swatches={target.swatches}
-				colorAction={keyButton(target, "fillColor", "fill color")}
+				action={fill ? keyButton(target, "fill", "fill") : undefined}
 				onChange={(paint) => {
-					if (paint?.kind === "solid" && fill?.kind === "solid") {
-						target.setAnimatable("fillColor", paint.color, (look) => {
+					if (paint) {
+						target.setAnimatable("fill", paint, (look) => {
 							look.fill = paint;
 						});
 						return;
 					}
+					// No fill has nothing to animate: its keyframes go with it.
 					target.change((look) => {
-						look.fill = paint;
+						look.fill = null;
 					}, "fill-paint");
+					target.clearAnimatable("fill", "look-fill-paint");
 				}}
 			/>
 		</Section>

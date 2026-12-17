@@ -1,12 +1,35 @@
 import { type Draft, produce } from "immer";
 import { create } from "zustand";
 
+import { surfaceOfProperty, surfaceTrackRenames } from "#/doc/animatable";
 import { tidyGroups } from "#/doc/groups";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
 import type { TDoc } from "#/doc/schema";
 import { STARTERS } from "#/doc/starters";
+import { freshTopologyOf } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
 import { clamp } from "#/lib/math";
+
+/** Keyframes of a surface's fill stay with the surface when an edit gives it a new key. */
+const withSurfaceTracksFollowing = (before: TDoc, after: TDoc) => {
+	if (!after.animation.tracks.some((track) => surfaceOfProperty(track.property) !== null)) {
+		return after;
+	}
+	const renames = surfaceTrackRenames(
+		after.animation.tracks,
+		new Map(before.shapes.map((shape) => [shape.id, shape])),
+		new Map(after.shapes.map((shape) => [shape.id, shape])),
+		(shape) => freshTopologyOf(shape).surfaces.map((surface) => surface.key),
+	);
+	if (renames.size === 0) {
+		return after;
+	}
+	return produce(after, (draft) => {
+		for (const track of draft.animation.tracks) {
+			track.property = renames.get(track.id) ?? track.property;
+		}
+	});
+};
 
 /**
  * The editor's state: the document with its history, and everything about how it's being
@@ -260,7 +283,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 
 		commit: (recipe, options) => {
 			const { doc, past, coalesceKey, selection } = get();
-			const next = produce(doc, (draft) => {
+			let next = produce(doc, (draft) => {
 				recipe(draft);
 				// Whatever was done to the shapes, a group's stay together.
 				tidyGroups(draft as TDoc);
@@ -268,6 +291,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			if (next === doc) {
 				return;
 			}
+			next = withSurfaceTracksFollowing(doc, next);
 			const continues = options?.coalesce !== undefined && options.coalesce === coalesceKey;
 			set({
 				doc: next,

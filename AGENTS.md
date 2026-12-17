@@ -85,7 +85,7 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add an effect:** its kind in `EffectKindSchema`, its name, description and defaults in `EFFECTS` (`doc/effects.ts`), and what it does to a posed shape there. It must come back to where it started after one loop: drive it with `loopPhase(effect, time, duration)`, never with raw time.
 
-**Add an animatable property:** list it in `ANIMATABLE` (`doc/animatable.ts`) with how to read and write it on a shape. The inspector's keyframe button, the timeline and playback pick it up.
+**Add an animatable property:** list it in `ANIMATABLE` (`doc/animatable.ts`) with how to read and write it on a shape. The inspector's keyframe button, the timeline and playback pick it up. What paints is keyframed whole: a keyframe of `fill`, `strokePaint` (`PAINTS`) or `surface:<key>` (one surface's own fill) holds a paint, and `mixPaints()` (`doc/mixPaint.ts`) blends two of a kind, or a colour with a gradient; other pairs change over at the second keyframe. A surface's track follows it when an edit renames the surface (`surfaceTrackRenames`, run by `commit()`).
 
 **Add a starter:** a `create…Doc()` in `src/doc/starters/`, listed in `STARTERS` (`doc/starters/index.ts`). The schema test validates every starter. Each has a link, `/template/<id>` (`routes/template.$id.tsx`), which opens it without asking and lands on `/`; an unknown id just lands on `/`. A starter is plain data made without a browser, so it can't load a font: signs in one are spelled with the letter outlines in `starters/lettering.ts`, which `node scripts/bake-lettering.mjs` writes from two of the app's fonts (run `pnpm check:fix` after). `starters/streetKit.ts` holds what Neon Street is drawn with: a street in one-point perspective measured in metres, flat patches, neon tubes, lettering, katakana as single strokes.
 
@@ -129,7 +129,6 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 - Imported SVGs lose what shapes here can't hold: masks, patterns, filters, clip paths measured in an element's own box, and a gradient's exact placement (its direction and stops are kept, spread over the shape).
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - A mask is a shape's outline: nothing fades by a mask's brightness, and a mask can't be feathered.
-- Surfaces don't animate their own fills yet (a shape's Hue shift does).
 - Shortening the loop leaves keyframes past its end in the document, unreachable until it's lengthened again.
 - Animated SVG is frame by frame (parts that don't change are shared), so long loops of busy artwork make large files.
 - Touch: the editor is built for a mouse and keyboard.

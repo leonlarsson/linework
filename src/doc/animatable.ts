@@ -1,9 +1,11 @@
-import type { TKeyValue, TShape } from "./schema";
+import type { TKeyValue, TPaint, TShape } from "./schema";
+import { paintOfSurface } from "./topology";
 
 /**
  * What can be keyframed on a shape. Each entry says how to read the value from a shape and
  * how to write one back; the inspector's keyframe buttons, the timeline and playback all work
- * from this list. A point's position is animatable too, as the property `pt:<point id>`.
+ * from this list. A point's position is animatable too, as the property `pt:<point id>`, and
+ * so is what paints: the properties in `PAINTS`, and `surface:<key>` for one surface's own fill.
  */
 export interface IAnimatable {
 	id: string;
@@ -16,8 +18,6 @@ export interface IAnimatable {
 }
 
 const numberOf = (value: number | string) => (typeof value === "number" ? value : 0);
-
-const colorOf = (value: number | string) => (typeof value === "string" ? value : "#000000");
 
 export const ANIMATABLE: IAnimatable[] = [
 	{
@@ -93,28 +93,6 @@ export const ANIMATABLE: IAnimatable[] = [
 		},
 	},
 	{
-		id: "strokeColor",
-		label: "Stroke color",
-		type: "color",
-		read: (shape) => (shape.stroke.paint.kind === "solid" ? shape.stroke.paint.color : null),
-		write: (shape, value) => {
-			if (shape.stroke.paint.kind === "solid") {
-				shape.stroke.paint.color = colorOf(value);
-			}
-		},
-	},
-	{
-		id: "fillColor",
-		label: "Fill color",
-		type: "color",
-		read: (shape) => (shape.fill?.kind === "solid" ? shape.fill.color : null),
-		write: (shape, value) => {
-			if (shape.fill?.kind === "solid") {
-				shape.fill.color = colorOf(value);
-			}
-		},
-	},
-	{
 		id: "trimStart",
 		label: "Trim start",
 		type: "number",
@@ -185,6 +163,49 @@ const BY_ID = new Map(ANIMATABLE.map((entry) => [entry.id, entry]));
 
 export const animatableOf = (property: string) => BY_ID.get(property);
 
+/** The paints that can be keyframed whole: a colour, a gradient or a pattern at each keyframe. */
+export const PAINTS: Record<
+	string,
+	{
+		label: string;
+		read: (shape: TShape) => TPaint | null;
+		write: (shape: TShape, paint: TPaint) => void;
+	}
+> = {
+	fill: {
+		label: "Fill",
+		read: (shape) => shape.fill,
+		write: (shape, paint) => {
+			shape.fill = paint;
+		},
+	},
+	strokePaint: {
+		label: "Stroke color",
+		read: (shape) => shape.stroke.paint,
+		write: (shape, paint) => {
+			if (paint.kind === "solid" || paint.kind === "linear" || paint.kind === "radial") {
+				shape.stroke.paint = paint;
+			}
+		},
+	},
+};
+
+const SURFACE_PREFIX = "surface:";
+
+/** The property name of one surface's own fill. */
+export const surfaceProperty = (surfaceKey: string) => `${SURFACE_PREFIX}${surfaceKey}`;
+
+/** The surface a property fills, or null when it's not a surface's. */
+export const surfaceOfProperty = (property: string) =>
+	property.startsWith(SURFACE_PREFIX) ? property.slice(SURFACE_PREFIX.length) : null;
+
+/** Whether a property's keyframes hold paints. */
+export const isPaintProperty = (property: string) =>
+	property in PAINTS || surfaceOfProperty(property) !== null;
+
+export const isPaint = (value: TKeyValue | null | undefined): value is TPaint =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
 const POINT_PREFIX = "pt:";
 
 /** The property name of a point's position. */
@@ -201,6 +222,13 @@ export const readProperty = (shape: TShape, property: string): TKeyValue | null 
 		const point = shape.points.find((candidate) => candidate.id === pointId);
 		return point ? [point.x, point.y] : null;
 	}
+	const surfaceKey = surfaceOfProperty(property);
+	if (surfaceKey !== null) {
+		return paintOfSurface(shape, surfaceKey);
+	}
+	if (property in PAINTS) {
+		return PAINTS[property].read(shape);
+	}
 	return animatableOf(property)?.read(shape) ?? null;
 };
 
@@ -215,11 +243,85 @@ export const writeProperty = (shape: TShape, property: string, value: TKeyValue)
 		}
 		return;
 	}
+	if (isPaint(value)) {
+		const surfaceKey = surfaceOfProperty(property);
+		if (surfaceKey !== null) {
+			shape.surfaces[surfaceKey] = value;
+		} else {
+			PAINTS[property]?.write(shape, value);
+		}
+		return;
+	}
 	if (!Array.isArray(value)) {
 		animatableOf(property)?.write(shape, value);
 	}
 };
 
 /** How the timeline names a property. */
-export const labelOfProperty = (property: string) =>
-	pointOfProperty(property) !== null ? "Point" : (animatableOf(property)?.label ?? property);
+export const labelOfProperty = (property: string) => {
+	if (pointOfProperty(property) !== null) {
+		return "Point";
+	}
+	if (surfaceOfProperty(property) !== null) {
+		return "Surface fill";
+	}
+	return PAINTS[property]?.label ?? animatableOf(property)?.label ?? property;
+};
+
+/** Whether a property is one keyframes can drive. */
+export const isAnimatable = (property: string) =>
+	pointOfProperty(property) !== null ||
+	isPaintProperty(property) ||
+	animatableOf(property) !== undefined;
+
+/**
+ * Tracks of surface fills follow their surface when an edit renames it (cutting an edge in two
+ * gives the surface around it a new key). Returns the tracks to rename: track id to new property.
+ */
+export const surfaceTrackRenames = (
+	tracks: { id: string; shapeId: string; property: string }[],
+	before: Map<string, TShape>,
+	after: Map<string, TShape>,
+	surfaceKeysOf: (shape: TShape) => string[],
+) => {
+	const renames = new Map<string, string>();
+	for (const track of tracks) {
+		const key = surfaceOfProperty(track.property);
+		const was = before.get(track.shapeId);
+		const now = after.get(track.shapeId);
+		if (key === null || !was || !now || was.edges === now.edges) {
+			continue;
+		}
+		const keys = surfaceKeysOf(now);
+		if (keys.includes(key)) {
+			continue;
+		}
+		const taken = new Set(
+			tracks.filter((other) => other.shapeId === track.shapeId).map((other) => other.property),
+		);
+		const mine = new Set(key.split("+"));
+		let best: { key: string; share: number } | null = null;
+		for (const candidate of keys) {
+			if (
+				taken.has(surfaceProperty(candidate)) ||
+				[...renames.values()].includes(surfaceProperty(candidate))
+			) {
+				continue;
+			}
+			const theirs = candidate.split("+");
+			const shared = theirs.filter((id) => mine.has(id)).length;
+			const share = shared / (mine.size + theirs.length - shared);
+			if (share >= 0.5 && (!best || share > best.share)) {
+				best = { key: candidate, share };
+			}
+		}
+		if (best) {
+			renames.set(track.id, surfaceProperty(best.key));
+		}
+	}
+	return renames;
+};
+
+/** Whether a property belongs to a shape's outline (a point's place, a surface's fill), and so goes when the outline is replaced. */
+export const isOutlineProperty = (property: string) =>
+	pointOfProperty(property) !== null || surfaceOfProperty(property) !== null;

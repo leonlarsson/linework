@@ -1,9 +1,16 @@
 import { mixColors } from "#/lib/color";
 import { lerp } from "#/lib/math";
 
-import { animatableOf, pointOfProperty, writeProperty } from "./animatable";
+import {
+	isAnimatable,
+	isPaint,
+	pointOfProperty,
+	surfaceOfProperty,
+	writeProperty,
+} from "./animatable";
 import { ease } from "./easing";
 import { applyEffects, effectsMovePoints } from "./effects";
+import { mixPaints } from "./mixPaint";
 import type { TDoc, TKeyValue, TShape, TTrack } from "./schema";
 
 /** Between two keyframe values of the same kind: numbers, positions, or colours. */
@@ -16,6 +23,9 @@ export const mixValues = (from: TKeyValue, to: TKeyValue, t: number): TKeyValue 
 	}
 	if (typeof from === "string" && typeof to === "string") {
 		return mixColors(from, to, Math.min(Math.max(t, 0), 1));
+	}
+	if (isPaint(from) && isPaint(to)) {
+		return mixPaints(from, to, t);
 	}
 	return t < 1 ? from : to;
 };
@@ -105,13 +115,16 @@ export const poseShape = (
 		dots: { ...shape.dots },
 		fill: shape.fill ? { ...shape.fill } : null,
 		points: movesPoints ? shape.points.map((point) => ({ ...point })) : shape.points,
+		surfaces: tracks.some((track) => surfaceOfProperty(track.property) !== null)
+			? { ...shape.surfaces }
+			: shape.surfaces,
 	};
 	for (const track of tracks) {
 		const value = sampleTrack(track, time);
 		if (value === undefined) {
 			continue;
 		}
-		if (pointOfProperty(track.property) !== null || animatableOf(track.property)) {
+		if (isAnimatable(track.property)) {
 			writeProperty(posed, track.property, value);
 		}
 	}

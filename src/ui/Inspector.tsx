@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import { pointProperty } from "#/doc/animatable";
+import { pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { cornerRadiusOf } from "#/doc/corners";
 import { isPointSmooth } from "#/doc/network";
@@ -11,6 +11,7 @@ import { topologyOf } from "#/doc/topology";
 import { changeAnimated, changeShapes } from "#/editor/change";
 import {
 	applyTransforms,
+	clearKeys,
 	connectSelection,
 	curveSelection,
 	dissolveSelection,
@@ -293,6 +294,7 @@ const lookTargetOf = (shown: TShape, shapeIds: string[], swatches: string[]): IL
 	change: (recipe, coalesce) =>
 		changeShapes(shapeIds, (draft) => recipe(draft as ILook), `look-${coalesce}`),
 	setAnimatable: (property, value) => changeAnimated(shapeIds, property, value),
+	clearAnimatable: (property, coalesce) => clearKeys(shapeIds, property, coalesce),
 	shapeIds,
 	swatches,
 	idPrefix: "shape",
@@ -701,7 +703,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 	const edges = shape.edges.filter((edge) => edgeIds.includes(edge.id));
 	const taken = pointsOfSelection(shape, selection);
 	const firstEdge = edges[0];
-	const firstFill = surfaceKeys[0] ? (shape.surfaces[surfaceKeys[0]] ?? null) : null;
+	const firstFill = surfaceKeys[0] ? (shown.surfaces[surfaceKeys[0]] ?? null) : null;
 	const changeEdges = (recipe: (edge: TShape["edges"][number]) => void, control: string) =>
 		editShape(
 			shape.id,
@@ -918,6 +920,15 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						label="Fill"
 						value={firstFill}
 						swatches={doc.palette}
+						action={
+							firstFill ? (
+								<KeyButton
+									shapeIds={[shape.id]}
+									property={surfaceKeys.map(surfaceProperty)}
+									name="fill"
+								/>
+							) : undefined
+						}
 						onChange={(paint) => fillSelectedSurfaces(paint, "surface-fill")}
 					/>
 
@@ -987,6 +998,7 @@ export const Inspector = () => {
 				recipe(next);
 				setBrush(next);
 			},
+			clearAnimatable: () => {},
 			setAnimatable: (_property, _value, recipe) => {
 				const next = structuredClone(useEditor.getState().brush);
 				recipe(next);

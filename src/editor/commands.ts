@@ -1,4 +1,4 @@
-import { pointProperty } from "#/doc/animatable";
+import { isOutlineProperty, pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { combineShapes, type ICombined, type TBooleanKind } from "#/doc/boolean";
 import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
@@ -35,6 +35,7 @@ import {
 	transformPoints,
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
+import { trackOf } from "#/doc/pose";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
 import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
@@ -664,7 +665,7 @@ export const combineSelection = (kind: TBooleanKind) => {
 		doc.animation.tracks = doc.animation.tracks.filter(
 			(track) =>
 				!ids.has(track.shapeId) &&
-				!(track.shapeId === target.id && track.property.startsWith("pt:")),
+				!(track.shapeId === target.id && isOutlineProperty(track.property)),
 		);
 	});
 	state.select({ ...NO_SELECTION, shapeIds: [target.id] });
@@ -740,7 +741,7 @@ const ownPaintOf = (shape: TShape) =>
 
 const dropPointTracks = (doc: TDoc, shapeId: string) => {
 	doc.animation.tracks = doc.animation.tracks.filter(
-		(track) => !(track.shapeId === shapeId && track.property.startsWith("pt:")),
+		(track) => !(track.shapeId === shapeId && isOutlineProperty(track.property)),
 	);
 };
 
@@ -1091,6 +1092,21 @@ export const fillSelectedSurfaces = (paint: TPaint | null, coalesce?: string) =>
 	const state = editor();
 	const editing = editedShape(state);
 	if (!editing) {
+		return;
+	}
+	const animated = state.selection.surfaceKeys.filter(
+		(key) => paint && (state.autoKey || trackOf(state.doc, editing.id, surfaceProperty(key))),
+	);
+	if (paint && animated.length > 0) {
+		// Where the fill has keyframes, the paint goes into one at the playhead.
+		state.commit(
+			(doc) => {
+				for (const key of state.selection.surfaceKeys) {
+					writeAnimated(doc, editing.id, surfaceProperty(key), paint);
+				}
+			},
+			{ coalesce },
+		);
 		return;
 	}
 	editShape(
@@ -1502,6 +1518,19 @@ export const toggleKey = (shapeId: string, property: string, sets?: boolean) => 
 			}
 		},
 		{ coalesce: `toggle-key-${state.time}` },
+	);
+};
+
+/** Takes a property's keyframes off shapes, as part of the edit named by `coalesce`. */
+export const clearKeys = (shapeIds: string[], property: string, coalesce?: string) => {
+	const ids = new Set(shapeIds);
+	editor().commit(
+		(doc) => {
+			doc.animation.tracks = doc.animation.tracks.filter(
+				(track) => !(ids.has(track.shapeId) && track.property === property),
+			);
+		},
+		{ coalesce },
 	);
 };
 

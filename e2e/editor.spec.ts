@@ -710,3 +710,44 @@ test("a stroke becomes an outline, and an outline is offset in a new shape", asy
 	expect(widthOf(shapes[0]) - widthOf(shapes[1])).toBeCloseTo(40, 3);
 	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([shapes[0].id]);
 });
+
+test("a fill is keyframed whole: a color at one keyframe, a gradient at the next", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].fill = { kind: "solid", color: "#ff3355" };
+		}),
+	);
+
+	await page.getByRole("button", { name: "Animate fill", exact: true }).click();
+	await act(page, (s) => s.setTime(1));
+	await page.getByRole("combobox", { name: "Paint" }).last().click();
+	await page.getByRole("option", { name: "Linear gradient" }).click();
+
+	const [track] = await read(page, (s) => s.doc.animation.tracks);
+	expect(track.property).toBe("fill");
+	expect(track.keys.map((key) => (key.value as { kind: string }).kind)).toEqual([
+		"solid",
+		"linear",
+	]);
+	// The shape's own fill is untouched: the keyframes hold the change.
+	expect(await read(page, (s) => s.doc.shapes[0].fill?.kind)).toBe("solid");
+	await expect(page.getByRole("button", { name: "Remove fill keyframe" })).toBeVisible();
+
+	// No fill takes the keyframes away with it.
+	await page.getByRole("combobox", { name: "Paint" }).last().click();
+	await page.getByRole("option", { name: "None" }).click();
+	expect(await read(page, (s) => s.doc.animation.tracks)).toHaveLength(0);
+	expect(await read(page, (s) => s.doc.shapes[0].fill)).toBeNull();
+});

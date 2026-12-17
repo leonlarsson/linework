@@ -5,6 +5,7 @@ import monoUrl from "@fontsource/jetbrains-mono/files/jetbrains-mono-latin-700-n
 import groteskUrl from "@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff?url";
 import type { Font } from "opentype.js";
 
+import { isOutlineProperty } from "#/doc/animatable";
 import { newId } from "#/doc/ids";
 import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
@@ -306,7 +307,7 @@ const setText = (shapeId: string, text: TText, font: Font) => {
 			}
 			// Keyframes of points are of an outline that's gone.
 			doc.animation.tracks = doc.animation.tracks.filter(
-				(track) => !(track.shapeId === shapeId && track.property.startsWith("pt:")),
+				(track) => !(track.shapeId === shapeId && isOutlineProperty(track.property)),
 			);
 		},
 		{ coalesce: `text-${shapeId}` },

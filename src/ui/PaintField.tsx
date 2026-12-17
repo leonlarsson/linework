@@ -182,8 +182,8 @@ interface IPaintFieldProps {
 	/** The colour a fill starts with when switched on from None. */
 	fallbackColor?: string;
 	swatches?: string[];
-	/** Shown next to the colour of a solid paint: its keyframe button. */
-	colorAction?: ReactNode;
+	/** Shown next to the kind of paint: its keyframe button. */
+	action?: ReactNode;
 	/** What it paints is switched off: the kind and the colour are shown greyed. */
 	disabled?: boolean;
 }
@@ -196,7 +196,7 @@ export const PaintField = ({
 	isForStroke = false,
 	fallbackColor = "#2ff0b4",
 	swatches,
-	colorAction,
+	action,
 	disabled,
 }: IPaintFieldProps) => {
 	const choices = isForStroke
@@ -220,6 +220,7 @@ export const PaintField = ({
 				value={(value?.kind ?? "none") as TChoice}
 				options={choices}
 				disabled={disabled}
+				action={action}
 				onChange={(kind) =>
 					onChange(kind === "none" ? null : paintOfKind(kind, value, fallbackColor))
 				}
@@ -230,7 +231,6 @@ export const PaintField = ({
 					label="Color"
 					value={value.color}
 					swatches={swatches}
-					action={colorAction}
 					disabled={disabled}
 					onChange={(color) => onChange({ ...value, color })}
 				/>

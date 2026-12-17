@@ -307,7 +307,8 @@ export const EaseSchema = z.enum([
 ]);
 export type TEase = z.output<typeof EaseSchema>;
 
-export const KeyValueSchema = z.union([z.number(), VecSchema, ColorSchema]);
+/** A keyframe holds a number, a position, a colour, or a whole paint. */
+export const KeyValueSchema = z.union([z.number(), VecSchema, ColorSchema, PaintSchema]);
 export type TKeyValue = z.output<typeof KeyValueSchema>;
 
 export const KeyframeSchema = z.object({
