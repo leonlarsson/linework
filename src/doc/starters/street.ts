@@ -2,8 +2,10 @@ import { mixColors, withAlpha } from "#/lib/color";
 import { seededRandom, type TVec } from "#/lib/math";
 
 import { newEffect } from "../effects";
+import { newId } from "../ids";
 import { makeGroup, newDoc } from "../makers";
 import type { TDoc, TEffect, TEffectKind, TGroup, TShape, TTrack } from "../schema";
+import { WIDTH_PROFILES } from "../widthProfile";
 
 import {
 	box,
@@ -30,6 +32,7 @@ import {
 	stroke,
 	track,
 } from "./streetKit";
+import { textOnLine } from "./textOnLine";
 
 const PINK = "#ff3d9a";
 const CYAN = "#22e0ff";
@@ -48,6 +51,9 @@ const LEFT_WALL = -3.3;
 const RIGHT_WALL = 2.63;
 /** How deep the side street on the right is: the corner building's front faces us from here. */
 const CORNER = 1.2;
+
+/** A line's width along its length, by name: thinning to one end or both. */
+const profile = (id: string) => WIDTH_PROFILES.find((each) => each.id === id)?.stops ?? [];
 
 const effect = (kind: TEffectKind, rest: Partial<TEffect> = {}): TEffect => ({
 	...newEffect(kind),
@@ -163,7 +169,9 @@ export const createStreetDoc = (): TDoc => {
 		}
 		put(
 			depth + 0.3,
-			patch(`${name} on the road`, outline, gradient(`${color}66`, `${color}00`), {
+			// Mixed in as light: where two signs' smears cross, the road is brighter.
+			patch(`${name} on the road`, outline, gradient(`${color}77`, `${color}00`), {
+				blend: "screen",
 				effects: [
 					effect("wave", {
 						amount: 1.6,
@@ -1231,7 +1239,31 @@ export const createStreetDoc = (): TDoc => {
 				0.25,
 			),
 		);
-		put(CORNER - 0.005, body, eye);
+		// What the place sells, as a text set along a curve under the fish's belly (not its tail).
+		const arc = curves(
+			"Fish words' line",
+			[
+				[
+					fish(-0.04, -0.5),
+					fish(0.18, -0.61),
+					fish(0.42, -0.65),
+					fish(0.66, -0.61),
+					fish(0.88, -0.5),
+				],
+			],
+			{ stroke: stroke(withAlpha(PINK, 0.25), 1, { widthProfile: profile("taperBoth") }) },
+		);
+		const words = textOnLine(arc, {
+			content: "GRILLED EEL",
+			fontId: "grotesk",
+			size: 10,
+			letterSpacing: 0.3,
+			fill: solid(mixColors(CYAN, "#ffffff", 0.6)),
+			look: { glow: glow(CYAN, 6, 1.8) },
+		});
+		words.name = "Fish words";
+		tracks.push(flicker(words, [[5.2, 0.06]], 0.3));
+		put(CORNER - 0.005, body, eye, arc, words);
 		bloom("Fish", CORNER - 0.005, fish(0.5, 0), 130, 80, PINK, 0.26, [
 			[3.05, 0.05],
 			[3.16, 0.04],
@@ -1384,7 +1416,8 @@ export const createStreetDoc = (): TDoc => {
 			"Steam in the stall",
 			[wisp(-2.6, 1.32, 1.95, 0.1), wisp(-2.45, 1.32, 2.0, -0.06), wisp(-2.1, 1.22, 1.85, 0.08)],
 			{
-				stroke: stroke("#fff6e0", 5, {
+				stroke: stroke("#fff6e0", 7, {
+					widthProfile: profile("taperBoth"),
 					paint: {
 						kind: "linear",
 						stops: [
@@ -1837,6 +1870,11 @@ export const createStreetDoc = (): TDoc => {
 	walker("Someone far off", -1.4, 6.8, "#ff3d9a66", "#1a1c2ee6", "#ff3d9a66", 1.7);
 	walker("Someone further", 0.2, 9.5, "#22e0ff55", "#1a1c2ee6", "#22e0ff55", 1.7);
 
+	// Someone crossing far down the street, from behind one wall to behind the other: their
+	// group is moved by keyframes, set once the groups are made.
+	const CROSSING = 5.6;
+	walker("Passer-by", LEFT_WALL - 0.7, CROSSING, "#22e0ff88", "#ffb020cc", "#ffe9c4aa", 1.72);
+
 	// A taxi waiting a way down, its tail lights smeared along the wet road.
 	{
 		const depth = 6.2;
@@ -1913,7 +1951,7 @@ export const createStreetDoc = (): TDoc => {
 				{ stroke: stroke("#ffb15c88", 1.2) },
 			),
 			curves("Cat's tail", [[cat(0.1, 0.03), cat(0.22, 0.02), cat(0.3, 0.1), cat(0.27, 0.22)]], {
-				stroke: stroke(INK, 5),
+				stroke: stroke(INK, 6.5, { cap: "round", widthProfile: profile("taperEnd") }),
 				origin: cat(0.1, 0.03),
 				effects: [effect("sway", { amount: 9, cycleCount: 3 })],
 			}),
@@ -2075,7 +2113,10 @@ export const createStreetDoc = (): TDoc => {
 		put(
 			0.85,
 			curves("Steam from the grating", [plume(-0.1, -0.5), plume(0.02, 0.2), plume(0.14, 0.7)], {
-				stroke: stroke("#ffffff", 14, {
+				// Thin where it leaves the grating, spreading as it rises.
+				stroke: stroke("#ffffff", 22, {
+					cap: "round",
+					widthProfile: profile("taperStart"),
 					paint: {
 						kind: "linear",
 						stops: [
@@ -2222,6 +2263,20 @@ export const createStreetDoc = (): TDoc => {
 			}
 		}
 		from = to;
+	}
+	const passer = scene.find((entry) => entry.shape.name === "Passer-by")?.shape;
+	if (passer?.groupId) {
+		// Across in most of the loop, then out of sight until it starts over.
+		const reach = (RIGHT_WALL + 0.7 - (LEFT_WALL - 0.7)) * metreAt(CROSSING);
+		tracks.push({
+			id: newId(),
+			shapeId: passer.groupId,
+			property: "x",
+			keys: [
+				{ id: newId(), time: 0, value: 0, ease: "linear" },
+				{ id: newId(), time: DURATION * 0.85, value: Math.round(reach), ease: "hold" },
+			],
+		});
 	}
 	return newDoc({
 		name: "Neon Street",

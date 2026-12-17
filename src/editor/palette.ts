@@ -1,3 +1,4 @@
+import { searchTextOf } from "#/doc/search";
 import { STARTERS } from "#/doc/starters";
 
 import { selectSame } from "./commands";
@@ -86,7 +87,7 @@ export const paletteCommands = (query: string): (ICommand & { id: string })[] =>
 		return commands;
 	}
 	const layers = editor()
-		.doc.shapes.filter((shape) => matches(shape.name, words))
+		.doc.shapes.filter((shape) => matches(searchTextOf(shape), words))
 		.reverse()
 		.slice(0, LAYER_LIMIT)
 		.map((shape) => ({

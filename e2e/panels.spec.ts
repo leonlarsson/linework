@@ -58,6 +58,20 @@ test("panels resize by their edges and remember it", async ({ page }) => {
 	await expect(page.getByLabel("Search layers")).toBeVisible();
 });
 
+test("a text is found by the words it says", async ({ page }) => {
+	await openEditor(page, "/template/neon-street");
+	const total = await read(page, (s) => s.doc.shapes.length);
+	await page.keyboard.press("Control+f");
+	await page.keyboard.type("grilled");
+	await expect(page.getByText(`1 of ${total}`)).toBeVisible();
+	await expect(page.locator("[data-layer-row]").filter({ hasText: "Fish words" })).toBeVisible();
+	// The command palette finds it the same way.
+	await page.getByLabel("Search layers").blur();
+	await page.keyboard.press("Control+k");
+	await page.keyboard.type("grilled eel");
+	await expect(page.getByRole("option", { name: /Fish words/ })).toBeVisible();
+});
+
 test("the layers are searched by name", async ({ page }) => {
 	await openEditor(page, "/template/neon-street");
 	const total = await read(page, (s) => s.doc.shapes.length);
@@ -281,7 +295,7 @@ test("coming back shows the document that was open, and never another one first"
 				.__seen,
 	);
 	expect(seen.names).toEqual(["Mine"]);
-	expect(seen.layerCounts).toEqual(["Layers401"]);
+	expect(seen.layerCounts).toEqual(["Layers406"]);
 	// The artboard is where it stays from the first frame the canvas exists: no jump.
 	expect(seen.views).toHaveLength(1);
 	await expect(page.getByRole("dialog")).toHaveCount(0);

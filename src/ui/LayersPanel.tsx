@@ -5,6 +5,7 @@ import { membersOf, pathOfGroup } from "#/doc/groups";
 import { mainColorOf } from "#/doc/paint";
 import { isShapeAnimated } from "#/doc/pose";
 import type { TGroup, TShape } from "#/doc/schema";
+import { searchTextOf } from "#/doc/search";
 import {
 	arrange,
 	deleteSelection,
@@ -322,8 +323,8 @@ type TLayerRow =
 
 /**
  * The list's rows, the top one first: a row for each group over the rows of what's in it,
- * which are left out while it's folded. A search keeps the shapes whose own name has every
- * word, and everything in a group whose name does, with groups open.
+ * which are left out while it's folded. A search keeps the shapes whose own name (or, for a
+ * text, its words) has every word, and everything in a group whose name does, with groups open.
  */
 const layerRows = (
 	shapes: TShape[],
@@ -367,7 +368,7 @@ const layerRows = (
 	for (let at = shapes.length - 1; at >= 0; at -= 1) {
 		const shape = shapes[at];
 		const path = pathOf(shape.groupId);
-		if (words.length > 0 && !has(shape.name) && !path.some((group) => has(group.name))) {
+		if (words.length > 0 && !has(searchTextOf(shape)) && !path.some((group) => has(group.name))) {
 			continue;
 		}
 		// The groups this shape is in that the one above it wasn't get their rows first.

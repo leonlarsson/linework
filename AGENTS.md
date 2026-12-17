@@ -111,7 +111,7 @@ Dependencies point downward: `ui` → `render` → `editor` → `doc` → `lib`.
 
 **Add a menu command:** a function in `editor/commands.ts` that works on the store, a line in the menu it belongs to (`ui/AppMenuBar.tsx`), and its key in `editor/useShortcuts.ts` if it has one. A command that can't apply right now is shown disabled.
 
-**The command palette (`editor/palette.ts`, `ui/Commands.tsx`):** Ctrl+K lists every shortcut in `useShortcuts.ts` (they are one list, `shortcuts()`, read by both the keys and the palette), the commands without a key listed in `palette.ts`, and the layers whose names match. A new shortcut shows up there by itself; a command with no key is added to `withoutKeys()`.
+**The command palette (`editor/palette.ts`, `ui/Commands.tsx`):** Ctrl+K lists every shortcut in `useShortcuts.ts` (they are one list, `shortcuts()`, read by both the keys and the palette), the commands without a key listed in `palette.ts`, and the layers whose names match (a text is also found by its words: `searchTextOf()` in `doc/search.ts`, which the layers panel's search uses too). A new shortcut shows up there by itself; a command with no key is added to `withoutKeys()`.
 
 **Preferences (`ui/PreferencesDialog.tsx`, Edit → Preferences):** every preference is listed there too, on a page, in a group, with keywords for its search, in the kit's `SettingsDialog`; their defaults are `DEFAULT_PREFERENCES` in the store, which the resets put back. A new preference gets a default there and a row in the dialog (and its page's key list, so the page's reset covers it).
 
