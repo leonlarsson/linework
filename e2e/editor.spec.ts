@@ -979,6 +979,21 @@ test("text wraps in a box, follows a line, and keeps a font from a file across a
 	expect(kept.lineId).toBeNull();
 	expect(kept.y).toBeCloseTo(moved.y, 3);
 	await page.keyboard.press("Control+z");
+	// A document from before texts kept where their letters stand on the line: opening it
+	// lays the text out again, with nothing to undo.
+	await act(page, (s) => {
+		const old = structuredClone(s.doc);
+		const onPath = old.shapes[0].text?.onPath;
+		if (onPath) {
+			onPath.letters = [];
+			onPath.width = 0;
+		}
+		s.openDoc(old);
+	});
+	await expect
+		.poll(() => read(page, (s) => s.doc.shapes[0].text?.onPath?.letters.length ?? 0))
+		.toBeGreaterThan(0);
+	expect(await read(page, (s) => s.past.length)).toBe(0);
 
 	// After a reload the font is still a choice, and the text is retyped in it.
 	await page.waitForTimeout(800);

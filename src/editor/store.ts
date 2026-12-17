@@ -217,6 +217,11 @@ export interface IEditorState {
 	endCoalescing: () => void;
 	undo: () => void;
 	redo: () => void;
+	/**
+	 * Changes the document as part of the step it's already at: no undo step of its own. For
+	 * finishing an edit that had to wait (a font still on its way), never for an edit itself.
+	 */
+	amendDoc: (recipe: (doc: Draft<TDoc>) => void) => void;
 	/** Opens another document, forgetting the history. */
 	openDoc: (doc: TDoc) => void;
 
@@ -253,7 +258,13 @@ export interface IEditorState {
  */
 const following = keepOnHotReload("doc-following", () => ({
 	follow: (_before: TDoc, next: TDoc): TDoc => next,
+	opened: (_doc: TDoc) => {},
 }));
+
+/** What's told of every document as it's opened (text brings older documents up to date). */
+export const setDocOpened = (opened: (doc: TDoc) => void) => {
+	following.opened = opened;
+};
 
 export const setDocFollower = (follow: (before: TDoc, next: TDoc) => TDoc) => {
 	following.follow = follow;
@@ -394,7 +405,9 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				selectedKeyIds: [],
 			});
 		},
-		openDoc: (doc) =>
+		amendDoc: (recipe) => set({ doc: produce(get().doc, recipe) }),
+
+		openDoc: (doc) => {
 			set({
 				doc,
 				past: [],
@@ -405,7 +418,9 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				time: 0,
 				isPlaying: false,
 				soloIds: null,
-			}),
+			});
+			following.opened(doc);
+		},
 
 		enterGroup: (enteredGroupId) => set({ enteredGroupId }),
 		soloIds: null,

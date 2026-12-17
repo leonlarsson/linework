@@ -365,3 +365,44 @@ test("the timeline lists the selected shapes, folds their tracks and searches th
 	await timeline.getByRole("textbox", { name: "Search tracks" }).fill("nothing like this");
 	await expect(timeline.getByText(/No tracks match/)).toBeVisible();
 });
+
+test("keyframes of a move pasted onto another shape start from where that shape is", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) => {
+		const [first, second] = s.doc.shapes;
+		s.commit((doc) => {
+			doc.animation.tracks = [
+				{
+					id: "move",
+					shapeId: first.id,
+					property: "x",
+					keys: [
+						{ id: "k1", time: 0, value: first.transform.x, ease: "linear" },
+						{ id: "k2", time: 1, value: first.transform.x + 80, ease: "linear" },
+					],
+				},
+			];
+			doc.shapes[1].transform.x = 300;
+		});
+		s.select({ ...s.selection, shapeIds: [first.id] });
+		s.setSelectedKeyIds(["k1", "k2"]);
+		s.setTime(0);
+		return second.id;
+	});
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+c");
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[1].id] }));
+	await page.keyboard.press("Control+v");
+	const pasted = () =>
+		read(page, (s) =>
+			s.doc.animation.tracks
+				.find((track) => track.shapeId === s.doc.shapes[1].id && track.property === "x")
+				?.keys.map((key) => [key.time, key.value]),
+		);
+	await expect.poll(pasted).toEqual([
+		[0, 300],
+		[1, 380],
+	]);
+});

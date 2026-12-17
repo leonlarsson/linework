@@ -1883,7 +1883,7 @@ export const copySelectedKeys = () => {
 /**
  * Pastes the copied keyframes with the first at the playhead: onto the shapes they came from,
  * or, with other shapes selected, onto each of those (what one shape's keyframes can give
- * another: everything but its points and surfaces).
+ * another: everything but its points and surfaces; a move starts from where each shape is).
  */
 export const pasteKeys = () => {
 	const state = editor();
@@ -1920,11 +1920,36 @@ export const pasteKeys = () => {
 			}
 			return;
 		}
+		// A move is pasted as a move from where each shape is now, not to where the first was.
+		const from = (keyClipboard ?? []).filter((one) => one.shapeId === sources[0]);
+		const firstOf = (property: string) =>
+			from
+				.filter((one) => one.property === property)
+				.reduce<(typeof from)[number] | null>(
+					(first, one) => (first === null || one.after < first.after ? one : first),
+					null,
+				);
 		for (const shapeId of selected) {
-			for (const one of keyClipboard ?? []) {
-				if (one.shapeId === sources[0] && !isOutlineProperty(one.property)) {
-					place(shapeId, one);
+			const shape = state.doc.shapes.find((candidate) => candidate.id === shapeId);
+			const shifts = new Map<string, number>();
+			for (const property of ["x", "y"]) {
+				const first = firstOf(property);
+				const now = shape ? valueAt(state.doc, shape, property, state.time) : null;
+				if (first && typeof first.key.value === "number" && typeof now === "number") {
+					shifts.set(property, now - first.key.value);
 				}
+			}
+			for (const one of from) {
+				if (isOutlineProperty(one.property)) {
+					continue;
+				}
+				const shift = shifts.get(one.property);
+				place(
+					shapeId,
+					shift !== undefined && typeof one.key.value === "number"
+						? { ...one, key: { ...one.key, value: one.key.value + shift } }
+						: one,
+				);
 			}
 		}
 	});

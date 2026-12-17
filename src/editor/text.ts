@@ -17,7 +17,14 @@ import { keepOnHotReload } from "#/lib/hot";
 import type { TVec } from "#/lib/math";
 
 import { keepFont, keptFont, keptFontNames } from "./fontStore";
-import { editor, NO_SELECTION, selectedShapes, setDocFollower, shapeById } from "./store";
+import {
+	editor,
+	NO_SELECTION,
+	selectedShapes,
+	setDocFollower,
+	setDocOpened,
+	shapeById,
+} from "./store";
 import { notify } from "./toasts";
 import { textSpot } from "./tools/text";
 
@@ -504,6 +511,41 @@ export const textAndLineOf = (shapes: TShape[]) => {
 };
 
 /**
+ * Draws a text's letters again as the document has it now, as part of the step the document
+ * is at (no undo step of its own): for a text whose font wasn't read when it had to be laid.
+ */
+const outlineAgain = (shapeId: string, font: Font) => {
+	editor().amendDoc((doc) => {
+		const shape = doc.shapes.find((candidate) => candidate.id === shapeId);
+		if (!shape?.text) {
+			return;
+		}
+		const laid = outlineOf(font, shape.text);
+		shape.text = laid.text;
+		shape.points = laid.points;
+		shape.edges = laid.edges;
+		shape.surfaces = laid.surfaces;
+	});
+};
+
+/**
+ * A text set along a line before it kept where each letter stands on it can't ride the line
+ * as it moves in playback: such texts are laid out again when their document is opened.
+ */
+const bringTextsUpToDate = (doc: TDoc) => {
+	for (const shape of doc.shapes) {
+		const onPath = shape.text?.onPath;
+		if (shape.text && onPath && onPath.letters.length === 0 && shape.points.length > 0) {
+			void loadFont(shape.text.fontId).then(
+				(font) => outlineAgain(shape.id, font),
+				// A font that can't be read leaves the text as it is.
+				() => {},
+			);
+		}
+	}
+};
+
+/**
  * Keeps every text that follows a line on that line: after a change to the line (its points,
  * its place, its turn or size) or to the text's own place, the text is laid along the line as
  * it is now. A text whose line is gone keeps the line as it last was.
@@ -580,7 +622,7 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 		if (!font) {
 			// Its font isn't read yet: the letters are set again as soon as it is.
 			changes.set(shape.id, placed);
-			void loadFont(text.fontId).then(() => changeText(shape.id, {}));
+			void loadFont(text.fontId).then((loaded) => outlineAgain(shape.id, loaded));
 			continue;
 		}
 		const laid = outlineOf(font, text);
@@ -598,6 +640,7 @@ const textsOnTheirLines = (before: TDoc, next: TDoc): TDoc => {
 };
 
 setDocFollower(textsOnTheirLines);
+setDocOpened(bringTextsUpToDate);
 
 /**
  * Sets the selected text along the selected line. The line stays a shape of its own, to
