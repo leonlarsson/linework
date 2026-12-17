@@ -591,3 +591,24 @@ test("the timeline draws only the shapes in view", async ({ page }) => {
 	await expect(timeline.getByRole("button", { name: "Ring" })).toBeVisible();
 	expect(await lanes.count()).toBeLessThan(40);
 });
+
+test("pointing at a layer outlines it on the canvas", async ({ page }) => {
+	await openEditor(page, "/template/neon-street");
+	await page.keyboard.press("Control+f");
+	await page.keyboard.type("karaoke frame");
+	// The artwork and what's drawn over it are two canvases: look at both.
+	const canvas = page.locator("canvas").first().locator("..");
+	// The pointer somewhere that outlines nothing, and the picture as it is then.
+	await page.mouse.move(5, 5);
+	await page.waitForTimeout(200);
+	const plain = (await canvas.screenshot()).toString("base64");
+	const row = page.locator("[data-layer-row]").filter({ hasText: "Karaoke frame" });
+	await row.hover();
+	await page.waitForTimeout(200);
+	const pointed = (await canvas.screenshot()).toString("base64");
+	expect(pointed).not.toBe(plain);
+	// Off the list again, the outline goes.
+	await page.mouse.move(5, 5);
+	await page.waitForTimeout(200);
+	expect((await canvas.screenshot()).toString("base64")).toBe(plain);
+});

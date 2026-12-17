@@ -507,6 +507,17 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 		}
 	}
 
+	// What's pointed at in the layers list: the same outline, on every shape of a group's row.
+	for (const id of overlay.pointedIds) {
+		const pointed = scene.byId.get(id);
+		if (pointed && !state.selection.shapeIds.includes(id)) {
+			edgePath(ctx, state, pointed, undefined, true);
+			ctx.strokeStyle = withAlpha(tokens.accent, 0.6);
+			ctx.lineWidth = 1.5;
+			ctx.stroke();
+		}
+	}
+
 	if (state.selection.editingId) {
 		drawEditing(ctx, state, overlay);
 	} else {

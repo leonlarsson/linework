@@ -59,6 +59,8 @@ export interface IToolOverlay {
 	handles: [TVec, TVec][];
 	/** A point, an edge or a surface the pointer is over, to light up. */
 	hover: { shapeId: string; pointId?: string; edgeId?: string; surfaceKey?: string } | null;
+	/** Shapes pointed at somewhere other than the canvas (a row of the layers list), to outline. */
+	pointedIds: string[];
 	/** A cursor for the moment, over the tool's own: a resize arrow over a handle. */
 	cursor: string | null;
 }

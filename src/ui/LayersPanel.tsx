@@ -21,6 +21,7 @@ import {
 	setShapeLocked,
 } from "#/editor/commands";
 import { enteredGroupOf, NO_SELECTION, useEditor } from "#/editor/store";
+import { setOverlay } from "#/editor/toolOverlay";
 import { zoomToSelection } from "#/editor/view";
 
 import { Icon, IconButton, InlineText, SearchField } from "./kit";
@@ -99,6 +100,8 @@ const GroupRow = ({
 			data-partly-selected={(!isSelected && isPartlySelected) || undefined}
 			data-hidden={areHidden || undefined}
 			data-drop={dropSide ?? undefined}
+			onPointerEnter={() => setOverlay({ pointedIds: members.map((shape) => shape.id) })}
+			onPointerLeave={() => setOverlay({ pointedIds: [] })}
 			draggable={!isRenaming}
 			onDragStart={(event) => {
 				event.dataTransfer.setData("text/plain", `group:${group.id}`);
@@ -220,6 +223,8 @@ const LayerRow = ({
 			data-selected={isSelected || undefined}
 			data-hidden={shape.isHidden || undefined}
 			data-drop={dropSide ?? undefined}
+			onPointerEnter={() => setOverlay({ pointedIds: [shape.id] })}
+			onPointerLeave={() => setOverlay({ pointedIds: [] })}
 			draggable={!isRenaming}
 			onDragStart={(event) => {
 				event.dataTransfer.setData("text/plain", `shape:${shape.id}`);
@@ -618,6 +623,8 @@ export const LayersPanel = () => {
 				<div
 					ref={list}
 					className={styles.list}
+					// A row scrolled out from under the pointer never hears it leave.
+					onPointerLeave={() => setOverlay({ pointedIds: [] })}
 					onScroll={(event) => {
 						const top = event.currentTarget.scrollTop;
 						setScroll((known) => (known.top === top ? known : { ...known, top }));

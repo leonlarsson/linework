@@ -12,6 +12,7 @@ const emptyOverlay = (): IToolOverlay => ({
 	snap: null,
 	handles: [],
 	hover: null,
+	pointedIds: [],
 	cursor: null,
 });
 
@@ -41,6 +42,7 @@ export const clearOverlay = () => {
 	shared.overlay = {
 		...emptyOverlay(),
 		hover: shared.overlay.hover,
+		pointedIds: shared.overlay.pointedIds,
 		cursor: shared.overlay.cursor,
 	};
 	requestRedraw();
