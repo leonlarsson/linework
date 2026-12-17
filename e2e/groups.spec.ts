@@ -277,3 +277,125 @@ test("a clipping mask hides what's outside the bottom shape, and groups go insid
 	expect(await read(page, (s) => s.doc.groups.some((group) => group.isClipped))).toBe(false);
 	expect(await read(page, (s) => s.doc.groups.length)).toBe(4);
 });
+
+test("a double click steps into a group, where only its shapes are picked and new ones join it", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+			doc.animation.tracks = [];
+		}),
+	);
+	const draw = async (key: string, x: number, y: number) => {
+		await page.keyboard.press(key);
+		const from = await onCanvas(page, [x, y]);
+		const to = await onCanvas(page, [x + 80, y + 80]);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 4 });
+		await page.mouse.up();
+	};
+	await draw("r", 60, 60);
+	await draw("o", 160, 60);
+	await draw("r", 60, 200);
+	await draw("o", 300, 300);
+	await page.keyboard.press("v");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes.forEach((shape, at) => {
+				shape.name = ["A", "B", "C", "D"][at];
+				shape.fill = { kind: "solid", color: "#ff5577" };
+			});
+		}),
+	);
+	const pick = (count: number) =>
+		act(
+			page,
+			(s, count) =>
+				s.select({
+					shapeIds: s.doc.shapes.slice(0, count).map((shape) => shape.id),
+					editingId: null,
+					pointIds: [],
+					edgeIds: [],
+					surfaceKeys: [],
+				}),
+			count,
+		);
+	// A and B in a group, that group and C in another; D is loose.
+	await pick(2);
+	await page.keyboard.press("Control+g");
+	await pick(3);
+	await page.keyboard.press("Control+g");
+	await page.keyboard.press("Escape");
+	const now = () =>
+		read(page, (s) => ({
+			inside: s.doc.groups.find((group) => group.id === s.enteredGroupId)?.name ?? null,
+			selected: s.selection.shapeIds
+				.map((id) => s.doc.shapes.find((shape) => shape.id === id)?.name)
+				.sort(),
+			isEditing: s.selection.editingId !== null,
+		}));
+	const a = await onCanvas(page, [100, 100]);
+	const c = await onCanvas(page, [100, 240]);
+	const d = await onCanvas(page, [340, 340]);
+	const nothing = await onCanvas(page, [450, 60]);
+
+	// A click takes the outer group; a double click steps into it and takes the inner one.
+	await page.mouse.click(a.x, a.y);
+	expect(await now()).toEqual({ inside: null, selected: ["A", "B", "C"], isEditing: false });
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(a.x, a.y);
+	expect(await now()).toEqual({ inside: "Group 2", selected: ["A", "B"], isEditing: false });
+	await expect(page.getByRole("button", { name: "Exit group" })).toBeVisible();
+
+	// What's outside can't be picked from in here; what's inside is picked by itself.
+	await page.waitForTimeout(700);
+	await page.mouse.click(d.x, d.y);
+	expect(await now()).toEqual({ inside: "Group 2", selected: [], isEditing: false });
+	await page.waitForTimeout(700);
+	await page.mouse.click(c.x, c.y);
+	expect(await now()).toEqual({ inside: "Group 2", selected: ["C"], isEditing: false });
+
+	// One more double click goes into the inner group, and another into the shape's points.
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(a.x, a.y);
+	expect(await now()).toEqual({ inside: "Group 1", selected: ["A"], isEditing: false });
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(a.x, a.y);
+	expect(await now()).toEqual({ inside: "Group 1", selected: ["A"], isEditing: true });
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Escape");
+
+	// A shape drawn in here is in this group.
+	await draw("r", 380, 100);
+	await page.keyboard.press("v");
+	expect(
+		await read(page, (s) => {
+			const made = s.doc.shapes.find((shape) => shape.name === "Rectangle");
+			return s.doc.groups.find((group) => group.id === made?.groupId)?.name;
+		}),
+	).toBe("Group 1");
+
+	// Escape: the selection, then one group out at a time, leaving the group just left selected.
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Escape");
+	expect(await now()).toEqual({
+		inside: "Group 2",
+		selected: ["A", "B", "Rectangle"],
+		isEditing: false,
+	});
+	// A double click on nothing steps out too.
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(nothing.x, nothing.y);
+	expect((await now()).inside).toBeNull();
+
+	// Picking a layer outside the group steps out of it.
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(a.x, a.y);
+	expect((await now()).inside).toBe("Group 2");
+	await page.getByRole("button", { name: "D", exact: true }).click();
+	expect(await now()).toEqual({ inside: null, selected: ["D"], isEditing: false });
+});

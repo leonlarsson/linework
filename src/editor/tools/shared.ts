@@ -1,12 +1,14 @@
 import type { Draft } from "immer";
 
 import { type IPosedShape, sceneOf } from "#/doc/displayList";
+import { unitOf } from "#/doc/groups";
 import { newShape } from "#/doc/makers";
 import type { TShape } from "#/doc/schema";
 import { carryOverSurfaces } from "#/doc/topology";
 import { applyMatrix, type TVec } from "#/lib/math";
 
-import { editor, NO_SELECTION, shapeById } from "../store";
+import { shapesAt } from "../hitTest";
+import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 
 /** The document as it looks at the playhead. */
 export const sceneNow = () => {
@@ -16,6 +18,19 @@ export const sceneNow = () => {
 
 export const posedNow = (shapeId: string | null): IPosedShape | null =>
 	shapeId === null ? null : (sceneNow().byId.get(shapeId) ?? null);
+
+/**
+ * The shapes under a spot that can be picked, topmost first: all of them at the top of the
+ * document, only those in the group being worked inside otherwise.
+ */
+export const pickableAt = (at: TVec, reach = pickReach()): IPosedShape[] => {
+	const state = editor();
+	const inside = enteredGroupOf(state);
+	const under = shapesAt(sceneNow(), at, reach);
+	return inside === null
+		? under
+		: under.filter((posed) => unitOf(state.doc, posed.base, inside) !== null);
+};
 
 /** How near the pointer must be to something to pick it, in document units. */
 export const pickReach = () => 6 / editor().view.zoom;

@@ -48,3 +48,18 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* The group being worked inside: its name, said once, at the start of the bar. */
+.inside {
+	flex: none;
+	max-width: 220px;
+	overflow: hidden;
+	color: var(--text);
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.inside > .hint {
+	font-weight: 400;
+}

@@ -35,7 +35,6 @@ Planned work that has been discussed but not built yet, roughly in order within 
 On a par with the professional drawing and motion tools. Reaching what's under another shape is done: Alt+click goes one deeper each time, `[` and `]` step down and up through what's under the pointer, the right-click menu lists it by name, and the shape a click would take is outlined under the pointer.
 
 - [ ] **Outline a shape from the right-click list** while its name is under the pointer, before picking it.
-- [ ] **Work inside a group only.** Double-click a group to step in: everything else dims and can't be picked until you step out.
 - [ ] **An outline view.** Fills off, every path a thin line, so anything can be clicked by its edge whatever covered it.
 - [ ] **Lock and hide by key**, for the selection and for everything but the selection, with one key each to unlock all and show all.
 - [ ] **Solo.** Show only the selected shapes, and switch back.

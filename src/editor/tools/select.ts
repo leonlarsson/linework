@@ -1,4 +1,4 @@
-import { groupsForCopies, membersOf, topGroupIdOf } from "#/doc/groups";
+import { groupsForCopies, unitOf } from "#/doc/groups";
 import { copyOfShape } from "#/doc/operations";
 import {
 	boundsOverlap,
@@ -12,13 +12,13 @@ import {
 } from "#/lib/math";
 
 import { valueAt, writeAnimated } from "../animate";
-import { selectUnderPointer } from "../commands";
+import { exitGroup, selectUnderPointer } from "../commands";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
-import { boundsOfShape, shapeAt, shapesAt } from "../hitTest";
-import { editor, NO_SELECTION, shapeById } from "../store";
+import { boundsOfShape } from "../hitTest";
+import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
 
-import { pickReach, sceneNow } from "./shared";
+import { pickableAt, sceneNow } from "./shared";
 import { editText } from "./text";
 import type { IPointer, ITool } from "./types";
 
@@ -144,8 +144,15 @@ const onDown = (pointer: IPointer) => {
 		return;
 	}
 
-	const hit = shapeAt(sceneNow(), pointer.doc, pickReach());
+	const inside = enteredGroupOf(state);
+	const [hit] = pickableAt(pointer.doc);
 	if (!hit) {
+		if (pointer.clickCount >= 2 && inside !== null) {
+			// Double click outside the group being worked in: one step back out.
+			exitGroup();
+			drag = null;
+			return;
+		}
 		if (!pointer.shift) {
 			state.select(NO_SELECTION);
 		}
@@ -158,6 +165,16 @@ const onDown = (pointer: IPointer) => {
 		return;
 	}
 	const id = hit.base.id;
+	// What a click takes: the group one step in around the shape, or the shape; with Ctrl, the shape.
+	const unit = unitOf(state.doc, hit.base, inside) ?? { groupId: null, shapeIds: [id] };
+	if (pointer.clickCount >= 2 && !pointer.alt && unit.groupId !== null) {
+		// Double click on a group: into it, with what's under the pointer in there selected.
+		state.enterGroup(unit.groupId);
+		const within = unitOf(state.doc, hit.base, unit.groupId);
+		state.select({ ...NO_SELECTION, shapeIds: within?.shapeIds ?? [id] });
+		drag = null;
+		return;
+	}
 	if (pointer.clickCount >= 2 && !pointer.alt && hit.base.text) {
 		// Double click on text: its words, not its points.
 		drag = null;
@@ -174,9 +191,7 @@ const onDown = (pointer: IPointer) => {
 	}
 	const isSelected = state.selection.shapeIds.includes(id);
 	if (pointer.shift) {
-		const topGroupId = pointer.mod ? null : topGroupIdOf(state.doc, hit.base);
-		const group =
-			topGroupId !== null ? membersOf(state.doc, topGroupId).map((shape) => shape.id) : [id];
+		const group = pointer.mod ? [id] : unit.shapeIds;
 		state.select({
 			...NO_SELECTION,
 			shapeIds: isSelected
@@ -186,17 +201,12 @@ const onDown = (pointer: IPointer) => {
 		drag = null;
 		return;
 	}
-	// A click on a shape in a group takes the outermost group; with Ctrl, only the shape.
-	const ofGroupId = pointer.mod ? null : topGroupIdOf(state.doc, hit.base);
-	const together =
-		ofGroupId !== null ? membersOf(state.doc, ofGroupId).map((shape) => shape.id) : [id];
+	const together = pointer.mod ? [id] : unit.shapeIds;
 	// With Alt, a selected shape under the pointer stays selected though another covers it.
 	const keeps =
 		isSelected ||
 		(pointer.alt &&
-			shapesAt(sceneNow(), pointer.doc, pickReach()).some((posed) =>
-				state.selection.shapeIds.includes(posed.base.id),
-			));
+			pickableAt(pointer.doc).some((posed) => state.selection.shapeIds.includes(posed.base.id)));
 	if (!keeps) {
 		state.select({ ...NO_SELECTION, shapeIds: together });
 	}
@@ -230,7 +240,7 @@ const copyToMove = () => {
 const hover = (pointer: IPointer) => {
 	const handle = handleAt(pointer);
 	const cursor = handle === "turn" ? "grab" : handle ? HANDLE_CURSORS[handle] : null;
-	const hit = handle ? null : shapeAt(sceneNow(), pointer.doc, pickReach());
+	const hit = handle ? null : (pickableAt(pointer.doc)[0] ?? null);
 	const overlay = toolOverlay();
 	const hoverId = hit ? hit.base.id : null;
 	const before = overlay.hover && "shapeId" in overlay.hover ? overlay.hover.shapeId : null;
@@ -358,15 +368,17 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 				maxY: Math.max(drag.from[1], pointer.doc[1]),
 			};
 			setOverlay({ box, isSelectionBox: true });
-			const inside = sceneNow()
+			const entered = enteredGroupOf(state);
+			const boxed = sceneNow()
 				.shapes.filter(
 					(posed) =>
 						!posed.base.isHidden &&
 						!posed.base.isLocked &&
+						(entered === null || unitOf(state.doc, posed.base, entered) !== null) &&
 						boundsOverlap(boundsOfShape(posed), box),
 				)
 				.map((posed) => posed.base.id);
-			state.select({ ...NO_SELECTION, shapeIds: [...new Set([...drag.before, ...inside])] });
+			state.select({ ...NO_SELECTION, shapeIds: [...new Set([...drag.before, ...boxed])] });
 			break;
 		}
 	}
@@ -390,7 +402,7 @@ export const selectTool: ITool = {
 	id: "select",
 	name: "Select",
 	key: "V",
-	hint: "Click: select · Drag: move · Shift+click: add · Alt+drag: duplicate · Alt+click: select underneath · Double-click: edit points",
+	hint: "Click: select · Drag: move · Shift+click: add · Alt+drag: duplicate · Alt+click: select underneath · Double-click: edit points, or step into a group",
 	cursor: "default",
 	onDown,
 	onMove,

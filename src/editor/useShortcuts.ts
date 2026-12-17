@@ -12,6 +12,7 @@ import {
 	deselectAll,
 	dissolveSelection,
 	duplicateSelection,
+	exitGroup,
 	groupSelection,
 	invertSelection,
 	joinShapes,
@@ -148,7 +149,8 @@ const shortcuts = (): IShortcut[] => [
 			} else if (!toolOf(state.tool).onCancel?.()) {
 				if (state.selectedKeyIds.length > 0) {
 					state.setSelectedKeyIds([]);
-				} else {
+				} else if (state.selection.shapeIds.length > 0 || !exitGroup()) {
+					// The selection first; with nothing selected, out of the group being worked in.
 					deselect();
 				}
 			}

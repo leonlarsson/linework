@@ -53,6 +53,7 @@ import {
 	LinkOff,
 	Lock,
 	LockOpen,
+	LogOut,
 	type LucideIcon,
 	Magnet,
 	Maximize2,
@@ -134,6 +135,7 @@ const ICONS = {
 	hand: Hand,
 	zoom: Search,
 	// History and playback.
+	logOut: LogOut,
 	undo: Undo2,
 	redo: Redo2,
 	play: Play,

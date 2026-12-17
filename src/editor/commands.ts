@@ -5,10 +5,12 @@ import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
 import {
 	groupIdsUnder,
+	groupOf,
 	groupsForCopies,
 	membersOf,
 	nextGroupName,
 	pathOfGroup,
+	unitOf,
 } from "#/doc/groups";
 import { newId } from "#/doc/ids";
 import { makeGroup } from "#/doc/makers";
@@ -45,7 +47,14 @@ import { centerOf, isEmptyBounds, scaleOf } from "#/lib/math";
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
 import { pointerOnCanvas } from "./pointer";
-import { editedShape, editor, NO_SELECTION, selectedShapes, shapeById } from "./store";
+import {
+	editedShape,
+	editor,
+	enteredGroupOf,
+	NO_SELECTION,
+	selectedShapes,
+	shapeById,
+} from "./store";
 import { notify } from "./toasts";
 import { pointsOfSelection } from "./tools/edit";
 import { editShape, pickReach } from "./tools/shared";
@@ -1202,7 +1211,12 @@ export const renameShape = (shapeId: string, name: string) =>
 export const shapesUnderPointer = () => {
 	const { doc, time } = editor();
 	const at = pointerOnCanvas.doc;
-	return at ? shapesAt(sceneOf(doc, time), at, pickReach()).map((posed) => posed.base) : [];
+	const inside = enteredGroupOf(editor());
+	return at
+		? shapesAt(sceneOf(doc, time), at, pickReach())
+				.map((posed) => posed.base)
+				.filter((shape) => inside === null || unitOf(doc, shape, inside) !== null)
+		: [];
 };
 
 /**
@@ -1225,6 +1239,49 @@ export const selectUnderPointer = (step: 1 | -1) => {
 };
 
 // ---------------------------------------------------------------- groups
+
+/**
+ * Steps out of the group being worked inside, to the group around it or to the whole
+ * document, leaving the group that was left selected. False when not inside one.
+ */
+export const exitGroup = () => {
+	const state = editor();
+	const inside = enteredGroupOf(state);
+	if (inside === null) {
+		return false;
+	}
+	const parentId = groupOf(state.doc, { groupId: inside })?.parentId ?? null;
+	state.enterGroup(parentId);
+	state.select({
+		...NO_SELECTION,
+		shapeIds: membersOf(state.doc, inside).map((shape) => shape.id),
+	});
+	if (state.tool === "edit") {
+		state.setTool("select");
+	}
+	return true;
+};
+
+/** The group the selection is (part of) one step in from where work is now; null when it's loose shapes. */
+export const groupToEnter = (
+	state: Pick<ReturnType<typeof editor>, "doc" | "selection" | "enteredGroupId"> = editor(),
+) => {
+	const [first] = selectedShapes(state);
+	return first && !state.selection.editingId
+		? (unitOf(state.doc, first, enteredGroupOf(state))?.groupId ?? null)
+		: null;
+};
+
+/** Steps into a group: its shapes are then picked one by one, and nothing outside it is. */
+export const enterGroup = (groupId: string) => {
+	const state = editor();
+	state.select(NO_SELECTION);
+	state.enterGroup(groupId);
+	state.setGroupUnfolded(groupId, true);
+	if (state.tool === "edit") {
+		state.setTool("select");
+	}
+};
 
 /** Whether the selection could become a group, and whether any of it is in one. */
 export const canGroup = () => !editor().selection.editingId && selectedShapes(editor()).length > 0;

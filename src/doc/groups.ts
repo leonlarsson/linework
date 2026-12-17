@@ -240,3 +240,40 @@ export const groupsForCopies = (doc: TDoc, originals: TShape[], copies: TShape[]
 	}
 	return made;
 };
+
+/**
+ * What a click on `shape` takes while working inside the group `insideId` (null: at the top of
+ * the document): the group one step in around the shape, or the shape itself when there's none.
+ * Null when the shape isn't inside that group at all, and so can't be picked from there.
+ */
+export const unitOf = (
+	doc: Pick<TDoc, "groups" | "shapes">,
+	shape: Pick<TShape, "id" | "groupId">,
+	insideId: string | null,
+): { groupId: string | null; shapeIds: string[] } | null => {
+	const path = pathOfGroup(doc, shape.groupId);
+	const at = insideId === null ? -1 : path.findIndex((group) => group.id === insideId);
+	if (insideId !== null && at < 0) {
+		return null;
+	}
+	const next = path[at + 1];
+	return next
+		? { groupId: next.id, shapeIds: membersOf(doc, next.id).map((member) => member.id) }
+		: { groupId: null, shapeIds: [shape.id] };
+};
+
+/** The deepest of a group and the groups around it that holds every one of `shapes`; null when none does. */
+export const deepestGroupHolding = (
+	doc: Pick<TDoc, "groups" | "shapes">,
+	groupId: string | null,
+	shapes: Pick<TShape, "groupId">[],
+) => {
+	const path = pathOfGroup(doc, groupId);
+	for (let i = path.length - 1; i >= 0; i--) {
+		const id = path[i].id;
+		if (shapes.every((shape) => pathOfGroup(doc, shape.groupId).some((group) => group.id === id))) {
+			return id;
+		}
+	}
+	return null;
+};

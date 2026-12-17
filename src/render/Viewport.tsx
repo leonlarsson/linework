@@ -2,8 +2,9 @@ import { useKeyHold } from "@tanstack/react-hotkeys";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef } from "react";
 
 import { buildDisplayList } from "#/doc/displayList";
+import { membersOf } from "#/doc/groups";
 import { pointerOnCanvas } from "#/editor/pointer";
-import { type IView, toDoc, useEditor } from "#/editor/store";
+import { enteredGroupOf, type IView, toDoc, useEditor } from "#/editor/store";
 import { onRedrawRequest, toolOverlay } from "#/editor/toolOverlay";
 import { toolOf } from "#/editor/tools";
 import type { IPointer } from "#/editor/tools/types";
@@ -23,6 +24,9 @@ interface IViewportProps {
 
 /** A canvas the size of the artboard, for showing it pixel for pixel. */
 let pixelCanvas: HTMLCanvasElement | null = null;
+
+/** How much of itself a shape outside the group being worked in shows. */
+const FAINT = 0.25;
 
 const drawCheckerboard = (
 	ctx: CanvasRenderingContext2D,
@@ -93,7 +97,21 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 			if (state.doc.background.isTransparent) {
 				drawCheckerboard(ctx, state.view, state.doc.width, state.doc.height);
 			}
-			const list = buildDisplayList(state.doc, state.time);
+			const built = buildDisplayList(state.doc, state.time);
+			// While working inside a group, everything outside it is drawn faint.
+			const inside = state.isPlaying ? null : enteredGroupOf(state);
+			const within =
+				inside === null ? null : new Set(membersOf(state.doc, inside).map((shape) => shape.id));
+			const list = within
+				? {
+						...built,
+						groups: built.groups.map((group) =>
+							within.has(group.shapeId)
+								? group
+								: { ...group, opacity: group.opacity * FAINT, blend: "normal" as const },
+						),
+					}
+				: built;
 			const { zoom, x, y } = state.view;
 			if (state.preferences.showsPixels) {
 				// The artboard at its own size, then enlarged with hard edges: what a sprite will look like.

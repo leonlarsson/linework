@@ -19,10 +19,13 @@ import {
 	dissolveSelection,
 	distribute,
 	duplicateSelection,
+	enterGroup,
+	exitGroup,
 	fanSelection,
 	fitKeysToLoop,
 	flipSelection,
 	groupSelection,
+	groupToEnter,
 	invertSelection,
 	joinShapes,
 	keySelection,
@@ -52,7 +55,7 @@ import {
 } from "#/editor/commands";
 import { pickFilesToImport } from "#/editor/importing";
 import { openDocFromFile, saveDocToFile } from "#/editor/persistence";
-import { selectedShapes, useEditor } from "#/editor/store";
+import { enteredGroupOf, selectedShapes, useEditor } from "#/editor/store";
 import {
 	convertTextToShapes,
 	putTextOnPath,
@@ -208,6 +211,8 @@ const ObjectMenu = () => {
 	const none = count === 0;
 	const areHidden = count > 0 && shapes.every((shape) => shape.isHidden);
 	const areLocked = count > 0 && shapes.every((shape) => shape.isLocked);
+	const inside = useEditor((s) => enteredGroupOf(s));
+	const toEnter = groupToEnter({ doc, selection, enteredGroupId: inside });
 	return (
 		<MenuBarMenu label="Object">
 			<MenuItem label="Group" shortcut={keys("Mod+G")} disabled={none} onClick={groupSelection} />
@@ -218,6 +223,14 @@ const ObjectMenu = () => {
 				disabled={!shapes.some((shape) => shape.groupId !== null)}
 				onClick={ungroupSelection}
 			/>
+
+			<MenuItem
+				label="Enter group"
+				disabled={toEnter === null}
+				onClick={() => toEnter && enterGroup(toEnter)}
+			/>
+
+			<MenuItem label="Exit group" shortcut="Esc" disabled={inside === null} onClick={exitGroup} />
 
 			<MenuSeparator />
 

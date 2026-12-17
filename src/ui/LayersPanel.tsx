@@ -19,7 +19,7 @@ import {
 	setShapeHidden,
 	setShapeLocked,
 } from "#/editor/commands";
-import { NO_SELECTION, useEditor } from "#/editor/store";
+import { enteredGroupOf, NO_SELECTION, useEditor } from "#/editor/store";
 
 import { Icon, IconButton, InlineText, SearchField } from "./kit";
 
@@ -84,6 +84,7 @@ const GroupRow = ({
 	onDragOver,
 }: IGroupRowProps) => {
 	const setGroupUnfolded = useEditor((s) => s.setGroupUnfolded);
+	const isEntered = useEditor((s) => enteredGroupOf(s) === group.id);
 	const areHidden = members.every((shape) => shape.isHidden);
 	const areLocked = members.every((shape) => shape.isLocked);
 	return (
@@ -157,6 +158,8 @@ const GroupRow = ({
 					{group.name}
 				</button>
 			)}
+
+			{isEntered && <span className={styles.note}>editing</span>}
 
 			<span className={styles.count}>{members.length}</span>
 

@@ -6,6 +6,7 @@ import {
 	curveSelection,
 	dissolveSelection,
 	distribute,
+	exitGroup,
 	selectAllSurfaces,
 	shadeSelectionAsFacets,
 	smoothSelection,
@@ -13,11 +14,11 @@ import {
 	toggleEditing,
 	weldSelection,
 } from "#/editor/commands";
-import { type TToolId, useEditor } from "#/editor/store";
+import { enteredGroupOf, type TToolId, useEditor } from "#/editor/store";
 import { toolOf } from "#/editor/tools";
 import { editText } from "#/editor/tools/text";
 
-import { Button, IconButton, IconButtonGroup, InlineNumber, Switch } from "./kit";
+import { Button, IconButton, IconButtonGroup, InlineNumber, Switch, Tooltip } from "./kit";
 
 import styles from "./OptionsBar.module.css";
 
@@ -46,8 +47,25 @@ const SelectOptions = () => {
 	const only =
 		selectedIds.length === 1 ? shapes.find((shape) => shape.id === selectedIds[0]) : null;
 	const textId = only?.text && !only.isLocked ? only.id : null;
+	const groups = useEditor((s) => s.doc.groups);
+	const inside = useEditor((s) => enteredGroupOf(s));
+	const insideName = groups.find((group) => group.id === inside)?.name;
 	return (
 		<>
+			{insideName !== undefined && (
+				<>
+					<span className={styles.inside}>
+						<span className={styles.hint}>Inside</span> {insideName}
+					</span>
+
+					<Tooltip label="Exit group" shortcut="Esc" about="Or double-click outside the group.">
+						<Button variant="ghost" icon="logOut" onClick={exitGroup}>
+							Exit group
+						</Button>
+					</Tooltip>
+				</>
+			)}
+
 			<IconButtonGroup>
 				<IconButton
 					icon="alignLeft"

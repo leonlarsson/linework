@@ -2,13 +2,20 @@ import { type Draft, produce } from "immer";
 import { create } from "zustand";
 
 import { surfaceOfProperty, surfaceTrackRenames } from "#/doc/animatable";
-import { tidyGroups } from "#/doc/groups";
+import { deepestGroupHolding, tidyGroups } from "#/doc/groups";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
 import type { TDoc } from "#/doc/schema";
 import { STARTERS } from "#/doc/starters";
 import { freshTopologyOf } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
 import { clamp } from "#/lib/math";
+
+/** The group being worked inside, or null: at the top of the document, or once that group is gone. */
+export const enteredGroupOf = (state: Pick<IEditorState, "doc" | "enteredGroupId">) =>
+	state.enteredGroupId !== null &&
+	state.doc.groups.some((group) => group.id === state.enteredGroupId)
+		? state.enteredGroupId
+		: null;
 
 /** Keyframes of a surface's fill stay with the surface when an edit gives it a new key. */
 const withSurfaceTracksFollowing = (before: TDoc, after: TDoc) => {
@@ -195,6 +202,8 @@ export interface IEditorState {
 	setSaved: (saved: Partial<Pick<IEditorState, "docOnFile" | "isKeptInBrowser">>) => void;
 	/** The groups shown open in the layer list. Any other is folded to its row. */
 	unfoldedGroupIds: string[];
+	/** The group being worked inside: only what's in it can be picked. Read it with `enteredGroupOf()`. */
+	enteredGroupId: string | null;
 
 	commit: (recipe: (doc: Draft<TDoc>) => void, options?: ICommitOptions) => void;
 	/** Ends a run of coalesced commits, so the next one starts a new undo step. */
@@ -219,6 +228,8 @@ export interface IEditorState {
 	setPreferences: (preferences: Partial<IPreferences>) => void;
 	setDialog: (dialog: TDialog) => void;
 	setGroupUnfolded: (groupId: string, isUnfolded: boolean) => void;
+	/** Steps into a group to work on what's in it (null: back out to the whole document). */
+	enterGroup: (groupId: string | null) => void;
 	setStatus: (status: string | null) => void;
 }
 
@@ -278,14 +289,25 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		dialog: null,
 		status: null,
 		unfoldedGroupIds: [],
+		enteredGroupId: null,
 		docOnFile: null,
 		isKeptInBrowser: true,
 		setSaved: (saved) => set(saved),
 
 		commit: (recipe, options) => {
 			const { doc, past, coalesceKey, selection } = get();
+			const inside = enteredGroupOf(get());
+			const before = inside === null ? null : new Set(doc.shapes.map((shape) => shape.id));
 			let next = produce(doc, (draft) => {
 				recipe(draft);
+				// What's made while working inside a group is made in that group.
+				if (before && draft.groups.some((group) => group.id === inside)) {
+					for (const shape of draft.shapes) {
+						if (shape.groupId === null && !before.has(shape.id)) {
+							shape.groupId = inside;
+						}
+					}
+				}
 				// Whatever was done to the shapes, a group's stay together.
 				tidyGroups(draft as TDoc);
 			});
@@ -345,8 +367,18 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				isPlaying: false,
 			}),
 
+		enterGroup: (enteredGroupId) => set({ enteredGroupId }),
 		select: (selection) => {
 			const next = { ...get().selection, ...selection };
+			// Selecting something outside the group being worked in steps out as far as needed.
+			const { doc, enteredGroupId } = get();
+			if (enteredGroupId !== null && next.shapeIds.length > 0) {
+				const picked = doc.shapes.filter((shape) => next.shapeIds.includes(shape.id));
+				const holding = deepestGroupHolding(doc, enteredGroupId, picked);
+				if (holding !== enteredGroupId) {
+					set({ enteredGroupId: holding });
+				}
+			}
 			// Text has no points of its own to work on: its outline is drawn from its words.
 			const isText =
 				next.editingId !== null &&
