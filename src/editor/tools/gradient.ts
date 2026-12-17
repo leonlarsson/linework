@@ -15,6 +15,7 @@ import {
 	takeInHand,
 } from "../gradientHandles";
 import { copiesOfPosed, hitInShape } from "../hitTest";
+import { reachScale } from "../pointer";
 import { editor, NO_SELECTION } from "../store";
 import { setOverlay, toolOverlay } from "../toolOverlay";
 
@@ -44,7 +45,7 @@ let gestureCount = 0;
 /** How far from the line, in screen pixels, a stop is dragged to take it out. */
 const OFF_LINE = 36;
 
-const reach = (pixels: number) => pixels / editor().view.zoom;
+const reach = (pixels: number) => (pixels * reachScale()) / editor().view.zoom;
 
 /** How far along the line a spot is (0 at its start, 1 at its end) and how far from it. */
 const alongLine = (geometry: IGradientGeometry, at: TVec) => {

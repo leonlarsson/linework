@@ -20,6 +20,7 @@ import { valueAt, writeAnimated } from "../animate";
 import { exitGroup, selectUnderPointer } from "../commands";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
 import { boundsOfShape } from "../hitTest";
+import { reachScale } from "../pointer";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 import { changeText } from "../text";
 import { boxWidthAt, textBoxHandleOf } from "../textBoxHandle";
@@ -173,7 +174,9 @@ const TEXT_BOX_HINT = "Drag: set the width the text wraps at · Double-click: no
 const textBoxAt = (pointer: IPointer) => {
 	const state = editor();
 	const handle = textBoxHandleOf(state);
-	return handle && distance(handle.at, pointer.doc) <= 8 / state.view.zoom ? handle : null;
+	return handle && distance(handle.at, pointer.doc) <= (8 * reachScale()) / state.view.zoom
+		? handle
+		: null;
 };
 
 /** The gizmo handle under the pointer, or "turn" for the one that turns. */
@@ -183,7 +186,7 @@ const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
 	if (!gizmo) {
 		return null;
 	}
-	const reach = 7 / state.view.zoom;
+	const reach = (7 * reachScale()) / state.view.zoom;
 	if (distance(gizmo.turnAt, pointer.doc) <= reach * 1.2) {
 		return "turn";
 	}

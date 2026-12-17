@@ -5,7 +5,7 @@ import { buildDisplayList } from "#/doc/displayList";
 import { membersOf } from "#/doc/groups";
 import { pointerOnCanvas } from "#/editor/pointer";
 import { shownDocOf } from "#/editor/shown";
-import { enteredGroupOf, type IView, toDoc, useEditor } from "#/editor/store";
+import { enteredGroupOf, type IView, MAX_ZOOM, MIN_ZOOM, toDoc, useEditor } from "#/editor/store";
 import { onRedrawRequest, toolOverlay } from "#/editor/toolOverlay";
 import { toolOf } from "#/editor/tools";
 import type { IPointer } from "#/editor/tools/types";
@@ -55,6 +55,9 @@ const drawCheckerboard = (
 	ctx.restore();
 };
 
+/** How far apart two taps of a finger still count as one spot, in px. */
+const TAP_REACH = 28;
+
 /**
  * The view of the document: one canvas that draws the artwork and the editor's marks over it,
  * and hands the pointer to the tool in hand.
@@ -71,7 +74,23 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 		isDown: boolean;
 		pan: { from: TVec; view: IView } | null;
 		lastDown: { time: number; at: TVec; count: number } | null;
-	}>({ isDown: false, pan: null, lastDown: null });
+		/** Fingers on the canvas, by pointer id, where each is now. */
+		touches: Map<number, TVec>;
+		/** Two fingers: how far apart and where they were when the second landed. */
+		pinch: { span: number; middle: TVec; view: IView } | null;
+		/** A finger's press the tool hasn't been told of yet: a second finger may still land. */
+		pending: { pointer: IPointer; timer: number } | null;
+		/** After a pinch, until every finger is off: what's left of it isn't a tool's drag. */
+		isAfterPinch: boolean;
+	}>({
+		isDown: false,
+		pan: null,
+		lastDown: null,
+		touches: new Map(),
+		pinch: null,
+		pending: null,
+		isAfterPinch: false,
+	});
 
 	useEffect(() => {
 		const element = canvas.current;
@@ -205,6 +224,7 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 		const screen: TVec = [event.clientX - box.left, event.clientY - box.top];
 		const doc = toDoc(useEditor.getState().view, screen);
 		pointerOnCanvas.doc = doc;
+		pointerOnCanvas.isTouch = event.pointerType === "touch";
 		return {
 			screen,
 			doc,
@@ -216,12 +236,59 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 		};
 	};
 
+	/** Tells the tool of a finger's press that was held back. */
+	const pressNow = () => {
+		const now = gesture.current;
+		const held = now.pending;
+		if (!held) {
+			return;
+		}
+		window.clearTimeout(held.timer);
+		now.pending = null;
+		now.isDown = true;
+		const state = useEditor.getState();
+		if (state.isPlaying) {
+			state.setPlaying(false);
+		}
+		toolOf(state.tool).onDown?.(held.pointer);
+	};
+
+	const spanOf = (touches: Map<number, TVec>) => {
+		const [a, b] = [...touches.values()];
+		return {
+			span: Math.max(Math.hypot(a[0] - b[0], a[1] - b[1]), 1),
+			middle: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as TVec,
+		};
+	};
+
 	const onPointerDown = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const state = useEditor.getState();
 		if (event.button === 2) {
 			return;
 		}
 		event.currentTarget.setPointerCapture(event.pointerId);
+		const isTouch = event.pointerType === "touch";
+		if (isTouch) {
+			const touched = gesture.current;
+			const box = event.currentTarget.getBoundingClientRect();
+			touched.touches.set(event.pointerId, [event.clientX - box.left, event.clientY - box.top]);
+			if (touched.touches.size === 2) {
+				// Two fingers move and zoom the view. The first finger's press is never told to
+				// the tool; if it already was (the second came late), what it began is dropped.
+				if (touched.pending) {
+					window.clearTimeout(touched.pending.timer);
+					touched.pending = null;
+				} else if (touched.isDown) {
+					touched.isDown = false;
+					toolOf(state.tool).onCancel?.();
+				}
+				touched.pinch = { ...spanOf(touched.touches), view: state.view };
+				return;
+			}
+			if (touched.touches.size > 2 || touched.isAfterPinch) {
+				return;
+			}
+		}
 		// Something else may still hold the keyboard (a number box): typing a tool's key should work now.
 		if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) {
 			document.activeElement.blur();
@@ -237,10 +304,19 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 		const last = now.lastDown;
 		const isRepeat =
 			last !== null &&
-			event.timeStamp - last.time < 350 &&
-			Math.hypot(pointer.screen[0] - last.at[0], pointer.screen[1] - last.at[1]) < 5;
+			event.timeStamp - last.time < (isTouch ? 450 : 350) &&
+			Math.hypot(pointer.screen[0] - last.at[0], pointer.screen[1] - last.at[1]) <
+				(isTouch ? TAP_REACH : 5);
 		const count = isRepeat && last ? last.count + 1 : 1;
 		now.lastDown = { time: event.timeStamp, at: pointer.screen, count };
+		if (isTouch) {
+			// Held back a moment: a second finger landing makes it a pinch, not a press.
+			now.pending = {
+				pointer: { ...pointer, clickCount: count },
+				timer: window.setTimeout(pressNow, 140),
+			};
+			return;
+		}
 		now.isDown = true;
 		if (state.isPlaying) {
 			state.setPlaying(false);
@@ -252,6 +328,35 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 		const state = useEditor.getState();
 		const now = gesture.current;
 		const pointer = pointerOf(event);
+		if (event.pointerType === "touch") {
+			if (now.touches.has(event.pointerId)) {
+				now.touches.set(event.pointerId, pointer.screen);
+			}
+			if (now.pinch && now.touches.size >= 2) {
+				// The spot between the fingers stays under them as they spread and move.
+				const { span, middle } = spanOf(now.touches);
+				const from = now.pinch;
+				const zoom = Math.min(Math.max((from.view.zoom * span) / from.span, MIN_ZOOM), MAX_ZOOM);
+				const held = toDoc(from.view, from.middle);
+				state.setView({
+					zoom,
+					x: middle[0] - held[0] * zoom,
+					y: middle[1] - held[1] * zoom,
+				});
+				return;
+			}
+			if (now.isAfterPinch) {
+				return;
+			}
+			if (now.pending) {
+				const pressed = now.pending.pointer.screen;
+				if (Math.hypot(pointer.screen[0] - pressed[0], pointer.screen[1] - pressed[1]) < 6) {
+					return;
+				}
+				// The finger is dragging: the tool gets the press where it landed, then the move.
+				pressNow();
+			}
+		}
 		if (now.pan) {
 			state.setView({
 				zoom: now.pan.view.zoom,
@@ -265,6 +370,16 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 
 	const onPointerUp = (event: ReactPointerEvent<HTMLCanvasElement>) => {
 		const now = gesture.current;
+		if (event.pointerType === "touch") {
+			now.touches.delete(event.pointerId);
+			if (now.pinch || now.isAfterPinch) {
+				now.pinch = now.touches.size >= 2 ? now.pinch : null;
+				now.isAfterPinch = now.touches.size > 0;
+				return;
+			}
+			// A tap: the press and the lift, one after the other.
+			pressNow();
+		}
 		if (now.pan) {
 			now.pan = null;
 			useEditor.getState().setStatus(null);

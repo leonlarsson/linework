@@ -8,6 +8,7 @@ import { carryOverSurfaces } from "#/doc/topology";
 import { applyMatrix, type TVec } from "#/lib/math";
 
 import { shapesAt } from "../hitTest";
+import { reachScale } from "../pointer";
 import { shownDocOf } from "../shown";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 
@@ -42,7 +43,7 @@ export const pickableAt = (at: TVec, reach = pickReach()): IPosedShape[] => {
 };
 
 /** How near the pointer must be to something to pick it, in document units. */
-export const pickReach = () => 6 / editor().view.zoom;
+export const pickReach = () => (6 * reachScale()) / editor().view.zoom;
 
 export const toLocal = (posed: IPosedShape, at: TVec): TVec => applyMatrix(posed.inverse, at);
 

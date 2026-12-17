@@ -169,6 +169,11 @@ const StartChapter = () => (
 				<li>Right-click the canvas for the commands that apply there.</li>
 
 				<li>
+					On a touch screen, pinch to zoom and move two fingers to pan. One finger works the tool in
+					hand: tap to select, drag to move or draw.
+				</li>
+
+				<li>
 					<Kbd>?</Kbd> lists every shortcut.
 				</li>
 			</ul>

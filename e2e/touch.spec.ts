@@ -1,0 +1,90 @@
+import type { CDPSession, Page } from "@playwright/test";
+
+import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+
+test.use({ hasTouch: true });
+
+type TFinger = { x: number; y: number; id: number };
+
+/** Fingers on the screen, as the browser gets them from a touch screen. */
+const fingers = async (page: Page) => {
+	const session: CDPSession = await page.context().newCDPSession(page);
+	const send = (type: "touchStart" | "touchMove" | "touchEnd", touchPoints: TFinger[]) =>
+		session.send("Input.dispatchTouchEvent", { type, touchPoints });
+	return { send };
+};
+
+test("two fingers zoom and move the view, and leave the artwork alone", async ({ page }) => {
+	await openEditor(page);
+	const touch = await fingers(page);
+	const before = await read(page, (s) => ({ view: s.view, doc: s.doc, steps: s.past.length }));
+	const middle = await onCanvas(page, [256, 256]);
+	const a = { x: middle.x - 50, y: middle.y, id: 1 };
+	const b = { x: middle.x + 50, y: middle.y, id: 2 };
+	await touch.send("touchStart", [a]);
+	await touch.send("touchStart", [a, b]);
+	// Spread to twice as far apart, around the same middle.
+	for (let step = 1; step <= 5; step += 1) {
+		await touch.send("touchMove", [
+			{ ...a, x: a.x - step * 10 },
+			{ ...b, x: b.x + step * 10 },
+		]);
+	}
+	await expect
+		.poll(async () => (await read(page, (s) => s.view.zoom)) / before.view.zoom)
+		.toBeCloseTo(2, 1);
+	const zoomed = await read(page, (s) => s.view);
+	// The spot between the fingers hasn't moved on the page.
+	const still = await onCanvas(page, [256, 256]);
+	expect(still.x).toBeCloseTo(middle.x, 0);
+	expect(still.y).toBeCloseTo(middle.y, 0);
+	// Both fingers moving the same way move the view.
+	await touch.send("touchMove", [
+		{ ...a, x: a.x - 50, y: a.y + 40 },
+		{ ...b, x: b.x + 50, y: b.y + 40 },
+	]);
+	await expect.poll(async () => (await read(page, (s) => s.view.y)) - zoomed.y).toBeCloseTo(40, 0);
+	// One finger lifting doesn't turn the other into a drag.
+	await touch.send("touchEnd", [{ ...a, x: a.x - 50, y: a.y + 40 }]);
+	await touch.send("touchMove", [{ ...a, x: a.x + 80, y: a.y + 90 }]);
+	await touch.send("touchEnd", []);
+	const after = await read(page, (s) => ({ doc: s.doc, steps: s.past.length }));
+	expect(after.steps).toBe(before.steps);
+	expect(after.doc).toEqual(before.doc);
+});
+
+test("a finger taps to select, drags to move and draws with the pencil", async ({ page }) => {
+	await openEditor(page);
+	const touch = await fingers(page);
+	const gem = await read(page, (s) => {
+		const shape = s.doc.shapes.find((one) => one.name === "Gem");
+		return { id: shape?.id ?? "", x: shape?.transform.x ?? 0 };
+	});
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [] }));
+	const on = await onCanvas(page, [256, 300]);
+	// A tap selects what's under the finger.
+	await touch.send("touchStart", [{ ...on, id: 1 }]);
+	await touch.send("touchEnd", []);
+	await expect.poll(() => read(page, (s) => s.selection.shapeIds)).toEqual([gem.id]);
+	// A drag moves it.
+	await page.waitForTimeout(600);
+	await touch.send("touchStart", [{ ...on, id: 1 }]);
+	for (let step = 1; step <= 6; step += 1) {
+		await touch.send("touchMove", [{ x: on.x + step * 10, y: on.y, id: 1 }]);
+	}
+	await touch.send("touchEnd", []);
+	const zoom = await read(page, (s) => s.view.zoom);
+	await expect
+		.poll(() => read(page, (s) => s.doc.shapes.find((one) => one.name === "Gem")?.transform.x ?? 0))
+		.toBeCloseTo(gem.x + 60 / zoom, 0);
+	// The pencil draws along the finger's path.
+	await page.keyboard.press("b");
+	const count = await read(page, (s) => s.doc.shapes.length);
+	const from = await onCanvas(page, [60, 60]);
+	await touch.send("touchStart", [{ ...from, id: 1 }]);
+	for (let step = 1; step <= 8; step += 1) {
+		await touch.send("touchMove", [{ x: from.x + step * 12, y: from.y + (step % 2) * 14, id: 1 }]);
+	}
+	await touch.send("touchEnd", []);
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(count + 1);
+});

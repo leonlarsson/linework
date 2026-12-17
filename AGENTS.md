@@ -137,4 +137,4 @@ Never add AI attribution: no `Co-Authored-By: Claude …` (or any other AI) trai
 - Pictures travel inside the document as data URLs, which makes documents with several large ones heavy to keep and to save.
 - A mask is a shape's outline: nothing fades by a mask's brightness, and a mask can't be feathered.
 - Animated SVG is frame by frame (parts that don't change are shared), so long loops of busy artwork make large files.
-- Touch: the editor is built for a mouse and keyboard.
+- Touch: the canvas takes fingers (`render/Viewport.tsx`: two pinch and pan the view, one works the tool, its press held back a moment in case a second lands; `reachScale()` in `editor/pointer.ts` widens what a finger can grab), but the panels and bars are laid out for a large screen, and a pen's pressure isn't used.

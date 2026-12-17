@@ -2,6 +2,7 @@ import { curveOfEdge, nearestOnCurve } from "#/doc/bezier";
 import type { IPosedShape } from "#/doc/displayList";
 import { applyMatrix, distance, snapTo, type TVec } from "#/lib/math";
 
+import { reachScale } from "./pointer";
 import { editor } from "./store";
 
 export interface ISnap {
@@ -34,7 +35,7 @@ export const SNAP_REACH = 9;
  */
 export const snap = (at: TVec, options: ISnapOptions = {}): ISnap => {
 	const { view, preferences } = editor();
-	const reach = SNAP_REACH / view.zoom;
+	const reach = (SNAP_REACH * reachScale()) / view.zoom;
 	if (options.isOff) {
 		return { at, kind: null };
 	}
