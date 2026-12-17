@@ -304,6 +304,7 @@ export const EaseSchema = z.enum([
 	"elasticOut",
 	"bounceOut",
 	"hold",
+	"custom",
 ]);
 export type TEase = z.output<typeof EaseSchema>;
 
@@ -318,7 +319,15 @@ export const KeyframeSchema = z.object({
 	value: KeyValueSchema,
 	/** How the value gets from this keyframe to the next. */
 	ease: EaseSchema.default("easeInOut"),
+	/**
+	 * The curve of a "custom" ease, as the two handles of a curve from (0, 0) to (1, 1):
+	 * [x1, y1, x2, y2], time across and progress up.
+	 */
+	easeCurve: z
+		.tuple([z.number().min(0).max(1), z.number(), z.number().min(0).max(1), z.number()])
+		.optional(),
 });
+export type TEaseCurve = NonNullable<z.output<typeof KeyframeSchema>["easeCurve"]>;
 export type TKeyframe = z.output<typeof KeyframeSchema>;
 
 export const TrackSchema = z.object({

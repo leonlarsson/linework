@@ -241,7 +241,6 @@
 	position: relative;
 	height: var(--row-height);
 	border-bottom: 1px solid var(--border);
-	cursor: ew-resize;
 }
 
 .lane[data-shape] {
@@ -347,4 +346,13 @@
 
 .timeline[data-folded] .transport {
 	border-bottom: 0;
+}
+
+/* The box a drag across the lanes draws: the keyframes in it are picked. */
+.box {
+	position: fixed;
+	z-index: 20;
+	border: 1px solid var(--accent);
+	background: var(--accent-soft);
+	pointer-events: none;
 }

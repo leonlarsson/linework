@@ -12,6 +12,7 @@ import {
 	copySelection,
 	curveSelection,
 	cutSelection,
+	deleteKeysPastEnd,
 	deleteSelectedKeys,
 	deleteSelection,
 	deselectAll,
@@ -19,11 +20,13 @@ import {
 	distribute,
 	duplicateSelection,
 	fanSelection,
+	fitKeysToLoop,
 	flipSelection,
 	groupSelection,
 	invertSelection,
 	joinShapes,
 	keySelection,
+	keysPastEnd,
 	makeClippingMask,
 	markSelectionAsDots,
 	outlineStroke,
@@ -547,6 +550,8 @@ const AnimationMenu = () => {
 	const setPreferences = useEditor((s) => s.setPreferences);
 	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	const hasPickedKeys = useEditor((s) => s.selectedKeyIds.length > 0);
+	const doc = useEditor((s) => s.doc);
+	const pastEnd = keysPastEnd(doc);
 	const hasKeys = useEditor((s) =>
 		s.doc.animation.tracks.some((track) => s.selection.shapeIds.includes(track.shapeId)),
 	);
@@ -587,6 +592,16 @@ const AnimationMenu = () => {
 				disabled={!hasPickedKeys}
 				onClick={() => deleteSelectedKeys()}
 			/>
+
+			<MenuItem label="Fit keyframes to loop" disabled={pastEnd === 0} onClick={fitKeysToLoop} />
+
+			<MenuItem
+				label="Delete keyframes past the end"
+				disabled={pastEnd === 0}
+				onClick={deleteKeysPastEnd}
+			/>
+
+			<MenuSeparator />
 
 			<MenuItem
 				label="Clear keyframes"

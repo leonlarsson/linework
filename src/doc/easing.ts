@@ -1,4 +1,4 @@
-import type { TEase } from "./schema";
+import type { TEase, TEaseCurve } from "./schema";
 
 const backOut = (t: number) => {
 	const overshoot = 1.70158;
@@ -23,9 +23,53 @@ const bounceOut = (t: number) => {
 	return n * (t - 2.625 / d) ** 2 + 0.984375;
 };
 
-/** How far a value has got (0 to 1, or past it for the springy ones) at `t` between two keyframes. */
-export const ease = (kind: TEase, t: number): number => {
+/** The curve a custom ease starts as. */
+export const DEFAULT_EASE_CURVE: TEaseCurve = [0.42, 0, 0.58, 1];
+
+/** Progress along a curve from (0, 0) to (1, 1) with handles at (x1, y1) and (x2, y2), at time `t`. */
+export const easeAlongCurve = ([x1, y1, x2, y2]: TEaseCurve, t: number) => {
+	if (t <= 0 || t >= 1) {
+		return Math.min(Math.max(t, 0), 1);
+	}
+	const at = (a: number, b: number, s: number) =>
+		3 * (1 - s) * (1 - s) * s * a + 3 * (1 - s) * s * s * b + s * s * s;
+	// The curve's own parameter where it's at time t: x only grows, so halving finds it.
+	let low = 0;
+	let high = 1;
+	for (let i = 0; i < 24; i++) {
+		const middle = (low + high) / 2;
+		if (at(x1, x2, middle) < t) {
+			low = middle;
+		} else {
+			high = middle;
+		}
+	}
+	return at(y1, y2, (low + high) / 2);
+};
+
+/** The curve nearest a named ease, for starting a custom one from it; null where a curve can't follow. */
+export const curveOfEase = (kind: TEase): TEaseCurve | null => {
 	switch (kind) {
+		case "linear":
+			return [0, 0, 1, 1];
+		case "easeIn":
+			return [0.32, 0, 0.67, 0];
+		case "easeOut":
+			return [0.33, 1, 0.68, 1];
+		case "easeInOut":
+			return [0.65, 0, 0.35, 1];
+		case "backOut":
+			return [0.34, 1.56, 0.64, 1];
+		default:
+			return null;
+	}
+};
+
+/** How far a value has got (0 to 1, or past it for the springy ones) at `t` between two keyframes. */
+export const ease = (kind: TEase, t: number, curve?: TEaseCurve | null): number => {
+	switch (kind) {
+		case "custom":
+			return easeAlongCurve(curve ?? DEFAULT_EASE_CURVE, t);
 		case "linear":
 			return t;
 		case "easeIn":
@@ -55,3 +99,6 @@ export const EASES: { value: TEase; label: string }[] = [
 	{ value: "bounceOut", label: "Bounce" },
 	{ value: "hold", label: "Hold, then jump" },
 ];
+
+export const nameOfEase = (kind: TEase) =>
+	kind === "custom" ? "Custom" : (EASES.find((one) => one.value === kind)?.label ?? kind);

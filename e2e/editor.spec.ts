@@ -751,3 +751,66 @@ test("a fill is keyframed whole: a color at one keyframe, a gradient at the next
 	expect(await read(page, (s) => s.doc.animation.tracks)).toHaveLength(0);
 	expect(await read(page, (s) => s.doc.shapes[0].fill)).toBeNull();
 });
+
+test("keyframes are boxed, copied, given a custom curve and fitted to a shorter loop", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [200, 200]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	await page.keyboard.press("k");
+	await act(page, (s) => s.setTime(1));
+	await page.keyboard.press("k");
+	const timesOf = () =>
+		read(page, (s) =>
+			s.doc.animation.tracks[0].keys.map((key) => Math.round(key.time * 100) / 100),
+		);
+	expect(await timesOf()).toEqual([0, 1]);
+
+	// A drag across the lanes boxes the keyframes at one second: all five properties' worth.
+	const marks = page.locator("[data-key-ids]");
+	const last = await marks.last().boundingBox();
+	const first = await marks.first().boundingBox();
+	if (!first || !last) {
+		throw new Error("no keyframes in the timeline");
+	}
+	await page.mouse.move(first.x + 60, first.y - 4);
+	await page.mouse.down();
+	await page.mouse.move(last.x + 40, last.y + 20, { steps: 6 });
+	await page.mouse.up();
+	expect(await read(page, (s) => s.selectedKeyIds.length)).toBe(5);
+
+	// Copy and paste put them at the playhead, and leave the pasted ones selected.
+	await page.keyboard.press("Control+c");
+	await act(page, (s) => s.setTime(2));
+	await page.keyboard.press("Control+v");
+	await expect.poll(timesOf).toEqual([0, 1, 2]);
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(1);
+
+	// A curve of their own.
+	await page.getByRole("button", { name: "Easing of selected keyframes" }).click();
+	await page.getByRole("menuitem", { name: /Custom curve/ }).click();
+	await page.getByRole("dialog").getByRole("textbox", { name: "Start X" }).fill("0.8");
+	await page.getByRole("dialog").getByRole("textbox", { name: "Start X" }).press("Enter");
+	await page.getByRole("button", { name: "Apply" }).click();
+	const key = await read(page, (s) => s.doc.animation.tracks[0].keys[2]);
+	expect(key.ease).toBe("custom");
+	expect(key.easeCurve).toEqual([0.8, 0, 0.35, 1]);
+
+	// A shorter loop strands the last keyframes; fitting squeezes all of them into it.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.animation.duration = 1;
+		}),
+	);
+	await page.getByRole("button", { name: "Fit 5 keyframes" }).click();
+	expect(await timesOf()).toEqual([0, 0.5, 1]);
+	await expect(page.getByRole("button", { name: /Fit \d+ keyframe/ })).toHaveCount(0);
+});

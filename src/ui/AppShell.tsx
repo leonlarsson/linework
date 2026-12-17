@@ -35,6 +35,7 @@ import { Viewport } from "#/render/Viewport";
 
 import { AppMenuBar } from "./AppMenuBar";
 import { Commands } from "./Commands";
+import { EaseDialog } from "./EaseDialog";
 import { ExportDialog } from "./ExportDialog";
 import { GuideDialog } from "./GuideDialog";
 import { Inspector } from "./Inspector";
@@ -577,6 +578,8 @@ export const AppShell = () => {
 			<PasteSvgDialog />
 
 			<OffsetDialog />
+
+			<EaseDialog />
 
 			<Question />
 

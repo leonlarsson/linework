@@ -1,0 +1,43 @@
+/* The graph of an easing curve: a quiet frame, the curve in the keyframe color, two handles. */
+.graph {
+	display: block;
+	width: 240px;
+	margin: 0 auto 10px;
+	overflow: visible;
+	touch-action: none;
+}
+
+.frame {
+	fill: var(--surface-sunken);
+	stroke: var(--border);
+	stroke-width: 1;
+}
+
+.guide {
+	stroke: var(--border-strong);
+	stroke-width: 1;
+	stroke-dasharray: 3 3;
+}
+
+.arm {
+	stroke: var(--text-muted);
+	stroke-width: 1;
+}
+
+.curve {
+	fill: none;
+	stroke: var(--amber);
+	stroke-width: 2;
+}
+
+.handle {
+	fill: var(--surface);
+	stroke: var(--text);
+	stroke-width: 1.5;
+	cursor: grab;
+}
+
+.handle:active {
+	fill: var(--accent);
+	cursor: grabbing;
+}

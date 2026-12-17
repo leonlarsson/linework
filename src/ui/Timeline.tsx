@@ -3,14 +3,17 @@ import {
 	type PointerEvent as ReactPointerEvent,
 	type RefObject,
 	useRef,
+	useState,
 } from "react";
 
 import { labelOfProperty, pointOfProperty } from "#/doc/animatable";
-import { EASES } from "#/doc/easing";
+import { EASES, nameOfEase } from "#/doc/easing";
 import { effectInfo } from "#/doc/effects";
 import type { TEase, TShape, TTrack } from "#/doc/schema";
 import {
+	fitKeysToLoop,
 	keySelection,
+	keysPastEnd,
 	moveKeys,
 	removeTracks,
 	setEaseOfSelectedKeys,
@@ -26,10 +29,13 @@ import {
 	IconButton,
 	InlineNumber,
 	Menu,
+	MenuItem,
 	MenuPopup,
 	MenuRadioGroup,
 	MenuRadioItem,
+	MenuSeparator,
 	MenuTrigger,
+	Tooltip,
 } from "./kit";
 
 import styles from "./Timeline.module.css";
@@ -111,6 +117,7 @@ const KeyMark = ({ mark, ruler }: IKeyMarkProps) => {
 			className={styles.key}
 			style={shareOf(mark.time, duration)}
 			data-selected={isSelected || undefined}
+			data-key-ids={mark.keyIds.join(" ")}
 			aria-pressed={isSelected}
 			aria-label={`Keyframe at frame ${frame}${mark.keyIds.length > 1 ? ` (${mark.keyIds.length} values)` : ""}`}
 			onPointerDown={(event) => {
@@ -255,12 +262,8 @@ const EaseMenu = () => {
 		}
 	}
 	const [only] = eases.size === 1 ? [...eases] : [];
-	const name =
-		eases.size === 0
-			? "—"
-			: only
-				? (EASES.find((ease) => ease.value === only)?.label ?? only)
-				: "mixed";
+	const name = eases.size === 0 ? "—" : only ? nameOfEase(only) : "mixed";
+	const setDialog = useEditor((s) => s.setDialog);
 	return (
 		<span className={styles.ease}>
 			<Menu>
@@ -281,6 +284,14 @@ const EaseMenu = () => {
 							/>
 						))}
 					</MenuRadioGroup>
+
+					<MenuSeparator />
+
+					<MenuItem
+						label="Custom curve…"
+						disabled={eases.size === 0}
+						onClick={() => setDialog("ease")}
+					/>
 				</MenuPopup>
 			</Menu>
 		</span>
@@ -298,6 +309,8 @@ const Transport = () => {
 	const duration = useEditor((s) => s.doc.animation.duration);
 	const framesPerSecond = useEditor((s) => s.doc.animation.framesPerSecond);
 	const commit = useEditor((s) => s.commit);
+	const doc = useEditor((s) => s.doc);
+	const pastEnd = keysPastEnd(doc);
 	return (
 		<div className={styles.transport}>
 			<IconButton
@@ -367,6 +380,17 @@ const Transport = () => {
 
 			<span className={styles.spacer} />
 
+			{pastEnd > 0 && (
+				<Tooltip
+					label="Fit keyframes to loop"
+					about={`${pastEnd} keyframe${pastEnd === 1 ? " is" : "s are"} past the end of the loop. This squeezes every keyframe into it.`}
+				>
+					<Button size="sm" variant="ghost" icon="warning" onClick={fitKeysToLoop}>
+						Fit {pastEnd} keyframe{pastEnd === 1 ? "" : "s"}
+					</Button>
+				</Tooltip>
+			)}
+
 			<InlineNumber
 				label="Length"
 				value={duration}
@@ -430,6 +454,13 @@ export const Timeline = () => {
 	const selectedIds = useEditor((s) => s.selection.shapeIds);
 	const isFolded = useEditor((s) => s.preferences.isTimelineFolded);
 	const ruler = useRef<HTMLDivElement>(null);
+	const rows = useRef<HTMLDivElement>(null);
+	const [box, setBox] = useState<{
+		left: number;
+		top: number;
+		width: number;
+		height: number;
+	} | null>(null);
 
 	const shown = shapes
 		.filter(
@@ -470,12 +501,57 @@ export const Timeline = () => {
 		},
 	};
 
+	// On a lane, a press moves the playhead and a drag draws a box that picks the keyframes in it.
+	const pick = {
+		onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
+			if (event.button !== 0) {
+				return;
+			}
+			scrub.onPointerDown(event);
+			const startX = event.clientX;
+			const startY = event.clientY;
+			const kept = event.shiftKey ? useEditor.getState().selectedKeyIds : [];
+			const lanes = rows.current;
+			let isBoxing = false;
+			const onMove = (move: PointerEvent) => {
+				if (!isBoxing && Math.hypot(move.clientX - startX, move.clientY - startY) < 4) {
+					return;
+				}
+				isBoxing = true;
+				const left = Math.min(startX, move.clientX);
+				const top = Math.min(startY, move.clientY);
+				const right = Math.max(startX, move.clientX);
+				const bottom = Math.max(startY, move.clientY);
+				setBox({ left, top, width: right - left, height: bottom - top });
+				const ids = new Set(kept);
+				for (const mark of lanes?.querySelectorAll<HTMLElement>("[data-key-ids]") ?? []) {
+					const at = mark.getBoundingClientRect();
+					const x = at.left + at.width / 2;
+					const y = at.top + at.height / 2;
+					if (x >= left && x <= right && y >= top && y <= bottom) {
+						for (const id of (mark.dataset.keyIds ?? "").split(" ")) {
+							ids.add(id);
+						}
+					}
+				}
+				useEditor.getState().setSelectedKeyIds([...ids]);
+			};
+			const onUp = () => {
+				window.removeEventListener("pointermove", onMove);
+				window.removeEventListener("pointerup", onUp);
+				setBox(null);
+			};
+			window.addEventListener("pointermove", onMove);
+			window.addEventListener("pointerup", onUp);
+		},
+	};
+
 	return (
 		<section className={styles.timeline} aria-label="Timeline" data-folded={isFolded || undefined}>
 			<Transport />
 
 			<div className={styles.body}>
-				<div className={styles.rows}>
+				<div ref={rows} className={styles.rows}>
 					<div className={styles.corner} />
 
 					<div ref={ruler} className={styles.ruler} {...scrub}>
@@ -509,7 +585,7 @@ export const Timeline = () => {
 									data-shape=""
 									data-selected={isSelected || undefined}
 									data-loops={note ? "" : undefined}
-									{...scrub}
+									{...pick}
 								>
 									{marksOf(own).map((mark) => (
 										<KeyMark key={mark.keyIds.join("+")} mark={mark} ruler={ruler} />
@@ -529,7 +605,7 @@ export const Timeline = () => {
 											/>
 										</div>
 
-										<div className={styles.lane} {...scrub}>
+										<div className={styles.lane} {...pick}>
 											{row.marks.map((mark) => (
 												<KeyMark key={mark.keyIds.join("+")} mark={mark} ruler={ruler} />
 											))}
@@ -550,6 +626,8 @@ export const Timeline = () => {
 					<Playhead />
 				</div>
 			</div>
+
+			{box && <div className={styles.box} style={box} />}
 		</section>
 	);
 };

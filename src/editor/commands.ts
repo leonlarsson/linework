@@ -36,7 +36,7 @@ import {
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
 import { trackOf } from "#/doc/pose";
-import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
+import type { TDoc, TEase, TEaseCurve, TPaint, TShape, TTrack } from "#/doc/schema";
 import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
@@ -293,10 +293,15 @@ export const hasClipboard = () => clipboard !== null && clipboard.shapes.length 
 
 export const copySelection = () => {
 	const state = editor();
+	// Keyframes picked in the timeline are what's in hand: Copy takes those.
+	if (copySelectedKeys()) {
+		return;
+	}
 	const shapes = selectedShapes(state);
 	if (shapes.length === 0) {
 		return;
 	}
+	copiedLast = "shapes";
 	const ids = new Set(shapes.map((shape) => shape.id));
 	clipboard = {
 		shapes,
@@ -313,6 +318,11 @@ export const copySelection = () => {
 };
 
 export const cutSelection = () => {
+	if (editor().selectedKeyIds.length > 0) {
+		copySelectedKeys();
+		deleteSelectedKeys();
+		return;
+	}
 	copySelection();
 	if (!editor().selection.editingId) {
 		deleteSelection();
@@ -321,6 +331,10 @@ export const cutSelection = () => {
 
 export const pasteClipboard = () => {
 	const state = editor();
+	if (hasKeyClipboard()) {
+		pasteKeys();
+		return;
+	}
 	if (!clipboard || clipboard.shapes.length === 0) {
 		return;
 	}
@@ -1607,7 +1621,7 @@ export const settleKeys = () => {
 };
 
 /** How the selected keyframes get to the ones after them. */
-export const setEaseOfSelectedKeys = (ease: TEase) => {
+export const setEaseOfSelectedKeys = (ease: TEase, curve?: TEaseCurve) => {
 	const state = editor();
 	const ids = new Set(state.selectedKeyIds);
 	state.commit((doc) => {
@@ -1615,9 +1629,151 @@ export const setEaseOfSelectedKeys = (ease: TEase) => {
 			for (const key of track.keys) {
 				if (ids.has(key.id)) {
 					key.ease = ease;
+					key.easeCurve = ease === "custom" ? curve : undefined;
 				}
 			}
 		}
+	});
+};
+
+/** Keyframes copied in the timeline: where each belongs, and how long after the first it comes. */
+let keyClipboard:
+	| {
+			shapeId: string;
+			property: string;
+			after: number;
+			key: TDoc["animation"]["tracks"][number]["keys"][number];
+	  }[]
+	| null = null;
+
+/** What Copy took last, which is what Paste gives back. */
+let copiedLast: "shapes" | "keys" = "shapes";
+
+export const hasKeyClipboard = () => keyClipboard !== null && copiedLast === "keys";
+
+/** Copies the keyframes selected in the timeline. False when none is. */
+export const copySelectedKeys = () => {
+	const state = editor();
+	const ids = new Set(state.selectedKeyIds);
+	const taken = state.doc.animation.tracks.flatMap((track) =>
+		track.keys
+			.filter((key) => ids.has(key.id))
+			.map((key) => ({ shapeId: track.shapeId, property: track.property, key })),
+	);
+	if (taken.length === 0) {
+		return false;
+	}
+	const first = Math.min(...taken.map((one) => one.key.time));
+	keyClipboard = taken.map((one) => ({ ...one, after: one.key.time - first }));
+	copiedLast = "keys";
+	// The system's clipboard gets a note, so a paste here isn't taken for something from outside.
+	ownCopy = `${taken.length} keyframes`;
+	navigator.clipboard?.writeText(ownCopy).catch(() => {
+		// No access to the clipboard: Paste here still works from memory.
+	});
+	notify(taken.length === 1 ? "Copied 1 keyframe" : `Copied ${taken.length} keyframes`);
+	return true;
+};
+
+/**
+ * Pastes the copied keyframes with the first at the playhead: onto the shapes they came from,
+ * or, with other shapes selected, onto each of those (what one shape's keyframes can give
+ * another: everything but its points and surfaces).
+ */
+export const pasteKeys = () => {
+	const state = editor();
+	if (!keyClipboard || keyClipboard.length === 0) {
+		return;
+	}
+	const sources = [...new Set(keyClipboard.map((one) => one.shapeId))];
+	const selected = unlocked(selectedShapes(state)).map((shape) => shape.id);
+	const isOnOthers = selected.length > 0 && selected.some((id) => !sources.includes(id));
+	const { duration } = state.doc.animation;
+	const pasted: string[] = [];
+	let leftOut = 0;
+	state.commit((doc) => {
+		const place = (shapeId: string, one: NonNullable<typeof keyClipboard>[number]) => {
+			const time = state.time + one.after;
+			if (time > duration + SAME_TIME || !doc.shapes.some((shape) => shape.id === shapeId)) {
+				leftOut += 1;
+				return;
+			}
+			setKey(doc, shapeId, one.property, time, structuredClone(one.key.value), one.key.ease);
+			const track = doc.animation.tracks.find(
+				(candidate) => candidate.shapeId === shapeId && candidate.property === one.property,
+			);
+			const key = track?.keys.find((candidate) => Math.abs(candidate.time - time) < SAME_TIME);
+			if (key) {
+				key.ease = one.key.ease;
+				key.easeCurve = one.key.easeCurve;
+				pasted.push(key.id);
+			}
+		};
+		if (!isOnOthers) {
+			for (const one of keyClipboard ?? []) {
+				place(one.shapeId, one);
+			}
+			return;
+		}
+		for (const shapeId of selected) {
+			for (const one of keyClipboard ?? []) {
+				if (one.shapeId === sources[0] && !isOutlineProperty(one.property)) {
+					place(shapeId, one);
+				}
+			}
+		}
+	});
+	state.setSelectedKeyIds(pasted);
+	if (pasted.length === 0) {
+		notify("Nothing pasted", "The keyframes don't fit before the end of the loop.");
+	} else if (leftOut > 0) {
+		notify(`Pasted ${pasted.length} keyframes`, `${leftOut} would land past the end of the loop.`);
+	}
+};
+
+/** How many keyframes sit past the end of the loop, where the playhead can't get to. */
+export const keysPastEnd = (doc: TDoc) =>
+	doc.animation.tracks.reduce(
+		(count, track) =>
+			count + track.keys.filter((key) => key.time > doc.animation.duration + SAME_TIME).length,
+		0,
+	);
+
+/** Squeezes every keyframe into the loop, so the last one lands on its end. */
+export const fitKeysToLoop = () => {
+	const state = editor();
+	const { duration, framesPerSecond } = state.doc.animation;
+	const last = Math.max(
+		...state.doc.animation.tracks.flatMap((track) => track.keys.map((key) => key.time)),
+		0,
+	);
+	if (last <= duration + SAME_TIME) {
+		return;
+	}
+	state.commit((doc) => {
+		for (const track of doc.animation.tracks) {
+			const kept: typeof track.keys = [];
+			for (const key of track.keys) {
+				key.time = Math.round((key.time / last) * duration * framesPerSecond) / framesPerSecond;
+				// Two squeezed onto one frame: the later one stays.
+				if (kept.length > 0 && Math.abs(kept[kept.length - 1].time - key.time) < SAME_TIME) {
+					kept.pop();
+				}
+				kept.push(key);
+			}
+			track.keys = kept;
+		}
+	});
+};
+
+/** Removes the keyframes past the end of the loop. */
+export const deleteKeysPastEnd = () => {
+	const state = editor();
+	state.commit((doc) => {
+		for (const track of doc.animation.tracks) {
+			track.keys = track.keys.filter((key) => key.time <= doc.animation.duration + SAME_TIME);
+		}
+		doc.animation.tracks = doc.animation.tracks.filter((track) => track.keys.length > 0);
 	});
 };
 

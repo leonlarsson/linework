@@ -380,16 +380,28 @@ const AnimateChapter = () => (
 
 		<Topic title="The timeline">
 			<ul>
-				<li>Click or drag on a track to move the playhead.</li>
+				<li>Drag on the ruler to move the playhead. A click on a track moves it there too.</li>
 
 				<li>
-					Click a keyframe to select it (<Kbd>Shift</Kbd>-click adds to the selection). Drag it to
-					move it in time. <Kbd>Delete</Kbd> removes it.
+					Click a keyframe to select it (<Kbd>Shift</Kbd>-click adds to the selection), or drag
+					across the tracks to box several. Drag one to move all the selected ones in time.{" "}
+					<Kbd>Delete</Kbd> removes them.
+				</li>
+
+				<li>
+					<Kbd>Ctrl+C</Kbd> copies the selected keyframes and <Kbd>Ctrl+V</Kbd> pastes them with the
+					first at the playhead. With another shape selected, they are pasted onto that shape.
 				</li>
 
 				<li>
 					<b>Ease</b> sets how the selected keyframes move to the next ones: at a constant speed,
-					with a smooth start and stop, with a bounce, or with a hold until the next keyframe.
+					with a smooth start and stop, with a bounce, or with a hold until the next keyframe.{" "}
+					<b>Custom curve</b> opens a graph of progress over time with two handles to shape it.
+				</li>
+
+				<li>
+					Keyframes past the end of a shortened loop can't play. <b>Fit keyframes</b>, shown next to
+					Length, squeezes every keyframe into the loop.
 				</li>
 
 				<li>

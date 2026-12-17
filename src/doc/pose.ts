@@ -52,7 +52,7 @@ export const sampleTrack = (track: TTrack, time: number): TKeyValue | undefined 
 			const to = keys[i];
 			const span = to.time - from.time;
 			const t = span > 0 ? (time - from.time) / span : 1;
-			return mixValues(from.value, to.value, ease(from.ease, t));
+			return mixValues(from.value, to.value, ease(from.ease, t, from.easeCurve));
 		}
 	}
 	return last.value;
