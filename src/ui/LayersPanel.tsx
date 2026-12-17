@@ -208,6 +208,9 @@ const LayerRow = ({
 		: shape.fill
 			? mainColorOf(shape.fill)
 			: null;
+	// What a text says, beside its name, unless its name already is that.
+	const said = shape.text?.content.replace(/\s+/g, " ").trim() ?? "";
+	const words = said !== "" && said.toLowerCase() !== shape.name.trim().toLowerCase() ? said : null;
 	return (
 		<div
 			className={styles.row}
@@ -278,6 +281,12 @@ const LayerRow = ({
 					onDoubleClick={() => onRename(true)}
 				>
 					{shape.name}
+
+					{words !== null && (
+						<span className={styles.words} data-layer-words="">
+							{words}
+						</span>
+					)}
 				</button>
 			)}
 

@@ -171,6 +171,16 @@
 	color: var(--text-faint);
 }
 
+/* What a text says, after its name: the first to go when the row is narrow. */
+.words {
+	margin-left: 6px;
+	color: var(--text-muted);
+}
+
+.row[data-hidden] .words {
+	color: var(--text-faint);
+}
+
 .name:focus-visible {
 	outline: 1px solid var(--accent);
 	outline-offset: -1px;

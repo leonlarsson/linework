@@ -64,7 +64,14 @@ test("a text is found by the words it says", async ({ page }) => {
 	await page.keyboard.press("Control+f");
 	await page.keyboard.type("grilled");
 	await expect(page.getByText(`1 of ${total}`)).toBeVisible();
-	await expect(page.locator("[data-layer-row]").filter({ hasText: "Fish words" })).toBeVisible();
+	const row = page.locator("[data-layer-row]").filter({ hasText: "Fish words" }).first();
+	await expect(row).toBeVisible();
+	// Its row says the words beside the name, and gives them up before it spills when narrow.
+	await expect(row.locator("[data-layer-words]")).toHaveText("GRILLED EEL");
+	await act(page, (s) => s.setPreferences({ sidePanelWidth: 200 }));
+	expect(await row.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(
+		true,
+	);
 	// The command palette finds it the same way.
 	await page.getByLabel("Search layers").blur();
 	await page.keyboard.press("Control+k");
