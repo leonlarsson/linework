@@ -110,6 +110,11 @@
 	display: contents;
 }
 
+/* Stands in for the rows out of view, which aren't drawn. */
+.spacer {
+	grid-column: 1 / -1;
+}
+
 .corner,
 .ruler {
 	position: sticky;

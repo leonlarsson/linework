@@ -276,8 +276,34 @@ let clipboard: { shapes: TShape[]; tracks: TTrack[]; from: TDoc } | null = null;
 /** The SVG that Copy last put on the system's clipboard. */
 let ownCopy: string | null = null;
 
-/** Whether text from the system's clipboard is what Copy here put there. */
-export const isOwnCopy = (text: string) => ownCopy !== null && text.trim() === ownCopy.trim();
+/**
+ * Set when the browser wouldn't let Copy write to the system's clipboard, which then still
+ * holds whatever it held before; with it, the text a paste from outside last brought in.
+ */
+let isCopyUnwritten = false;
+let lastOutside: string | null = null;
+
+/** Notes text that a paste brought in from outside, to know it again. */
+export const noteOutsidePaste = (text: string) => {
+	lastOutside = text.trim();
+};
+
+const ownCopyIs = (text: string) => {
+	ownCopy = text;
+	isCopyUnwritten = false;
+	navigator.clipboard?.writeText(text).catch(() => {
+		// No access to the clipboard: Paste here still works from memory.
+		isCopyUnwritten = true;
+	});
+};
+
+/**
+ * Whether text from the system's clipboard is what Copy here put there, or what was there
+ * (and already pasted in) before a Copy here that the browser kept off the clipboard.
+ */
+export const isOwnCopy = (text: string) =>
+	ownCopy !== null &&
+	(text.trim() === ownCopy.trim() || (isCopyUnwritten && text.trim() === lastOutside));
 
 /** A paste from outside took the key press: the shapes copied here aren't pasted as well. */
 let isPasteTaken = false;
@@ -320,10 +346,7 @@ export const copySelection = () => {
 	};
 	// On the system's clipboard too, as SVG: for pasting into anything else that draws.
 	const svg = displayListToSvg(buildDisplayList({ ...state.doc, shapes, groups: [] }, state.time));
-	ownCopy = svg;
-	navigator.clipboard?.writeText(svg).catch(() => {
-		// No access to the clipboard: Paste here still works from memory.
-	});
+	ownCopyIs(svg);
 	notify(shapes.length === 1 ? `Copied ${shapes[0].name}` : `Copied ${shapes.length} shapes`);
 };
 
@@ -1872,10 +1895,7 @@ export const copySelectedKeys = () => {
 	keyClipboard = taken.map((one) => ({ ...one, after: one.key.time - first }));
 	copiedLast = "keys";
 	// The system's clipboard gets a note, so a paste here isn't taken for something from outside.
-	ownCopy = `${taken.length} keyframes`;
-	navigator.clipboard?.writeText(ownCopy).catch(() => {
-		// No access to the clipboard: Paste here still works from memory.
-	});
+	ownCopyIs(`${taken.length} keyframes`);
 	notify(taken.length === 1 ? "Copied 1 keyframe" : `Copied ${taken.length} keyframes`);
 	return true;
 };

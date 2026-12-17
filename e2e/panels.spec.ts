@@ -368,7 +368,9 @@ test("the timeline lists the selected shapes, folds their tracks and searches th
 
 test("keyframes of a move pasted onto another shape start from where that shape is", async ({
 	page,
+	context,
 }) => {
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	await openEditor(page);
 	await act(page, (s) => {
 		const [first, second] = s.doc.shapes;
@@ -391,18 +393,65 @@ test("keyframes of a move pasted onto another shape start from where that shape 
 		s.setTime(0);
 		return second.id;
 	});
-	await page.locator("canvas").first().hover();
-	await page.keyboard.press("Control+c");
-	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[1].id] }));
-	await page.keyboard.press("Control+v");
 	const pasted = () =>
 		read(page, (s) =>
 			s.doc.animation.tracks
 				.find((track) => track.shapeId === s.doc.shapes[1].id && track.property === "x")
 				?.keys.map((key) => [key.time, key.value]),
 		);
-	await expect.poll(pasted).toEqual([
-		[0, 300],
-		[1, 380],
-	]);
+	await page.locator("canvas").first().hover();
+	// Tried again if another test's copy got onto the shared clipboard in between.
+	await expect(async () => {
+		await act(page, (s) => {
+			s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] });
+			s.setSelectedKeyIds(["k1", "k2"]);
+		});
+		await page.keyboard.press("Control+c");
+		await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[1].id] }));
+		await page.keyboard.press("Control+v");
+		await expect.poll(pasted, { timeout: 1500 }).toEqual([
+			[0, 300],
+			[1, 380],
+		]);
+	}).toPass({ timeout: 12000 });
+});
+
+test("the timeline draws only the shapes in view", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) => {
+		s.setPreferences({ timelineShowsAll: true });
+		s.commit((doc) => {
+			const base = JSON.stringify(doc.shapes[0]);
+			for (let i = 0; i < 200; i += 1) {
+				const copy = JSON.parse(base);
+				copy.id = `copy${i}`;
+				copy.name = `Copy ${i}`;
+				copy.groupId = null;
+				doc.shapes.push(copy);
+				doc.animation.tracks.push({
+					id: `track${i}`,
+					shapeId: copy.id,
+					property: "x",
+					keys: [{ id: `key${i}`, time: 0, value: 0, ease: "linear" }],
+				});
+			}
+		});
+	});
+	const timeline = page.getByRole("region", { name: "Timeline" });
+	const lanes = timeline.locator("[data-shape]");
+	expect(await lanes.count()).toBeLessThan(40);
+	// Scrolled to the end, the last shapes are there, and the list is as tall as all of them.
+	await timeline.getByRole("button", { name: "Copy 199" }).waitFor();
+	await timeline
+		.locator("[data-shape]")
+		.first()
+		.evaluate((lane) => {
+			const scroller = lane.parentElement?.parentElement?.parentElement;
+			if (scroller) {
+				scroller.scrollTop = scroller.scrollHeight;
+			}
+		});
+	await expect(timeline.getByRole("button", { name: "Copy 199" })).toHaveCount(0);
+	await expect(timeline.getByRole("button", { name: "Ring" })).toBeVisible();
+	expect(await lanes.count()).toBeLessThan(40);
 });

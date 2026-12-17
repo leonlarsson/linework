@@ -2,6 +2,7 @@ import {
 	type CSSProperties,
 	type PointerEvent as ReactPointerEvent,
 	type RefObject,
+	useEffect,
 	useRef,
 	useState,
 } from "react";
@@ -471,6 +472,11 @@ const effectsNote = (shape: Pick<TShape, "effects">) =>
 		.map((effect) => `${effectInfo(effect.kind).label} ×${effect.cycleCount}`)
 		.join(" · ");
 
+/** A row's height: must match `--row-height` in the stylesheet. */
+const ROW_HEIGHT = 26;
+/** How far past the view rows are still drawn, so a scroll never shows a gap. */
+const SPARE_HEIGHT = ROW_HEIGHT * 12;
+
 /** The animation over time: the playhead, every animated shape, and its keyframes. */
 export const Timeline = () => {
 	const shapes = useEditor((s) => s.doc.shapes);
@@ -491,6 +497,22 @@ export const Timeline = () => {
 	const [query, setQuery] = useState("");
 	// The shapes whose tracks are folded away under their own row.
 	const [foldedIds, setFoldedIds] = useState<string[]>([]);
+	const body = useRef<HTMLDivElement>(null);
+	const [scroll, setScroll] = useState({ top: 0, height: 400 });
+	// The list's own height, to know how many rows fit.
+	useEffect(() => {
+		const element = body.current;
+		if (!element) {
+			return;
+		}
+		const observer = new ResizeObserver(() => {
+			setScroll((known) =>
+				known.height === element.clientHeight ? known : { ...known, height: element.clientHeight },
+			);
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
 	const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 	const matches = (text: string) => words.every((word) => text.toLowerCase().includes(word));
 
@@ -547,6 +569,25 @@ export const Timeline = () => {
 		};
 	});
 	const shown = listed.filter((entry) => entry.isMatch);
+	// Only the shapes in view (and a few around) are drawn: a document can have hundreds.
+	const tops: number[] = [];
+	let fullHeight = 0;
+	for (const entry of shown) {
+		tops.push(fullHeight);
+		fullHeight += ROW_HEIGHT * (1 + (foldedIds.includes(entry.shape.id) ? 0 : entry.rows.length));
+	}
+	const viewTop = scroll.top - SPARE_HEIGHT;
+	const viewBottom = scroll.top + scroll.height + SPARE_HEIGHT;
+	let from = 0;
+	while (from < shown.length && (tops[from + 1] ?? fullHeight) < viewTop) {
+		from += 1;
+	}
+	let to = from;
+	while (to < shown.length && tops[to] < viewBottom) {
+		to += 1;
+	}
+	const heightBefore = tops[from] ?? fullHeight;
+	const heightAfter = fullHeight - (tops[to] ?? fullHeight);
 	const hiddenCount = onlySelected
 		? shapes.filter(
 				(shape) =>
@@ -644,7 +685,14 @@ export const Timeline = () => {
 		<section className={styles.timeline} aria-label="Timeline" data-folded={isFolded || undefined}>
 			<Transport query={query} onQueryChange={setQuery} />
 
-			<div className={styles.body}>
+			<div
+				ref={body}
+				className={styles.body}
+				onScroll={(event) => {
+					const top = event.currentTarget.scrollTop;
+					setScroll((known) => (known.top === top ? known : { ...known, top }));
+				}}
+			>
 				<div ref={rows} className={styles.rows}>
 					<div className={styles.corner} />
 
@@ -652,7 +700,9 @@ export const Timeline = () => {
 						<Ruler />
 					</div>
 
-					{shown.map(({ shape, own, rows: shapeRows }) => {
+					{heightBefore > 0 && <div className={styles.spacer} style={{ height: heightBefore }} />}
+
+					{shown.slice(from, to).map(({ shape, own, rows: shapeRows }) => {
 						const note = effectsNote(shape);
 						const { isSelected } = shape;
 						const isShapeFolded = foldedIds.includes(shape.id);
@@ -719,6 +769,8 @@ export const Timeline = () => {
 							</div>
 						);
 					})}
+
+					{heightAfter > 0 && <div className={styles.spacer} style={{ height: heightAfter }} />}
 
 					{shown.length === 0 && words.length > 0 && (
 						<p className={styles.empty}>No tracks match "{query}".</p>

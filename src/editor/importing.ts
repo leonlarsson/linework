@@ -3,7 +3,7 @@ import { mainColorOf } from "#/doc/paint";
 import type { TGroup, TShape } from "#/doc/schema";
 import { svgInText } from "#/doc/svgText";
 
-import { isOwnCopy } from "./commands";
+import { isOwnCopy, noteOutsidePaste } from "./commands";
 import { shapesFromSvg } from "./importSvg";
 import { FILE_ENDING, openDocFile } from "./persistence";
 import { editor, NO_SELECTION } from "./store";
@@ -109,6 +109,7 @@ export const importFromPaste = (data: DataTransfer | null) => {
 	}
 	for (const candidate of [text, data.getData("text/html")]) {
 		if (svgInText(candidate) !== null) {
+			noteOutsidePaste(text);
 			importSvgText(candidate, "the pasted SVG", "Pasted SVG");
 			return true;
 		}
