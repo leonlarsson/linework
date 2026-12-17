@@ -208,6 +208,22 @@ const layerOf = (use: number, width: number, height: number): ILayer | null => {
 const supportsFilter = (ctx: TContext) => typeof ctx.filter === "string";
 
 const drawGroup = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
+	if (!group.clips) {
+		drawUnmasked(ctx, group, view);
+		return;
+	}
+	// Masked: nothing of it, its glow included, shows outside the masks.
+	ctx.save();
+	ctx.setTransform(...view);
+	for (const clip of group.clips) {
+		trace(ctx, clip);
+		ctx.clip("evenodd");
+	}
+	drawUnmasked(ctx, group, view);
+	ctx.restore();
+};
+
+const drawUnmasked = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
 	const needsLayer = group.glow !== null || group.opacity < 1 || group.blend !== "normal";
 	if (!needsLayer) {
 		for (const item of group.items) {

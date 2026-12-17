@@ -58,7 +58,15 @@ const StartChapter = () => (
 				<Kbd>Ctrl+G</Kbd> groups the selected shapes. A group is one row in the layers list that you
 				can fold. Hiding, locking or dragging it affects every shape inside. Click a grouped shape
 				on the canvas to select the whole group. Hold <Kbd>Ctrl</Kbd> and click to select a single
-				shape. <Kbd>Ctrl+Shift+G</Kbd> ungroups.
+				shape. <Kbd>Ctrl+Shift+G</Kbd> ungroups. Groups can hold other groups: group a selection
+				that includes a whole group, or drag a row onto an open group in the layers list.
+			</p>
+
+			<p>
+				<b>Object → Make clipping mask</b> <Kbd>Ctrl+Alt+M</Kbd> groups the selected shapes and
+				makes the bottom one a mask: the others show only inside it. The mask keeps its own fill and
+				stroke, and can be moved and animated like any shape. <b>Release clipping mask</b> shows
+				everything again.
 			</p>
 		</Topic>
 

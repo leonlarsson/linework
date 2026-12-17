@@ -3,8 +3,15 @@ import { isStraightEdge } from "#/doc/bezier";
 import { combineShapes, type TBooleanKind } from "#/doc/boolean";
 import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
-import { groupsForCopies, membersOf, nextGroupName } from "#/doc/groups";
+import {
+	groupIdsUnder,
+	groupsForCopies,
+	membersOf,
+	nextGroupName,
+	pathOfGroup,
+} from "#/doc/groups";
 import { newId } from "#/doc/ids";
+import { makeGroup } from "#/doc/makers";
 import {
 	connectedPoints,
 	connectWithLine,
@@ -1061,39 +1068,180 @@ export const canGroup = () => !editor().selection.editingId && selectedShapes(ed
 export const canUngroup = () =>
 	!editor().selection.editingId && selectedShapes(editor()).some((shape) => shape.groupId !== null);
 
-/** Makes one group of the selected shapes, where the topmost of them is. */
-export const groupSelection = () => {
+/** The groups every shape of which is among `ids`, by id. */
+const wholeGroupsIn = (doc: TDoc, ids: Set<string>) =>
+	new Set(
+		doc.groups
+			.filter((group) => membersOf(doc, group.id).every((shape) => ids.has(shape.id)))
+			.map((group) => group.id),
+	);
+
+/**
+ * Makes one group of the selected shapes, where the topmost of them is. A group that's
+ * selected whole goes in as a group; the new one sits in the group they all were in, if any.
+ */
+const groupOfSelection = (rest: { name?: string; isClipped?: boolean } = {}) => {
 	const state = editor();
 	if (!canGroup()) {
-		return;
+		return null;
 	}
 	const ids = new Set(state.selection.shapeIds);
-	const group = { id: newId(), name: nextGroupName(state.doc) };
+	const whole = wholeGroupsIn(state.doc, ids);
+	// What goes into the new group: each selected shape, or the outermost whole group around it.
+	const parents = new Set<string | null>();
+	const taken = new Map<string, string | null>();
+	for (const shape of selectedShapes(state)) {
+		const outermost = pathOfGroup(state.doc, shape.groupId).find((group) => whole.has(group.id));
+		taken.set(shape.id, outermost?.id ?? null);
+		parents.add(outermost ? outermost.parentId : shape.groupId);
+	}
+	const [onlyParent] = parents;
+	const group = makeGroup(rest.name ?? nextGroupName(state.doc), {
+		parentId: parents.size === 1 ? (onlyParent ?? null) : null,
+		isClipped: rest.isClipped ?? false,
+	});
 	state.commit((doc) => {
 		const picked = doc.shapes.filter((shape) => ids.has(shape.id));
 		const top = doc.shapes.reduce((last, shape, at) => (ids.has(shape.id) ? at : last), -1);
 		const below = doc.shapes.slice(0, top + 1).filter((shape) => !ids.has(shape.id));
 		for (const shape of picked) {
-			shape.groupId = group.id;
+			const inside = taken.get(shape.id) ?? null;
+			const moved = inside ? doc.groups.find((candidate) => candidate.id === inside) : null;
+			if (moved) {
+				moved.parentId = group.id;
+			} else {
+				shape.groupId = group.id;
+			}
 		}
 		doc.groups.push(group);
 		doc.shapes = [...below, ...picked, ...doc.shapes.slice(top + 1)];
 	});
 	state.setGroupUnfolded(group.id, true);
+	return group.id;
 };
 
-/** Takes apart every group the selection touches: its shapes stay where they are. */
+export const groupSelection = () => {
+	groupOfSelection();
+};
+
+/**
+ * Takes apart the groups the selection touches: for each selected shape the outermost group
+ * that's selected whole, or else the one it's directly in. What was inside stays where it is,
+ * one level up.
+ */
 export const ungroupSelection = () => {
 	const state = editor();
-	const groupIds = new Set(selectedShapes(state).map((shape) => shape.groupId));
+	const ids = new Set(state.selection.shapeIds);
+	const whole = wholeGroupsIn(state.doc, ids);
+	const gone = new Set<string>();
+	for (const shape of selectedShapes(state)) {
+		const outermost = pathOfGroup(state.doc, shape.groupId).find((group) => whole.has(group.id));
+		const id = outermost?.id ?? shape.groupId;
+		if (id !== null) {
+			gone.add(id);
+		}
+	}
 	state.commit((doc) => {
-		for (const shape of doc.shapes) {
-			if (shape.groupId !== null && groupIds.has(shape.groupId)) {
-				shape.groupId = null;
+		// Innermost first, so what's inside two dissolved groups ends up outside both.
+		const order = doc.groups
+			.filter((group) => gone.has(group.id))
+			.sort((a, b) => pathOfGroup(doc, b.id).length - pathOfGroup(doc, a.id).length);
+		for (const group of order) {
+			for (const shape of doc.shapes) {
+				if (shape.groupId === group.id) {
+					shape.groupId = group.parentId;
+				}
+			}
+			for (const other of doc.groups) {
+				if (other.parentId === group.id) {
+					other.parentId = group.parentId;
+				}
+			}
+		}
+		doc.groups = doc.groups.filter((group) => !gone.has(group.id));
+	});
+};
+
+/** The clipped groups the selection is in. */
+const clippedGroupsOfSelection = () => {
+	const state = editor();
+	const ids = new Set<string>();
+	for (const shape of selectedShapes(state)) {
+		for (const group of pathOfGroup(state.doc, shape.groupId)) {
+			if (group.isClipped) {
+				ids.add(group.id);
+			}
+		}
+	}
+	return ids;
+};
+
+export const canMakeMask = () =>
+	!editor().selection.editingId && selectedShapes(editor()).length > 1;
+
+export const canReleaseMask = () => clippedGroupsOfSelection().size > 0;
+
+/**
+ * Makes the bottom selected shape a mask for the others: they're grouped (unless they are one
+ * whole group already) and show only inside the areas that shape encloses.
+ */
+export const makeClippingMask = () => {
+	const state = editor();
+	if (!canMakeMask()) {
+		return;
+	}
+	const shapes = selectedShapes(state);
+	const [mask] = shapes;
+	if (mask.picture === null && topologyOf(mask).surfaces.length === 0) {
+		notify(
+			"The bottom shape can't mask",
+			`${mask.name} is an open line. A mask needs a closed area.`,
+		);
+		return;
+	}
+	const ids = new Set(shapes.map((shape) => shape.id));
+	const whole = state.doc.groups.find((group) => {
+		const members = membersOf(state.doc, group.id);
+		return members.length === ids.size && members.every((shape) => ids.has(shape.id));
+	});
+	if (whole) {
+		state.commit((doc) => {
+			const group = doc.groups.find((candidate) => candidate.id === whole.id);
+			if (group) {
+				group.isClipped = true;
+			}
+		});
+	} else {
+		groupOfSelection({ isClipped: true });
+	}
+	notify(
+		"Clipping mask made",
+		`${mask.name} masks the ${ids.size === 2 ? "shape" : "shapes"} above it.`,
+	);
+};
+
+/** The groups the selection is in stop clipping; they stay groups. */
+export const releaseClippingMask = () => {
+	const ids = clippedGroupsOfSelection();
+	if (ids.size === 0) {
+		return;
+	}
+	editor().commit((doc) => {
+		for (const group of doc.groups) {
+			if (ids.has(group.id)) {
+				group.isClipped = false;
 			}
 		}
 	});
 };
+
+export const setGroupClipped = (groupId: string, isClipped: boolean) =>
+	editor().commit((doc) => {
+		const group = doc.groups.find((candidate) => candidate.id === groupId);
+		if (group) {
+			group.isClipped = isClipped;
+		}
+	});
 
 export const renameGroup = (groupId: string, name: string) =>
 	editor().commit((doc) => {
@@ -1105,8 +1253,9 @@ export const renameGroup = (groupId: string, name: string) =>
 
 const eachInGroup = (groupId: string, recipe: (shape: TShape) => void) =>
 	editor().commit((doc) => {
+		const ids = groupIdsUnder(doc, groupId);
 		for (const shape of doc.shapes) {
-			if (shape.groupId === groupId) {
+			if (shape.groupId !== null && ids.has(shape.groupId)) {
 				recipe(shape);
 			}
 		}
@@ -1122,7 +1271,7 @@ export const setGroupLocked = (groupId: string, isLocked: boolean) =>
 		shape.isLocked = isLocked;
 	});
 
-/** Selects a group's shapes. */
+/** Selects everything in a group. */
 export const selectGroup = (groupId: string, adds = false) => {
 	const state = editor();
 	const ids = membersOf(state.doc, groupId).map((shape) => shape.id);
@@ -1132,37 +1281,57 @@ export const selectGroup = (groupId: string, adds = false) => {
 	});
 };
 
-/**
- * Drops a shape, or a whole group, beside a shape in the layer list: above it (later in the
- * document) or below. A shape joins the group of the one it lands beside, or leaves its own
- * when that one is in none; a group lands clear of any other.
- */
-export const dropInLayers = (
-	what: { shapeId: string } | { groupId: string },
-	besideShapeId: string,
-	side: "above" | "below",
-	/** Beside a group's own row instead of a shape's: clear of that whole group. */
-	clearOfGroup = false,
-) => {
+/** Where a row dragged in the layer list lands. */
+export type TLayerDrop =
+	/** Beside a shape (above is later in the document), in whatever group that shape is in. */
+	| { besideShapeId: string; side: "above" | "below" }
+	/** Beside a whole group, in whatever group that one is in. */
+	| { besideGroupId: string; side: "above" | "below" }
+	/** Inside a group, on top. */
+	| { intoGroupId: string };
+
+/** Drops a shape, or a whole group, somewhere else in the layer list. */
+export const dropInLayers = (what: { shapeId: string } | { groupId: string }, to: TLayerDrop) => {
 	editor().commit((doc) => {
+		const movedGroups = "groupId" in what ? groupIdsUnder(doc, what.groupId) : new Set<string>();
 		const moved = doc.shapes.filter((shape) =>
-			"shapeId" in what ? shape.id === what.shapeId : shape.groupId === what.groupId,
+			"shapeId" in what
+				? shape.id === what.shapeId
+				: shape.groupId !== null && movedGroups.has(shape.groupId),
 		);
-		const beside = doc.shapes.find((shape) => shape.id === besideShapeId);
-		if (moved.length === 0 || !beside || moved.includes(beside)) {
+		const rest = doc.shapes.filter((shape) => !moved.includes(shape));
+		let at: number;
+		let parentId: string | null;
+		if ("besideShapeId" in to) {
+			const beside = rest.find((shape) => shape.id === to.besideShapeId);
+			if (!beside) {
+				return;
+			}
+			at = rest.indexOf(beside) + (to.side === "above" ? 1 : 0);
+			parentId = beside.groupId;
+		} else {
+			const groupId = "besideGroupId" in to ? to.besideGroupId : to.intoGroupId;
+			const group = doc.groups.find((candidate) => candidate.id === groupId);
+			const ids = groupIdsUnder(doc, groupId);
+			const members = rest.filter((shape) => shape.groupId !== null && ids.has(shape.groupId));
+			// Nowhere to land beside or inside what's being dragged itself.
+			if (!group || members.length === 0 || movedGroups.has(groupId)) {
+				return;
+			}
+			const isBelow = "besideGroupId" in to && to.side === "below";
+			at = isBelow ? rest.indexOf(members[0]) : rest.indexOf(members[members.length - 1]) + 1;
+			parentId = "intoGroupId" in to ? groupId : group.parentId;
+		}
+		if (moved.length === 0 || (parentId !== null && movedGroups.has(parentId))) {
 			return;
 		}
-		const rest = doc.shapes.filter((shape) => !moved.includes(shape));
-		let at = rest.indexOf(beside) + (side === "above" ? 1 : 0);
-		const besideGroup = beside.groupId;
-		if (besideGroup !== null && (clearOfGroup || "groupId" in what)) {
-			// Past the whole group it would otherwise land inside.
-			const members = rest.filter((shape) => shape.groupId === besideGroup);
-			at =
-				side === "above" ? rest.indexOf(members[members.length - 1]) + 1 : rest.indexOf(members[0]);
-		}
 		if ("shapeId" in what) {
-			moved[0].groupId = clearOfGroup ? null : besideGroup;
+			moved[0].groupId = parentId;
+		} else {
+			const group = doc.groups.find((candidate) => candidate.id === what.groupId);
+			if (group) {
+				group.parentId = parentId;
+			}
 		}
 		rest.splice(at, 0, ...moved);
 		doc.shapes = rest;

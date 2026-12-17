@@ -355,6 +355,10 @@ export type TBackground = z.output<typeof BackgroundSchema>;
 export const GroupSchema = z.object({
 	id: z.string(),
 	name: z.string().default("Group"),
+	/** The group it's in, or null at the top of the list. */
+	parentId: z.string().nullable().default(null),
+	/** Its bottom shape is a mask: everything above it in the group shows only inside that shape. */
+	isClipped: z.boolean().default(false),
 });
 export type TGroup = z.output<typeof GroupSchema>;
 

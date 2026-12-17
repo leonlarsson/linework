@@ -2,8 +2,7 @@ import { mixColors, withAlpha } from "#/lib/color";
 import { seededRandom, type TVec } from "#/lib/math";
 
 import { newEffect } from "../effects";
-import { newId } from "../ids";
-import { newDoc } from "../makers";
+import { makeGroup, newDoc } from "../makers";
 import type { TDoc, TEffect, TEffectKind, TGroup, TShape, TTrack } from "../schema";
 
 import {
@@ -2216,7 +2215,7 @@ export const createStreetDoc = (): TDoc => {
 			to += 1;
 		}
 		if (to - from > 1) {
-			const group = { id: newId(), name: thing };
+			const group = makeGroup(thing);
 			groups.push(group);
 			for (const entry of scene.slice(from, to)) {
 				entry.shape.groupId = group.id;

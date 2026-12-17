@@ -1,7 +1,6 @@
-import { newId } from "#/doc/ids";
-import { rectShape } from "#/doc/makers";
+import { makeGroup, rectShape } from "#/doc/makers";
 import { mainColorOf } from "#/doc/paint";
-import type { TShape } from "#/doc/schema";
+import type { TGroup, TShape } from "#/doc/schema";
 import { svgInText } from "#/doc/svgText";
 
 import { isOwnCopy } from "./commands";
@@ -22,16 +21,24 @@ const LONGEST_PICTURE_SIDE = 1600;
 /** Pictures within this many bytes are kept as they are; others are packed again. */
 const LIGHT_PICTURE_BYTES = 400_000;
 
-/** Adds shapes on top; with a name, and more than one of them, as a group of that name. */
-const addShapes = (shapes: TShape[], groupName?: string) => {
+/**
+ * Adds shapes on top; with a name, and more than one of them, as a group of that name. The
+ * groups the shapes came with (`inner`) go inside it.
+ */
+const addShapes = (shapes: TShape[], groupName?: string, inner: TGroup[] = []) => {
 	const state = editor();
 	toolOf(state.tool).onCancel?.();
-	const group = groupName && shapes.length > 1 ? { id: newId(), name: groupName } : null;
+	const group = groupName && shapes.length > 1 ? makeGroup(groupName) : null;
 	state.commit((doc) => {
 		if (group) {
 			doc.groups.push(group);
 		}
-		doc.shapes.push(...shapes.map((shape) => ({ ...shape, groupId: group?.id ?? null })));
+		doc.groups.push(
+			...inner.map((own) => ({ ...own, parentId: own.parentId ?? group?.id ?? null })),
+		);
+		doc.shapes.push(
+			...shapes.map((shape) => ({ ...shape, groupId: shape.groupId ?? group?.id ?? null })),
+		);
 	});
 	state.setTool("select");
 	state.select({ ...NO_SELECTION, shapeIds: shapes.map((shape) => shape.id) });
@@ -68,7 +75,7 @@ export const importSvgText = (text: string, from: string, groupName: string) => 
 		notify(`Nothing to import from ${from}`, `It has no paths or shapes.${left}`, "error");
 		return false;
 	}
-	addShapes(imported.shapes, groupName);
+	addShapes(imported.shapes, groupName, imported.groups);
 	const count = imported.shapes.length;
 	notify(
 		`Imported ${count} shape${count === 1 ? "" : "s"} from ${from}`,

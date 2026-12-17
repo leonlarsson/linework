@@ -26,6 +26,41 @@ export const polygonPath = (points: TVec[]): TPath => [
 	["Z"],
 ];
 
+/** The path moved through a matrix `[a, b, c, d, e, f]`. Circles keep their radius times the matrix's scale. */
+export const transformPath = (
+	path: TPath,
+	[a, b, c, d, e, f]: [number, number, number, number, number, number],
+): TPath => {
+	const x = (px: number, py: number) => a * px + c * py + e;
+	const y = (px: number, py: number) => b * px + d * py + f;
+	return path.map((segment): TSegment => {
+		switch (segment[0]) {
+			case "M":
+			case "L":
+				return [segment[0], x(segment[1], segment[2]), y(segment[1], segment[2])];
+			case "C":
+				return [
+					"C",
+					x(segment[1], segment[2]),
+					y(segment[1], segment[2]),
+					x(segment[3], segment[4]),
+					y(segment[3], segment[4]),
+					x(segment[5], segment[6]),
+					y(segment[5], segment[6]),
+				];
+			case "O":
+				return [
+					"O",
+					x(segment[1], segment[2]),
+					y(segment[1], segment[2]),
+					segment[3] * Math.sqrt(Math.abs(a * d - b * c)),
+				];
+			default:
+				return segment;
+		}
+	});
+};
+
 /** The path as an SVG `d` attribute. */
 export const pathToSvg = (path: TPath, decimals = 2) => {
 	const n = (value: number) => String(round(value, decimals));

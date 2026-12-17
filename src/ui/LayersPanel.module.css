@@ -196,13 +196,15 @@
 /* ------------------------------------------------------------ groups */
 
 /* A shape in a group, a step in under the group's row. */
-.row[data-in-group] {
-	padding-left: 30px;
-}
-
 .row[data-group-row] {
 	gap: 2px;
-	padding-left: 4px;
+}
+
+/* What a row is, said quietly after its name: a clipped group's mask. */
+.note {
+	flex: none;
+	color: var(--text-muted);
+	font-size: 11px;
 }
 
 .fold {

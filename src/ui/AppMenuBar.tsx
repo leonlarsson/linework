@@ -1,5 +1,6 @@
 import { formatForDisplay } from "@tanstack/react-hotkeys";
 
+import { pathOfGroup } from "#/doc/groups";
 import {
 	align,
 	applyTransforms,
@@ -23,9 +24,11 @@ import {
 	invertSelection,
 	joinShapes,
 	keySelection,
+	makeClippingMask,
 	markSelectionAsDots,
 	partsOfShape,
 	pasteClipboard,
+	releaseClippingMask,
 	resetTransforms,
 	selectAll,
 	selectAllSurfaces,
@@ -204,6 +207,24 @@ const ObjectMenu = () => {
 				shortcut={keys("Mod+Shift+G")}
 				disabled={!shapes.some((shape) => shape.groupId !== null)}
 				onClick={ungroupSelection}
+			/>
+
+			<MenuSeparator />
+
+			<MenuItem
+				label="Make clipping mask"
+				shortcut={keys("Mod+Alt+M")}
+				disabled={count < 2 || selection.editingId !== null}
+				onClick={makeClippingMask}
+			/>
+
+			<MenuItem
+				label="Release clipping mask"
+				shortcut={keys("Mod+Alt+Shift+M")}
+				disabled={
+					!shapes.some((shape) => pathOfGroup(doc, shape.groupId).some((group) => group.isClipped))
+				}
+				onClick={releaseClippingMask}
 			/>
 
 			<MenuSeparator />

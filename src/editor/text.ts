@@ -6,7 +6,7 @@ import groteskUrl from "@fontsource/space-grotesk/files/space-grotesk-latin-700-
 import type { Font } from "opentype.js";
 
 import { newId } from "#/doc/ids";
-import { newShape } from "#/doc/makers";
+import { makeGroup, newShape } from "#/doc/makers";
 import { moveOrigin } from "#/doc/operations";
 import type { TPaint, TShape, TText } from "#/doc/schema";
 import { filledShapeFromPathData } from "#/doc/svgPath";
@@ -338,7 +338,7 @@ export const changeText = (shapeId: string, changes: Partial<TText>) => {
 };
 
 /** The letters of a text shape as shapes of their own, looking as the text did. */
-const lettersOf = (shape: TShape, text: TText, font: Font, groupId: string | null) =>
+const lettersOf = (shape: TShape, text: TText, font: Font, groupId: string) =>
 	layoutText(font, optionsOf(text)).letters.flatMap((letter) => {
 		const made = filledShapeFromPathData(letter.d, letter.character, INK);
 		if (!made) {
@@ -349,7 +349,7 @@ const lettersOf = (shape: TShape, text: TText, font: Font, groupId: string | nul
 			id: newId(),
 			name: letter.character,
 			text: null,
-			groupId: groupId ?? shape.groupId,
+			groupId,
 			points: made.points,
 			edges: made.edges,
 			surfaces: made.surfaces,
@@ -392,18 +392,16 @@ export const convertTextToShapes = async () => {
 				madeIds.push(shape.id);
 				continue;
 			}
-			const group =
-				source.groupId === null ? { id: newId(), name: titleOf(source.text.content) } : null;
+			// A group of the letters, inside whatever group the text was in.
+			const group = makeGroup(titleOf(source.text.content), { parentId: source.groupId });
 			// Made from the shape as it was before this change began: a plain copy, not a draft.
-			const letters = lettersOf(source, source.text, font, group?.id ?? null);
+			const letters = lettersOf(source, source.text, font, group.id);
 			if (letters.length < 2) {
 				shape.text = null;
 				madeIds.push(shape.id);
 				continue;
 			}
-			if (group) {
-				doc.groups.push(group);
-			}
+			doc.groups.push(group);
 			doc.shapes.splice(at, 1, ...letters);
 			doc.animation.tracks = doc.animation.tracks.filter((track) => track.shapeId !== id);
 			madeIds.push(...letters.map((letter) => letter.id));

@@ -16,8 +16,10 @@ import {
 	invertSelection,
 	joinShapes,
 	keySelection,
+	makeClippingMask,
 	nudge,
 	pasteSoon,
+	releaseClippingMask,
 	selectAll,
 	selectConnected,
 	selectUnderPointer,
@@ -218,6 +220,16 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+Shift+G",
 		callback: ungroupSelection,
 		options: { meta: { name: "Ungroup", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+M",
+		callback: makeClippingMask,
+		options: { meta: { name: "Make clipping mask", group: "Arrange" } },
+	},
+	{
+		hotkey: "Mod+Alt+Shift+M",
+		callback: releaseClippingMask,
+		options: { meta: { name: "Release clipping mask", group: "Arrange" } },
 	},
 	{
 		hotkey: "Mod+]",

@@ -1,5 +1,5 @@
-import { newShape } from "#/doc/makers";
-import type { TGradientStop, TPaint, TShape } from "#/doc/schema";
+import { makeGroup, newShape } from "#/doc/makers";
+import type { TGradientStop, TGroup, TPaint, TShape } from "#/doc/schema";
 import {
 	ellipseSubpath,
 	fillByRule,
@@ -162,6 +162,10 @@ interface IImportContext {
 	/** Any CSS colour as "#rrggbb" or "#rrggbbaa", by asking a canvas. */
 	toColor: (css: string) => string;
 	shapes: TShape[];
+	/** The file's own groups that hold more than one thing, and those that clip. */
+	groups: TGroup[];
+	/** The groups being walked through right now, the innermost last. */
+	open: TGroup[];
 	skippedCount: number;
 	names: Map<string, number>;
 }
@@ -408,6 +412,101 @@ const SKIPPED_QUIETLY = new Set([
 	"namedview",
 ]);
 
+/** The id a `url(#id)` points at. */
+const urlTarget = (value: string | null | undefined) =>
+	value?.match(/url\(\s*["']?#([^"')\s]+)/)?.[1] ?? null;
+
+/**
+ * The mask an element's `clip-path` asks for, as one shape without a look of its own, placed
+ * as the element is. Null without one, or for one measured in the element's own box.
+ */
+const maskOf = (element: Element, matrix: TMatrix, context: IImportContext): TShape | null => {
+	const id = urlTarget(
+		declarationsOf(element.getAttribute("style") ?? "")["clip-path"] ??
+			element.getAttribute("clip-path"),
+	);
+	const clip = id ? context.byId.get(id) : undefined;
+	if (
+		!clip ||
+		clip.localName.toLowerCase() !== "clippath" ||
+		clip.getAttribute("clipPathUnits") === "objectBoundingBox"
+	) {
+		return null;
+	}
+	const base = multiply(matrix, parseTransform(clip.getAttribute("transform") ?? ""));
+	const placed = [...clip.children].flatMap((child) => {
+		const own = multiply(base, parseTransform(child.getAttribute("transform") ?? ""));
+		return (subpathsOf(child) ?? []).map((subpath) => transformSubpath(subpath, own));
+	});
+	const { points, edges } = networkOfSubpaths(placed, { closesOpenSubpaths: true });
+	if (edges.length === 0) {
+		return null;
+	}
+	const shape = newShape({
+		name: "Mask",
+		points,
+		edges,
+		origin: centerOf(boundsOf(points.map((point): TVec => [point.x, point.y]))),
+	});
+	shape.stroke.enabled = false;
+	return shape;
+};
+
+const groupNameOf = (element: Element, context: IImportContext) => {
+	const own =
+		element.getAttribute("data-name") ??
+		element.getAttribute("inkscape:label") ??
+		element.getAttribute("id");
+	if (own && own.length <= 40) {
+		return own;
+	}
+	const count = (context.names.get("Group") ?? 0) + 1;
+	context.names.set("Group", count);
+	return `Group ${count}`;
+};
+
+/**
+ * Walks what's inside a group of the file as a group here. It's kept when it ends up holding
+ * more than one thing, or when it clips; a wrapper around one thing just passes it up.
+ */
+const walkGroup = (
+	name: string,
+	mask: TShape | null,
+	context: IImportContext,
+	inside: () => void,
+) => {
+	const parent = context.open[context.open.length - 1] ?? null;
+	const group = makeGroup(name, { parentId: parent?.id ?? null, isClipped: mask !== null });
+	const from = context.shapes.length;
+	context.open.push(group);
+	inside();
+	context.open.pop();
+	const held =
+		context.shapes.slice(from).filter((shape) => shape.groupId === group.id).length +
+		context.groups.filter((other) => other.parentId === group.id).length;
+	if (held === 0) {
+		return;
+	}
+	if (mask) {
+		// The mask is the group's bottom shape.
+		context.shapes.splice(from, 0, { ...mask, groupId: group.id });
+		context.groups.push(group);
+	} else if (held > 1) {
+		context.groups.push(group);
+	} else {
+		for (const shape of context.shapes.slice(from)) {
+			if (shape.groupId === group.id) {
+				shape.groupId = group.parentId;
+			}
+		}
+		for (const other of context.groups) {
+			if (other.parentId === group.id) {
+				other.parentId = group.parentId;
+			}
+		}
+	}
+};
+
 const walk = (
 	element: Element,
 	parentStyle: TStyle,
@@ -433,8 +532,15 @@ const walk = (
 				translation(lengthOf(element.getAttribute("x")), lengthOf(element.getAttribute("y"))),
 			);
 		}
-		for (const child of element.children) {
-			walk(child, style, matrix, opacity, context, depth + 1);
+		const inside = () => {
+			for (const child of element.children) {
+				walk(child, style, matrix, opacity, context, depth + 1);
+			}
+		};
+		if (tag === "g") {
+			walkGroup(groupNameOf(element, context), maskOf(element, matrix, context), context, inside);
+		} else {
+			inside();
 		}
 		return;
 	}
@@ -466,13 +572,25 @@ const walk = (
 		return;
 	}
 	const shape = shapeOf(element, subpaths, style, matrix, opacity, context);
-	if (shape) {
-		context.shapes.push(shape);
+	if (!shape) {
+		return;
+	}
+	const add = () => {
+		context.shapes.push({ ...shape, groupId: context.open[context.open.length - 1]?.id ?? null });
+	};
+	const mask = maskOf(element, matrix, context);
+	if (mask) {
+		// Clipped by itself: a clipped group of the mask and the shape.
+		walkGroup(shape.name, mask, context, add);
+	} else {
+		add();
 	}
 };
 
 export interface IImportedSvg {
 	shapes: TShape[];
+	/** The file's groups, which the shapes name. */
+	groups: TGroup[];
 	/** Things in the file that aren't made of lines (text, pictures) and were left out. */
 	skippedCount: number;
 }
@@ -509,6 +627,8 @@ export const shapesFromSvg = (text: string, options: IImportSvgOptions): IImport
 		currentColor: options.currentColor,
 		toColor: colorReader(),
 		shapes: [],
+		groups: [],
+		open: [],
 		skippedCount: 0,
 		names: new Map(),
 	};
@@ -517,7 +637,7 @@ export const shapesFromSvg = (text: string, options: IImportSvgOptions): IImport
 		walk(child, rootStyle, IDENTITY, lengthOf(rootStyle.opacity, 1), context, 1);
 	}
 	if (context.shapes.length === 0) {
-		return { shapes: [], skippedCount: context.skippedCount };
+		return { shapes: [], groups: [], skippedCount: context.skippedCount };
 	}
 	// Without a size of its own, the drawing's size is that of what's in it.
 	const drawn = boundsOf(
@@ -553,5 +673,5 @@ export const shapesFromSvg = (text: string, options: IImportSvgOptions): IImport
 		shape.stroke.dashGap = clamp(shape.stroke.dashGap * fit, 0, 1000);
 		shape.stroke.dashOffset *= fit;
 	}
-	return { shapes: context.shapes, skippedCount: context.skippedCount };
+	return { shapes: context.shapes, groups: context.groups, skippedCount: context.skippedCount };
 };

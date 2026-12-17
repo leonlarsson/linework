@@ -25,14 +25,16 @@ import {
 	reverseCurve,
 	type TCurve,
 } from "./bezier";
+import { masksOf } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
-import { rectPath, type TPath } from "./path";
+import { rectPath, type TPath, transformPath } from "./path";
 import { poseShape } from "./pose";
 import type { TBackground, TBlend, TDoc, TEdge, TPaint, TShape } from "./schema";
 import {
 	type IShapeIndex,
 	type ITopology,
 	indexShape,
+	paintOfSurface,
 	pathOfSurface,
 	polygonsOfSurface,
 	topologyOf,
@@ -70,6 +72,11 @@ export interface IDrawGroup {
 	opacity: number;
 	blend: TBlend;
 	glow: { color: string | null; radius: number; strength: number } | null;
+	/**
+	 * Masks: the group shows only inside every one of these paths (in the document's space,
+	 * even-odd). From the clipped groups the shape is in.
+	 */
+	clips?: TPath[];
 	items: IDrawItem[];
 }
 
@@ -95,6 +102,8 @@ export interface IPosedShape {
 	topology: ITopology;
 	/** The posed points and edges by id. */
 	index: IShapeIndex;
+	/** The shapes that mask it: it shows only inside the areas each of them encloses. */
+	masks: IPosedShape[];
 }
 
 export interface IScene {
@@ -162,10 +171,46 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 			// keep their names (and fills) while animation moves the points about.
 			topology: topologyOf(base),
 			index: indexShape(shape),
+			masks: NO_MASKS,
 		};
 	});
-	lastScene = { doc, time, shapes, byId: new Map(shapes.map((posed) => [posed.base.id, posed])) };
+	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
+	if (doc.groups.some((group) => group.isClipped)) {
+		for (const posed of shapes) {
+			const masks = masksOf(doc, posed.base).flatMap((mask) => byId.get(mask.id) ?? []);
+			if (masks.length > 0) {
+				posed.masks = masks;
+			}
+		}
+	}
+	lastScene = { doc, time, shapes, byId };
 	return lastScene;
+};
+
+const NO_MASKS: IPosedShape[] = [];
+
+/**
+ * The surfaces that make up the area a shape encloses: its filled ones, or all of them when
+ * none is filled (an outline encloses what's inside it). A picture is its whole box.
+ */
+export const enclosingSurfaces = ({ shape, topology }: IPosedShape) => {
+	const filled = shape.picture
+		? []
+		: topology.surfaces.filter((surface) => paintOfSurface(shape, surface.key));
+	return filled.length > 0 ? filled : topology.surfaces;
+};
+
+const maskPaths = new WeakMap<IPosedShape, TPath>();
+
+/** The area a mask lets through, as one path in the document's space (even-odd). */
+const maskPathOf = (mask: IPosedShape): TPath => {
+	let path = maskPaths.get(mask);
+	if (!path) {
+		const own = enclosingSurfaces(mask).flatMap((surface) => pathOfSurface(surface, mask.index));
+		path = mask.copies.flatMap((matrix) => transformPath(own, matrix));
+		maskPaths.set(mask, path);
+	}
+	return path;
 };
 
 /** The box around a shape's points and curve handles, in its own space. */
@@ -673,6 +718,7 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 							strength: glow.strength,
 						}
 					: null,
+			clips: posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined,
 			items,
 		});
 	}

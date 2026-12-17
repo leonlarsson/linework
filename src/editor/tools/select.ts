@@ -1,4 +1,4 @@
-import { groupsForCopies, membersOf } from "#/doc/groups";
+import { groupsForCopies, membersOf, topGroupIdOf } from "#/doc/groups";
 import { copyOfShape } from "#/doc/operations";
 import {
 	boundsOverlap,
@@ -174,10 +174,9 @@ const onDown = (pointer: IPointer) => {
 	}
 	const isSelected = state.selection.shapeIds.includes(id);
 	if (pointer.shift) {
+		const topGroupId = pointer.mod ? null : topGroupIdOf(state.doc, hit.base);
 		const group =
-			hit.base.groupId !== null && !pointer.mod
-				? membersOf(state.doc, hit.base.groupId).map((shape) => shape.id)
-				: [id];
+			topGroupId !== null ? membersOf(state.doc, topGroupId).map((shape) => shape.id) : [id];
 		state.select({
 			...NO_SELECTION,
 			shapeIds: isSelected
@@ -187,11 +186,10 @@ const onDown = (pointer: IPointer) => {
 		drag = null;
 		return;
 	}
-	// A click on a shape in a group takes the group; with Ctrl, only the shape.
+	// A click on a shape in a group takes the outermost group; with Ctrl, only the shape.
+	const ofGroupId = pointer.mod ? null : topGroupIdOf(state.doc, hit.base);
 	const together =
-		hit.base.groupId !== null && !pointer.mod
-			? membersOf(state.doc, hit.base.groupId).map((shape) => shape.id)
-			: [id];
+		ofGroupId !== null ? membersOf(state.doc, ofGroupId).map((shape) => shape.id) : [id];
 	// With Alt, a selected shape under the pointer stays selected though another covers it.
 	const keeps =
 		isSelected ||

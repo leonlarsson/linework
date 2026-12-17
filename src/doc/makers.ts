@@ -8,6 +8,7 @@ import {
 	type TDots,
 	type TEdge,
 	type TGlow,
+	type TGroup,
 	type TPaint,
 	type TPoint,
 	type TShape,
@@ -36,6 +37,14 @@ type TShapeInput = Partial<Omit<TShape, "id">>;
 
 export const newShape = (partial: TShapeInput = {}): TShape =>
 	ShapeSchema.parse({ id: newId(), ...partial });
+
+export const makeGroup = (name: string, rest: Partial<Omit<TGroup, "name">> = {}): TGroup => ({
+	id: newId(),
+	name,
+	parentId: null,
+	isClipped: false,
+	...rest,
+});
 
 export const makePoint = (at: TVec, isDot = false): TPoint => ({
 	id: newId(),

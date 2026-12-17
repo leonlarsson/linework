@@ -412,3 +412,45 @@ test("copied shapes go to the clipboard as SVG, and paste back as themselves", a
 		false,
 	);
 });
+
+test("an SVG's own groups and clip paths come in as groups and masks", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) => s.openDoc({ ...s.doc, shapes: [], groups: [] }));
+	await paste(
+		page,
+		[
+			'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+			'<defs><clipPath id="window"><circle cx="50" cy="50" r="30"/></clipPath></defs>',
+			'<g id="sign"><rect id="board" width="100" height="100" fill="#222"/>',
+			'<g id="lights" clip-path="url(#window)"><rect id="a" width="60" height="60" fill="#f00"/><rect id="b" x="40" y="40" width="60" height="60" fill="#0f0"/></g>',
+			// A wrapper around one thing is no group.
+			'<g id="wrapper"><circle id="dot" cx="10" cy="10" r="4"/></g>',
+			"</g></svg>",
+		].join(""),
+	);
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(5);
+	const { groups, shapes } = await read(page, (s) => ({
+		groups: s.doc.groups.map((group) => ({
+			name: group.name,
+			in: s.doc.groups.find((other) => other.id === group.parentId)?.name ?? null,
+			isClipped: group.isClipped,
+		})),
+		shapes: s.doc.shapes.map((shape) => ({
+			name: shape.name,
+			in: s.doc.groups.find((group) => group.id === shape.groupId)?.name ?? null,
+		})),
+	}));
+	expect(groups).toEqual([
+		{ name: "Pasted SVG", in: null, isClipped: false },
+		{ name: "lights", in: "sign", isClipped: true },
+		{ name: "sign", in: "Pasted SVG", isClipped: false },
+	]);
+	expect(shapes).toEqual([
+		{ name: "board", in: "sign" },
+		// The clip path is the clipped group's bottom shape.
+		{ name: "Mask", in: "lights" },
+		{ name: "a", in: "lights" },
+		{ name: "b", in: "lights" },
+		{ name: "dot", in: "sign" },
+	]);
+});

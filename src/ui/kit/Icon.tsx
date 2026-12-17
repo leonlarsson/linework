@@ -176,6 +176,7 @@ const ICONS = {
 	save: Save,
 	file: File,
 	folder: Folder,
+	mask: Scan,
 	image: Image,
 	film: Film,
 	// The view and its helpers.

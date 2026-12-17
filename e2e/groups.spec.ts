@@ -50,7 +50,7 @@ test("a click on the canvas takes the whole group, and Ctrl takes one shape", as
 	await act(page, (s) =>
 		s.openDoc({
 			...s.doc,
-			groups: [{ id: "g", name: "Pair" }],
+			groups: [{ id: "g", name: "Pair", parentId: null, isClipped: false }],
 			animation: { ...s.doc.animation, tracks: [] },
 			shapes: [0, 1].map((at) => ({
 				...s.doc.shapes[0],
@@ -194,4 +194,86 @@ test("what's under another shape is reached by Alt+click, keys and the right-cli
 	await page.getByRole("menuitem", { name: "Select under pointer" }).click();
 	await page.getByRole("menuitem", { name: "Bottom" }).click();
 	expect(await selected()).toEqual(["Bottom"]);
+});
+
+test("a clipping mask hides what's outside the bottom shape, and groups go inside groups", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) => s.openDoc({ ...s.doc, shapes: [], groups: [] }));
+	const draw = async (key: string, from: [number, number], to: [number, number]) => {
+		await page.keyboard.press(key);
+		const start = await onCanvas(page, from);
+		const end = await onCanvas(page, to);
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move(end.x, end.y, { steps: 5 });
+		await page.mouse.up();
+	};
+	await draw("o", [150, 150], [350, 350]);
+	await draw("r", [60, 200], [300, 300]);
+	await draw("r", [200, 60], [300, 300]);
+	await page.keyboard.press("v");
+	await act(page, (s) =>
+		s.commit((doc) => {
+			for (const shape of doc.shapes) {
+				shape.fill = { kind: "solid", color: "#ff0000" };
+			}
+		}),
+	);
+	await page.keyboard.press("Control+a");
+	await page.keyboard.press("Control+Alt+m");
+	expect(await read(page, (s) => s.doc.groups.map((group) => group.isClipped))).toEqual([true]);
+	await expect(page.locator("[data-layer-row]").filter({ hasText: "mask" })).toContainText(
+		"Ellipse",
+	);
+
+	// What the mask cuts away can't be clicked; what it leaves can, and takes the group.
+	await page.keyboard.press("Escape");
+	const cut = await onCanvas(page, [75, 250]);
+	await page.mouse.click(cut.x, cut.y);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(0);
+	await page.waitForTimeout(700);
+	const kept = await onCanvas(page, [200, 250]);
+	await page.mouse.click(kept.x, kept.y);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(3);
+
+	// The two rectangles as a group of their own, inside the clipped one.
+	await act(page, (s) => s.select({ shapeIds: s.doc.shapes.slice(1).map((shape) => shape.id) }));
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+g");
+	const tree = () =>
+		read(page, (s) =>
+			s.doc.groups.map((group) => [
+				group.name,
+				s.doc.groups.find((other) => other.id === group.parentId)?.name ?? null,
+			]),
+		);
+	expect(await tree()).toEqual([
+		["Group 1", null],
+		["Group 2", "Group 1"],
+	]);
+	await expect(page.locator("[data-group-row]")).toHaveCount(2);
+
+	// A copy of the whole brings its inner group and its mask along.
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(700);
+	await page.mouse.click(kept.x, kept.y);
+	await page.keyboard.press("Control+d");
+	expect(await tree()).toEqual([
+		["Group 1", null],
+		["Group 2", "Group 1"],
+		["Group 1 copy", null],
+		["Group 2", "Group 1 copy"],
+	]);
+	expect(await read(page, (s) => s.doc.groups.filter((group) => group.isClipped).length)).toBe(2);
+
+	// Ungroup takes the outer group apart and leaves the inner one; release keeps the group.
+	await page.keyboard.press("Control+Shift+g");
+	expect((await tree()).at(-1)).toEqual(["Group 2", null]);
+	await page.keyboard.press("Control+z");
+	await page.keyboard.press("Control+a");
+	await page.keyboard.press("Control+Alt+Shift+m");
+	expect(await read(page, (s) => s.doc.groups.some((group) => group.isClipped))).toBe(false);
+	expect(await read(page, (s) => s.doc.groups.length)).toBe(4);
 });

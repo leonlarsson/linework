@@ -163,7 +163,16 @@ const groupToSvg = (group: IDrawGroup, list: IDisplayList, definitions: Definiti
 		attributes.push(`filter="url(#${id})"`);
 	}
 	const items = group.items.map((item) => itemToSvg(item, definitions)).join("");
-	return `<g${attributes.length > 0 ? ` ${attributes.join(" ")}` : ""}>${items}</g>`;
+	const drawn = `<g${attributes.length > 0 ? ` ${attributes.join(" ")}` : ""}>${items}</g>`;
+	// Masks go around the whole of it, so its glow is cut off with it.
+	return (group.clips ?? []).reduce((inside, clip) => {
+		const id = definitions.add(
+			"clipPath",
+			"",
+			`<path d="${pathToSvg(clip)}" clip-rule="evenodd"/>`,
+		);
+		return `<g clip-path="url(#${id})">${inside}</g>`;
+	}, drawn);
 };
 
 const frameToSvg = (list: IDisplayList, definitions: Definitions) =>

@@ -1,6 +1,7 @@
 import { formatForDisplay, useHotkey } from "@tanstack/react-hotkeys";
 import { useEffect, useRef, useState } from "react";
 
+import { membersOf, pathOfGroup } from "#/doc/groups";
 import { mainColorOf } from "#/doc/paint";
 import { isShapeAnimated } from "#/doc/pose";
 import type { TGroup, TShape } from "#/doc/schema";
@@ -28,8 +29,10 @@ interface ILayerRowProps {
 	shape: TShape;
 	/** How far down the list it is drawn, in px. */
 	top: number;
-	/** Inside a group: drawn a step in. */
-	isInGroup: boolean;
+	/** How many groups it's inside: drawn that many steps in. */
+	depth: number;
+	/** The bottom shape of a clipped group: what's above it shows only inside it. */
+	isMask: boolean;
 	isSelected: boolean;
 	isEditing: boolean;
 	isAnimated: boolean;
@@ -51,9 +54,10 @@ const draggedFrom = (data: string) => {
 
 interface IGroupRowProps {
 	group: TGroup;
-	/** Its shapes, top first. */
+	/** Everything in it, however deep, top first. */
 	members: TShape[];
 	top: number;
+	depth: number;
 	isUnfolded: boolean;
 	/** Every one of its shapes is selected. */
 	isSelected: boolean;
@@ -70,6 +74,7 @@ const GroupRow = ({
 	group,
 	members,
 	top,
+	depth,
 	isUnfolded,
 	isSelected,
 	isPartlySelected,
@@ -86,7 +91,7 @@ const GroupRow = ({
 			className={styles.row}
 			data-layer-row=""
 			data-group-row=""
-			style={{ top }}
+			style={{ top, paddingLeft: 4 + depth * STEP_IN }}
 			data-selected={isSelected || undefined}
 			data-partly-selected={(!isSelected && isPartlySelected) || undefined}
 			data-hidden={areHidden || undefined}
@@ -109,11 +114,11 @@ const GroupRow = ({
 				if (!dragged || !dropSide || ("groupId" in dragged && dragged.groupId === group.id)) {
 					return;
 				}
-				if (dropSide === "below" && isUnfolded && "shapeId" in dragged) {
+				if (dropSide === "below" && isUnfolded) {
 					// Under an open group's row is inside it, on top.
-					dropInLayers(dragged, members[0].id, "above");
+					dropInLayers(dragged, { intoGroupId: group.id });
 				} else {
-					dropInLayers(dragged, members[0].id, dropSide, true);
+					dropInLayers(dragged, { besideGroupId: group.id, side: dropSide });
 				}
 			}}
 		>
@@ -128,7 +133,7 @@ const GroupRow = ({
 			</button>
 
 			<span className={styles.groupIcon}>
-				<Icon name="folder" size={12} />
+				<Icon name={group.isClipped ? "mask" : "folder"} size={12} />
 			</span>
 
 			{isRenaming ? (
@@ -183,7 +188,8 @@ const GroupRow = ({
 const LayerRow = ({
 	shape,
 	top,
-	isInGroup,
+	depth,
+	isMask,
 	isSelected,
 	isEditing,
 	isAnimated,
@@ -202,10 +208,9 @@ const LayerRow = ({
 		<div
 			className={styles.row}
 			data-layer-row=""
-			style={{ top }}
+			style={{ top, paddingLeft: 10 + depth * STEP_IN }}
 			data-selected={isSelected || undefined}
 			data-hidden={shape.isHidden || undefined}
-			data-in-group={isInGroup || undefined}
 			data-drop={dropSide ?? undefined}
 			draggable={!isRenaming}
 			onDragStart={(event) => {
@@ -223,7 +228,7 @@ const LayerRow = ({
 				const dragged = draggedFrom(event.dataTransfer.getData("text/plain"));
 				onDragOver(null);
 				if (dragged && dropSide) {
-					dropInLayers(dragged, shape.id, dropSide);
+					dropInLayers(dragged, { besideShapeId: shape.id, side: dropSide });
 				}
 			}}
 		>
@@ -274,6 +279,8 @@ const LayerRow = ({
 
 			{isEditing && <span className={styles.tag}>editing</span>}
 
+			{isMask && !isEditing && <span className={styles.note}>mask</span>}
+
 			{isAnimated ? (
 				<span className={styles.animated} role="img" aria-label="Animated">
 					<Icon name="keyframeFilled" size={8} />
@@ -307,13 +314,13 @@ const LayerRow = ({
 };
 
 type TLayerRow =
-	| { kind: "group"; group: TGroup; members: TShape[]; isUnfolded: boolean }
-	| { kind: "shape"; shape: TShape; isInGroup: boolean };
+	| { kind: "group"; group: TGroup; members: TShape[]; isUnfolded: boolean; depth: number }
+	| { kind: "shape"; shape: TShape; depth: number; isMask: boolean };
 
 /**
- * The list's rows, the top one first: a row for each group over the rows of its shapes, which
- * are left out while it's folded. A search keeps the shapes whose own name has every word, and
- * everything in a group whose name does, with groups open.
+ * The list's rows, the top one first: a row for each group over the rows of what's in it,
+ * which are left out while it's folded. A search keeps the shapes whose own name has every
+ * word, and everything in a group whose name does, with groups open.
  */
 const layerRows = (
 	shapes: TShape[],
@@ -325,39 +332,75 @@ const layerRows = (
 		const lowered = name.toLowerCase();
 		return words.every((word) => lowered.includes(word));
 	};
-	const byId = new Map(groups.map((group) => [group.id, group]));
+	const doc = { groups };
+	const paths = new Map<string, TGroup[]>();
+	const pathOf = (groupId: string | null) => {
+		if (groupId === null) {
+			return NO_GROUPS;
+		}
+		let path = paths.get(groupId);
+		if (!path) {
+			path = pathOfGroup(doc, groupId);
+			paths.set(groupId, path);
+		}
+		return path;
+	};
+	// Everything in each group, top first, and each clipped group's bottom shape.
+	const members = new Map<string, TShape[]>();
+	const maskIds = new Set<string>();
+	for (let at = shapes.length - 1; at >= 0; at -= 1) {
+		for (const group of pathOf(shapes[at].groupId)) {
+			members.set(group.id, [...(members.get(group.id) ?? []), shapes[at]]);
+		}
+	}
+	for (const group of groups) {
+		const inside = members.get(group.id);
+		if (group.isClipped && inside) {
+			maskIds.add(inside[inside.length - 1].id);
+		}
+	}
 	const rows: TLayerRow[] = [];
+	let open: TGroup[] = [];
 	for (let at = shapes.length - 1; at >= 0; at -= 1) {
 		const shape = shapes[at];
-		const group = shape.groupId ? byId.get(shape.groupId) : undefined;
-		if (!group) {
-			if (has(shape.name)) {
-				rows.push({ kind: "shape", shape, isInGroup: false });
-			}
+		const path = pathOf(shape.groupId);
+		if (words.length > 0 && !has(shape.name) && !path.some((group) => has(group.name))) {
 			continue;
 		}
-		// A group's shapes lie together: take them all, top first.
-		const members: TShape[] = [];
-		while (at >= 0 && shapes[at].groupId === group.id) {
-			members.push(shapes[at]);
-			at -= 1;
+		// The groups this shape is in that the one above it wasn't get their rows first.
+		let shared = 0;
+		while (shared < path.length && open[shared]?.id === path[shared].id) {
+			shared += 1;
 		}
-		at += 1;
-		const kept =
-			words.length === 0 || has(group.name) ? members : members.filter((m) => has(m.name));
-		if (kept.length === 0) {
-			continue;
-		}
-		const isUnfolded = words.length > 0 || unfoldedGroupIds.includes(group.id);
-		rows.push({ kind: "group", group, members, isUnfolded });
-		if (isUnfolded) {
-			for (const member of kept) {
-				rows.push({ kind: "shape", shape: member, isInGroup: true });
+		let isShown = path
+			.slice(0, shared)
+			.every((group) => words.length > 0 || unfoldedGroupIds.includes(group.id));
+		for (let depth = shared; depth < path.length; depth += 1) {
+			const group = path[depth];
+			const isUnfolded = words.length > 0 || unfoldedGroupIds.includes(group.id);
+			if (isShown) {
+				rows.push({
+					kind: "group",
+					group,
+					members: members.get(group.id) ?? [],
+					isUnfolded,
+					depth,
+				});
 			}
+			isShown &&= isUnfolded;
+		}
+		open = path;
+		if (isShown) {
+			rows.push({ kind: "shape", shape, depth: path.length, isMask: maskIds.has(shape.id) });
 		}
 	}
 	return rows;
 };
+
+const NO_GROUPS: TGroup[] = [];
+
+/** How far each level of grouping is drawn in, in px. */
+const STEP_IN = 14;
 
 /** A row's height, in px: the list draws only the rows in view, so it has to know. */
 const ROW_HEIGHT = 26;
@@ -417,20 +460,22 @@ export const LayersPanel = () => {
 			return;
 		}
 		const picked = new Set(state.selection.shapeIds);
-		const groupId = first.groupId;
-		const isWholeGroup =
-			groupId !== null &&
-			state.doc.shapes.every((shape) => shape.groupId !== groupId || picked.has(shape.id));
+		// The outermost group that was picked whole stands for the shape; those around it open.
+		const path = pathOfGroup(state.doc, first.groupId);
+		const wholeAt = path.findIndex((group) =>
+			membersOf(state.doc, group.id).every((shape) => picked.has(shape.id)),
+		);
+		const whole = wholeAt >= 0 ? path[wholeAt] : null;
 		let unfolded = state.unfoldedGroupIds;
-		if (groupId !== null && !isWholeGroup && !unfolded.includes(groupId)) {
-			state.setGroupUnfolded(groupId, true);
-			unfolded = [...unfolded, groupId];
+		for (const group of whole ? path.slice(0, wholeAt) : path) {
+			if (!unfolded.includes(group.id)) {
+				state.setGroupUnfolded(group.id, true);
+				unfolded = [...unfolded, group.id];
+			}
 		}
 		const shown = layerRows(state.doc.shapes, state.doc.groups, words, unfolded);
 		const at = shown.findIndex((row) =>
-			row.kind === "shape"
-				? row.shape.id === firstSelectedId
-				: isWholeGroup && row.group.id === groupId,
+			row.kind === "shape" ? row.shape.id === firstSelectedId : row.group.id === whole?.id,
 		);
 		if (at < 0) {
 			return;
@@ -576,6 +621,7 @@ export const LayersPanel = () => {
 										group={row.group}
 										members={row.members}
 										top={top}
+										depth={row.depth}
 										isUnfolded={row.isUnfolded}
 										isSelected={picked.length === row.members.length}
 										isPartlySelected={picked.length > 0}
@@ -592,7 +638,8 @@ export const LayersPanel = () => {
 									key={shape.id}
 									shape={shape}
 									top={top}
-									isInGroup={row.isInGroup}
+									depth={row.depth}
+									isMask={row.isMask}
 									isSelected={selection.shapeIds.includes(shape.id)}
 									isEditing={selection.editingId === shape.id}
 									isAnimated={isShapeAnimated({ animation }, shape)}

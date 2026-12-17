@@ -1,5 +1,5 @@
 import { curveOfEdge, isInsidePolygons, nearestOnCurve } from "#/doc/bezier";
-import { type IPosedShape, type IScene, localBoundsOf } from "#/doc/displayList";
+import { enclosingSurfaces, type IPosedShape, type IScene, localBoundsOf } from "#/doc/displayList";
 import { paintOfSurface, polygonsOfSurface } from "#/doc/topology";
 import {
 	applyMatrix,
@@ -117,9 +117,24 @@ export const copiesOfPosed = (posed: IPosedShape): IPosedShape[] =>
 		i === 0 ? posed : { ...posed, matrix: copy, inverse: invert(copy) },
 	);
 
+/** Whether a document point is inside the area a mask lets through. */
+const isInsideMask = (mask: IPosedShape, at: TVec) => {
+	const surfaces = enclosingSurfaces(mask);
+	return mask.copies.some((copy) => {
+		const local = applyMatrix(invert(copy), at);
+		return surfaces.some((surface) =>
+			isInsidePolygons(polygonsOfSurface(surface, mask.index), local),
+		);
+	});
+};
+
 /** Whether a document point is on a shape as drawn: any of its symmetry's copies counts. */
 const isOnShape = (posed: IPosedShape, at: TVec, reach: number) => {
 	const { shape } = posed;
+	// What a mask cuts away can't be picked.
+	if (!posed.masks.every((mask) => isInsideMask(mask, at))) {
+		return false;
+	}
 	return copiesOfPosed(posed).some((copyPosed) => {
 		const dotReach = shape.dots.enabled ? reach + shape.dots.size / 2 : reach;
 		return (
