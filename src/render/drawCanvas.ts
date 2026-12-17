@@ -145,7 +145,7 @@ const reachOf = (group: IDrawGroup, view: TMatrix, width: number, height: number
 			}
 		}
 	}
-	const glow = group.glow ? group.glow.radius * 1.6 * viewScale + 2 : 0;
+	const glow = group.glow ? group.glow.radius * 2 * viewScale + 2 : 0;
 	const x = Math.max(Math.floor(minX - glow), 0);
 	const y = Math.max(Math.floor(minY - glow), 0);
 	const right = Math.min(Math.ceil(maxX + glow), width);

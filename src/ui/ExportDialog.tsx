@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { buildDisplayList } from "#/doc/displayList";
+import { retimeDoc } from "#/doc/retime";
 import type { TDoc } from "#/doc/schema";
 import { useEditor } from "#/editor/store";
 import { notify } from "#/editor/toasts";
@@ -86,21 +87,31 @@ const Preview = ({ doc, isAnimated, time, framesPerSecond }: IPreviewProps) => {
 	);
 };
 
+const SPEEDS = ["0.25", "0.5", "0.75", "1", "1.5", "2", "4"];
+
 const ExportForm = ({ onClose }: { onClose: () => void }) => {
-	const doc = useEditor((s) => s.doc);
-	const playhead = useEditor((s) => s.time);
-	const documentRate = doc.animation.framesPerSecond;
-	const lastFrame = Math.max(Math.round(doc.animation.duration * documentRate) - 1, 0);
+	const whole = useEditor((s) => s.doc);
+	const documentRate = whole.animation.framesPerSecond;
+	const lastFrame = Math.max(Math.round(whole.animation.duration * documentRate) - 1, 0);
 	// The frame a still export shows: the playhead's until another is picked here.
-	const [frame, setFrame] = useState(Math.min(Math.round(playhead * documentRate), lastFrame));
+	const [frame, setFrame] = useState(() =>
+		Math.min(Math.round(useEditor.getState().time * documentRate), lastFrame),
+	);
 	const time = frame / documentRate;
 	const [formatId, setFormatId] = useState<TExportFormat>("png");
-	const [scaleText, setScaleText] = useState<TScale>(doc.width <= 128 ? "8" : "1");
+	const [scaleText, setScaleText] = useState<TScale>(whole.width <= 128 ? "8" : "1");
 	// The rate picked for each format; a format not picked for yet starts on its own best.
 	const [pickedRates, setPickedRates] = useState<Partial<Record<TExportFormat, number>>>({});
+	// How fast an animated export plays: slower makes the file longer.
+	const [speedText, setSpeedText] = useState("1");
 	const [progress, setProgress] = useState<number | null>(null);
 	const format = EXPORT_FORMATS.find((candidate) => candidate.id === formatId) ?? EXPORT_FORMATS[0];
 	const scale = Number.parseFloat(scaleText);
+	const speed = Number.parseFloat(speedText);
+	// Kept from one drawing of this form to the next: the preview starts over whenever its
+	// document is another one.
+	const retimed = useMemo(() => retimeDoc(whole, 1 / speed), [whole, speed]);
+	const doc = format.isAnimated ? retimed : whole;
 	const rates = frameRatesOf(format.id, doc);
 	const rate = pickedRates[format.id] ?? defaultFrameRateOf(format.id, doc);
 	const frameCount = frameCountOf(doc, rate);
@@ -122,7 +133,9 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 		facts.push(`${doc.width} × ${doc.height}, scales to any size`);
 	}
 	if (format.isAnimated && format.id !== "spriteSheet") {
-		facts.push(`${frameCount} frames at ${rateLabel(rate)} fps, ${doc.animation.duration} s`);
+		facts.push(
+			`${frameCount} frames at ${rateLabel(rate)} fps, ${Math.round(doc.animation.duration * 100) / 100} s`,
+		);
 	}
 	const isHeavy =
 		format.hasScale &&
@@ -133,10 +146,11 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 	const run = async () => {
 		setProgress(0);
 		try {
-			const blob = await exportDoc(doc, {
+			const blob = await exportDoc(whole, {
 				format: format.id,
 				scale,
 				time,
+				speed,
 				framesPerSecond: rates.length > 0 ? rate : undefined,
 				onProgress: setProgress,
 			});
@@ -215,6 +229,19 @@ const ExportForm = ({ onClose }: { onClose: () => void }) => {
 										setPickedRates({ ...pickedRates, [format.id]: Number.parseFloat(value) })
 									}
 									hint={rates.length > 0 ? undefined : "Uses the document's frame rate."}
+								/>
+							)}
+
+							{format.isAnimated && (
+								<SelectField
+									label="Speed"
+									value={speedText}
+									options={SPEEDS.map((value) => ({
+										value,
+										label: value === "1" ? "1× (as made)" : `${value}×`,
+									}))}
+									onChange={setSpeedText}
+									hint="How fast the loop plays in the file. Slower makes it longer; the document isn't changed."
 								/>
 							)}
 

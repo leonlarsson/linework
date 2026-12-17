@@ -130,6 +130,8 @@ export interface IPreferences {
 	isTimelineFolded: boolean;
 	/** The timeline lists every shape that moves, not only the selected ones. */
 	timelineShowsAll: boolean;
+	/** Changing the loop's length moves every keyframe with it, so the animation slows or speeds up. */
+	lengthStretchesKeys: boolean;
 	/** Shows the New document window on every start, not only when nothing was open last. */
 	opensNewOnStart: boolean;
 	/**
@@ -159,6 +161,7 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	isLayersFolded: false,
 	isTimelineFolded: false,
 	timelineShowsAll: false,
+	lengthStretchesKeys: true,
 	opensNewOnStart: false,
 	savesToSameFile: true,
 };

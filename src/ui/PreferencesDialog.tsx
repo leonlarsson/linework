@@ -16,7 +16,7 @@ const CANVAS: TKey[] = [
 	"showsPixels",
 	"showsOutlines",
 ];
-const PLAYBACK: TKey[] = ["playsInFrames"];
+const PLAYBACK: TKey[] = ["playsInFrames", "lengthStretchesKeys"];
 const PANELS: TKey[] = [
 	"showsLayers",
 	"showsInspector",
@@ -174,6 +174,12 @@ export const PreferencesDialog = () => {
 							"Play in whole frames",
 							"Plays at the document's frame rate, as a GIF or sprite sheet will look, instead of as smoothly as the screen can.",
 							"fps frame rate smooth preview animation",
+						),
+						toggle(
+							"lengthStretchesKeys",
+							"Stretch keyframes with length",
+							"Changing the loop's length moves every keyframe with it, so the animation slows down or speeds up. Off, keyframes keep their times.",
+							"length duration speed slow fast keyframes stretch retime",
 						),
 					],
 				},

@@ -1,0 +1,88 @@
+import { expect, openEditor, read, test } from "./editor";
+
+const lastKeyTime = (page: Parameters<typeof read>[0]) =>
+	read(page, (s) =>
+		Math.max(...s.doc.animation.tracks.flatMap((track) => track.keys.map((key) => key.time))),
+	);
+
+test("changing the loop's length slows the keyframes with it, unless told not to", async ({
+	page,
+}) => {
+	await openEditor(page);
+	// Prism: a three second loop whose last keyframe is at 2.8 s.
+	expect(await lastKeyTime(page)).toBeCloseTo(2.8, 3);
+	const length = page.getByRole("textbox", { name: "Length", exact: true });
+	await length.fill("6");
+	await length.press("Enter");
+	expect(await read(page, (s) => s.doc.animation.duration)).toBe(6);
+	expect(await lastKeyTime(page)).toBeCloseTo(5.6, 3);
+	// One step back puts both the length and the keyframes back.
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.animation.duration)).toBe(3);
+	expect(await lastKeyTime(page)).toBeCloseTo(2.8, 3);
+	// Switched off, a longer loop is room after the keyframes.
+	await page.getByRole("button", { name: "Stretch keyframes with length" }).click();
+	await length.fill("6");
+	await length.press("Enter");
+	expect(await read(page, (s) => s.doc.animation.duration)).toBe(6);
+	expect(await lastKeyTime(page)).toBeCloseTo(2.8, 3);
+});
+
+test("an animated export plays slower or faster without changing the document", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await page.getByRole("button", { name: "Export" }).first().click();
+	await page.getByRole("tab", { name: "Animated SVG" }).click();
+	await expect(page.getByText("72 frames at 24 fps, 3 s")).toBeVisible();
+	await page.getByRole("combobox", { name: "Speed" }).click();
+	await page.getByRole("option", { name: "0.5×" }).click();
+	await expect(page.getByText("144 frames at 24 fps, 6 s")).toBeVisible();
+	await page.screenshot({
+		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/export-speed.png",
+	});
+	const download = page.waitForEvent("download");
+	await page.getByRole("button", { name: "Export Animated SVG" }).click();
+	const file = await (await download).path();
+	const svg = (await import("node:fs")).readFileSync(file, "utf8");
+	// The loop in the file is six seconds long.
+	expect(svg).toMatch(/\b6s\b/);
+	expect(await read(page, (s) => s.doc.animation.duration)).toBe(3);
+	// A still has no speed to set.
+	await page.getByRole("button", { name: "Export" }).first().click();
+	await expect(page.getByRole("combobox", { name: "Speed" })).toHaveCount(0);
+});
+
+test("the export preview keeps playing at another speed", async ({ page }) => {
+	await openEditor(page);
+	// With the editor playing too, which redraws the dialog at every frame.
+	await page.keyboard.press("Space");
+	expect(await read(page, (state) => state.isPlaying)).toBe(true);
+	await page.getByRole("button", { name: "Export" }).first().click();
+	await page.getByRole("tab", { name: "GIF" }).click();
+	await page.getByRole("combobox", { name: "Speed" }).click();
+	await page.getByRole("option", { name: "0.5×" }).click();
+	// What the preview shows, as a number that changes when the picture does.
+	const picture = () =>
+		page.evaluate(() => {
+			const canvas = document.querySelector<HTMLCanvasElement>("[role=dialog] canvas");
+			const data = canvas?.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+			let sum = 0;
+			for (let i = 0; data && i < data.length; i += 4) {
+				sum = (sum + data[i] * (i % 997)) % 1_000_000_007;
+			}
+			return sum;
+		});
+	await page.waitForTimeout(600);
+	const first = await picture();
+	// Well into the loop, not back at its start.
+	await expect
+		.poll(async () => {
+			await page.waitForTimeout(700);
+			return picture();
+		})
+		.not.toBe(first);
+	const later = await picture();
+	await page.waitForTimeout(900);
+	expect(await picture()).not.toBe(later);
+});

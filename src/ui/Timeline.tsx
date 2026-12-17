@@ -19,6 +19,7 @@ import {
 	moveKeys,
 	removeTracks,
 	setEaseOfSelectedKeys,
+	setLoopLength,
 	settleKeys,
 	stepFrame,
 	togglePlaying,
@@ -311,6 +312,7 @@ interface ITransportProps {
 
 const Transport = ({ query, onQueryChange }: ITransportProps) => {
 	const showsAll = useEditor((s) => s.preferences.timelineShowsAll);
+	const stretchesKeys = useEditor((s) => s.preferences.lengthStretchesKeys);
 	const isPlaying = useEditor((s) => s.isPlaying);
 	const autoKey = useEditor((s) => s.autoKey);
 	const setAutoKey = useEditor((s) => s.setAutoKey);
@@ -428,16 +430,15 @@ const Transport = ({ query, onQueryChange }: ITransportProps) => {
 				step={0.25}
 				suffix="s"
 				width={92}
-				onChange={(value) => {
-					commit(
-						(doc) => {
-							doc.animation.duration = clamp(value, 0.25, 120);
-						},
-						{ coalesce: "animation-duration" },
-					);
-					const state = useEditor.getState();
-					state.setTime(state.time);
-				}}
+				onChange={setLoopLength}
+			/>
+
+			<IconButton
+				icon={stretchesKeys ? "link" : "unlink"}
+				label="Stretch keyframes with length"
+				about="Changing Length moves every keyframe with it, so the animation slows down or speeds up. Off, keyframes keep their times."
+				isActive={stretchesKeys}
+				onClick={() => setPreferences({ lengthStretchesKeys: !stretchesKeys })}
 			/>
 
 			<InlineNumber

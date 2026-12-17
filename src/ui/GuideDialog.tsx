@@ -401,6 +401,13 @@ const AnimateChapter = () => (
 				preview the loop the way a sprite sheet shows it. GIF and video exports set their own frame
 				rate.
 			</p>
+
+			<p>
+				Changing <b>Length</b> moves every keyframe with it, so a longer loop plays everything
+				slower and a shorter one faster. Turn off <b>Stretch keyframes with length</b> (the link
+				button beside Length) to keep keyframes at their times and add room after them instead. To
+				slow down or speed up only a file you export, set <b>Speed</b> in the Export dialog.
+			</p>
 		</Topic>
 
 		<Topic title="Effects">
@@ -468,8 +475,9 @@ const AnimateChapter = () => (
 				</li>
 
 				<li>
-					Keyframes past the end of a shortened loop can't play. <b>Fit keyframes</b>, shown next to
-					Length, squeezes every keyframe into the loop.
+					With <b>Stretch keyframes with length</b> off, keyframes past the end of a shortened loop
+					can't play. <b>Fit keyframes</b>, shown next to Length, squeezes every keyframe into the
+					loop.
 				</li>
 
 				<li>

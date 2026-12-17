@@ -38,11 +38,12 @@ import {
 } from "#/doc/operations";
 import { mainColorOf } from "#/doc/paint";
 import { trackOf } from "#/doc/pose";
+import { retimed } from "#/doc/retime";
 import type { TDoc, TEase, TEaseCurve, TPaint, TShape, TTrack } from "#/doc/schema";
 import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
-import { applyMatrix, centerOf, isEmptyBounds, scaleOf, type TVec } from "#/lib/math";
+import { applyMatrix, centerOf, clamp, isEmptyBounds, scaleOf, type TVec } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
@@ -1988,6 +1989,37 @@ export const keysPastEnd = (doc: TDoc) =>
 			count + track.keys.filter((key) => key.time > doc.animation.duration + SAME_TIME).length,
 		0,
 	);
+
+/**
+ * Sets how long the loop is. With the `lengthStretchesKeys` preference every keyframe keeps
+ * its place in the loop, so the whole animation slows down or speeds up; without it keyframes
+ * keep their times, and a longer loop is room for more.
+ */
+export const setLoopLength = (seconds: number) => {
+	const state = editor();
+	const length = clamp(seconds, 0.25, 120);
+	const before = state.doc.animation.duration;
+	if (length === before) {
+		return;
+	}
+	const stretches = state.preferences.lengthStretchesKeys;
+	state.commit(
+		(doc) => {
+			if (stretches) {
+				for (const track of doc.animation.tracks) {
+					for (const key of track.keys) {
+						key.time = retimed(key.time, length / before);
+					}
+				}
+			}
+			doc.animation.duration = length;
+		},
+		{ coalesce: "animation-duration" },
+	);
+	// The playhead keeps its place in the loop too.
+	const now = editor();
+	now.setTime(stretches ? (now.time * length) / before : now.time);
+};
 
 /** Squeezes every keyframe into the loop, so the last one lands on its end. */
 export const fitKeysToLoop = () => {

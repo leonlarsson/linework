@@ -1,6 +1,7 @@
 import { applyPalette, GIFEncoder, quantize } from "gifenc";
 
 import { buildDisplayList } from "#/doc/displayList";
+import { retimeDoc } from "#/doc/retime";
 import type { TDoc } from "#/doc/schema";
 import { displayListToSvg, framesToAnimatedSvg } from "#/doc/svg";
 
@@ -83,6 +84,8 @@ export interface IExportOptions {
 	time: number;
 	/** How many frames a second, for the formats that offer a choice; else the document's own. */
 	framesPerSecond?: number;
+	/** How fast the loop plays, for the formats that move: 0.5 is half speed, and twice as long. */
+	speed?: number;
 	onProgress?: (share: number) => void;
 }
 
@@ -291,8 +294,11 @@ const exportSpriteSheet = async (doc: TDoc, { scale, onProgress }: IExportOption
 };
 
 /** The document in a format, as a file's contents. */
-export const exportDoc = async (doc: TDoc, options: IExportOptions): Promise<Blob> => {
-	await loadPictures(doc);
+export const exportDoc = async (whole: TDoc, options: IExportOptions): Promise<Blob> => {
+	await loadPictures(whole);
+	// A slower or faster loop is the same document with its loop that much longer or shorter.
+	const isAnimated = EXPORT_FORMATS.some((each) => each.id === options.format && each.isAnimated);
+	const doc = isAnimated ? retimeDoc(whole, 1 / (options.speed ?? 1)) : whole;
 	switch (options.format) {
 		case "png":
 			return canvasToBlob(renderToCanvas(buildDisplayList(doc, options.time), options.scale));
