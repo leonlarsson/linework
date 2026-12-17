@@ -1,6 +1,6 @@
 import type { Draft } from "immer";
 
-import type { TKeyValue, TShape } from "#/doc/schema";
+import type { TGroup, TKeyValue, TShape } from "#/doc/schema";
 
 import { writeAnimated } from "./animate";
 import { editor } from "./store";
@@ -18,6 +18,23 @@ export const changeShapes = (
 				if (ids.has(shape.id)) {
 					recipe(shape);
 				}
+			}
+		},
+		{ coalesce },
+	);
+};
+
+/** Changes a group, as one undo step (and one with the last, given the same `coalesce`). */
+export const changeGroup = (
+	groupId: string,
+	recipe: (group: Draft<TGroup>) => void,
+	coalesce?: string,
+) => {
+	editor().commit(
+		(doc) => {
+			const group = doc.groups.find((candidate) => candidate.id === groupId);
+			if (group) {
+				recipe(group);
 			}
 		},
 		{ coalesce },

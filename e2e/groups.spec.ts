@@ -50,7 +50,17 @@ test("a click on the canvas takes the whole group, and Ctrl takes one shape", as
 	await act(page, (s) =>
 		s.openDoc({
 			...s.doc,
-			groups: [{ id: "g", name: "Pair", parentId: null, isClipped: false }],
+			groups: [
+				{
+					id: "g",
+					name: "Pair",
+					parentId: null,
+					isClipped: false,
+					opacity: 1,
+					blend: "normal",
+					effects: [],
+				},
+			],
 			animation: { ...s.doc.animation, tracks: [] },
 			shapes: [0, 1].map((at) => ({
 				...s.doc.shapes[0],
@@ -398,4 +408,36 @@ test("a double click steps into a group, where only its shapes are picked and ne
 	expect((await now()).inside).toBe("Group 2");
 	await page.getByRole("button", { name: "D", exact: true }).click();
 	expect(await now()).toEqual({ inside: null, selected: ["D"], isEditing: false });
+});
+
+test("a whole group has an opacity, a blend and effects of its own", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) => {
+		const shapes = s.doc.shapes;
+		s.select({ ...s.selection, shapeIds: [shapes[0].id, shapes[1].id] });
+	});
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+g");
+	// The whole group is selected: the inspector is about the group.
+	await expect(page.getByText("Group effects")).toBeVisible();
+	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();
+	await opacity.fill("40");
+	await opacity.press("Enter");
+	await opacity.blur();
+	await page.getByRole("button", { name: "Add effect" }).first().click();
+	await page.getByRole("menuitem", { name: /Spin/ }).click();
+	const [group] = await read(page, (s) => s.doc.groups);
+	expect(group.opacity).toBeCloseTo(0.4);
+	expect(group.effects.map((effect) => effect.kind)).toEqual(["spin"]);
+	// The shapes themselves are untouched.
+	expect(await read(page, (s) => s.doc.shapes.slice(-2).map((shape) => shape.opacity))).toEqual([
+		1, 1,
+	]);
+	expect(
+		await read(page, (s) => s.doc.shapes.slice(-2).map((shape) => shape.effects.length)),
+	).toEqual([0, 0]);
+
+	// One shape of it selected: the group's section gives way to the shape's.
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes.at(-1)?.id ?? ""] }));
+	await expect(page.getByText("Group effects")).toHaveCount(0);
 });

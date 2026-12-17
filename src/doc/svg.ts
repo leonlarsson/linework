@@ -175,10 +175,47 @@ const groupToSvg = (group: IDrawGroup, list: IDisplayList, definitions: Definiti
 	}, drawn);
 };
 
+/**
+ * The shapes in order, as parts. Neighbours that share a group drawn as one (`layers[depth]`)
+ * are one part: a `<g>` that fades and blends everything in it together.
+ */
+const partsOf = (
+	groups: IDrawGroup[],
+	list: IDisplayList,
+	definitions: Definitions,
+	depth = 0,
+): string[] => {
+	const parts: string[] = [];
+	let at = 0;
+	while (at < groups.length) {
+		const layer = groups[at].layers?.[depth];
+		if (!layer) {
+			parts.push(groupToSvg(groups[at], list, definitions));
+			at += 1;
+			continue;
+		}
+		let end = at + 1;
+		while (end < groups.length && groups[end].layers?.[depth]?.id === layer.id) {
+			end += 1;
+		}
+		const inside = partsOf(groups.slice(at, end), list, definitions, depth + 1).join("");
+		const attributes = [
+			layer.opacity < 1 ? ` opacity="${n(layer.opacity)}"` : "",
+			// A group that blends is kept apart from the page first, so only the whole of it blends.
+			layer.blend !== "normal"
+				? ` style="mix-blend-mode:${BLEND_CSS[layer.blend]};isolation:isolate"`
+				: "",
+		].join("");
+		parts.push(`<g${attributes}>${inside}</g>`);
+		at = end;
+	}
+	return parts;
+};
+
 const frameToSvg = (list: IDisplayList, definitions: Definitions) =>
 	[
 		...list.backdrop.map((item) => itemToSvg(item, definitions)),
-		...list.groups.map((group) => groupToSvg(group, list, definitions)),
+		...partsOf(list.groups, list, definitions),
 	].join("");
 
 interface ISvgOptions {
@@ -229,7 +266,7 @@ export const framesToAnimatedSvg = (
 	// Each frame as its parts, in drawing order: the backdrop's, then one per shape.
 	const parts = frames.map((frame) => [
 		...frame.backdrop.map((item) => itemToSvg(item, definitions)),
-		...frame.groups.map((group) => groupToSvg(group, frame, definitions)),
+		...partsOf(frame.groups, frame, definitions),
 	]);
 	// A part that looks the same in several frames (a shape that isn't moving) is written
 	// once and referred to, which is most of what keeps a long loop's file small.

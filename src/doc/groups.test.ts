@@ -1,12 +1,25 @@
 import { describe, expect, it } from "vitest";
 
+import { applyMatrix } from "#/lib/math";
+
+import { buildDisplayList, sceneOf } from "./displayList";
+import { newEffect } from "./effects";
 import { groupsForCopies, isMask, masksOf, membersOf, tidyGroups, topGroupIdOf } from "./groups";
-import { newDoc, newShape } from "./makers";
+import { makeGroup, newDoc, newShape, rectShape } from "./makers";
+import { displayListToSvg } from "./svg";
 
 const docOf = (groupIds: (string | null)[], groups: string[]) =>
 	newDoc({
 		shapes: groupIds.map((groupId, index) => newShape({ name: `s${index}`, groupId })),
-		groups: groups.map((id) => ({ id, name: id, parentId: null, isClipped: false })),
+		groups: groups.map((id) => ({
+			id,
+			name: id,
+			parentId: null,
+			isClipped: false,
+			opacity: 1,
+			blend: "normal",
+			effects: [],
+		})),
 	});
 
 const order = (doc: ReturnType<typeof docOf>) => doc.shapes.map((shape) => shape.name).join(" ");
@@ -100,5 +113,69 @@ describe("groups inside groups", () => {
 		expect(isMask(doc, mask)).toBe(true);
 		mask.isHidden = true;
 		expect(masksOf(doc, inInner)).toEqual([]);
+	});
+});
+
+describe("a group as one thing", () => {
+	const pairDoc = () => {
+		const doc = newDoc({
+			shapes: [rectShape(0, 0, 100, 100), rectShape(200, 0, 100, 100), rectShape(0, 300, 50, 50)],
+			groups: [makeGroup("Pair", { id: "g" })],
+		});
+		doc.shapes[0].groupId = "g";
+		doc.shapes[1].groupId = "g";
+		return doc;
+	};
+
+	it("turns around the middle of everything in it", () => {
+		const doc = pairDoc();
+		doc.groups[0].effects = [{ ...newEffect("spin"), amount: 1, cycleCount: 1 }];
+		// Half way round the loop: half a turn about (150, 50), so the two squares swap places.
+		const scene = sceneOf(doc, doc.animation.duration / 2);
+		const [first, second, loose] = scene.shapes;
+		const corner = applyMatrix(first.matrix, [0, 0]);
+		expect(corner[0]).toBeCloseTo(300, 4);
+		expect(corner[1]).toBeCloseTo(100, 4);
+		expect(applyMatrix(second.matrix, [200, 0])[0]).toBeCloseTo(100, 4);
+		// What isn't in the group stays put.
+		expect(applyMatrix(loose.matrix, [0, 300])).toEqual([0, 300]);
+		// And a spot on the page is found in the turned shape.
+		expect(applyMatrix(first.inverse, corner)[0]).toBeCloseTo(0, 4);
+	});
+
+	it("fades and blends as a layer its shapes share", () => {
+		const doc = pairDoc();
+		doc.groups[0].opacity = 0.5;
+		doc.groups[0].blend = "screen";
+		const list = buildDisplayList(doc, 0);
+		expect(list.groups.map((group) => group.layers?.map((layer) => layer.id))).toEqual([
+			["g"],
+			["g"],
+			undefined,
+		]);
+		expect(list.groups[0].layers?.[0]).toEqual({ id: "g", opacity: 0.5, blend: "screen" });
+		// Each shape keeps its own opacity: the group's is the layer's.
+		expect(list.groups[0].opacity).toBe(1);
+		const svg = displayListToSvg(list);
+		expect(
+			svg.match(/<g opacity="0.5" style="mix-blend-mode:screen;isolation:isolate">/g),
+		).toHaveLength(1);
+	});
+
+	it("hands the effects on points to each of its shapes", () => {
+		const doc = pairDoc();
+		doc.groups[0].effects = [{ ...newEffect("wiggle"), amount: 10 }];
+		const [first, , loose] = sceneOf(doc, 0.3).shapes;
+		expect(first.shape.points[0]).not.toEqual(doc.shapes[0].points[0]);
+		expect(loose.shape.points[0]).toEqual(doc.shapes[2].points[0]);
+		// No group matrix for it: the shapes' own points moved.
+		expect(first.layers).toEqual([]);
+	});
+
+	it("isn't drawn at all while a blink has it off", () => {
+		const doc = pairDoc();
+		doc.groups[0].effects = [{ ...newEffect("blink"), amount: 0.5, cycleCount: 1 }];
+		expect(buildDisplayList(doc, doc.animation.duration * 0.25).groups).toHaveLength(3);
+		expect(buildDisplayList(doc, doc.animation.duration * 0.75).groups).toHaveLength(1);
 	});
 });

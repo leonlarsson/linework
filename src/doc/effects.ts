@@ -134,8 +134,21 @@ const beat = (phase: number) =>
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 /** Applies a shape's effects at `time`, changing the (already copied) shape in place. */
-export const applyEffects = (shape: TShape, time: number, duration: number) => {
-	for (const effect of shape.effects) {
+/**
+ * The effects that work on a group as one thing: it moves, turns, grows and fades around its
+ * own middle. The others (on points and strokes, and on hue) are taken by each shape in it.
+ */
+const AS_ONE = new Set<TEffectKind>(["pulse", "breathe", "spin", "sway", "float", "blink", "fade"]);
+
+export const worksOnGroupAsOne = (kind: TEffectKind) => AS_ONE.has(kind);
+
+export const applyEffects = (
+	shape: TShape,
+	time: number,
+	duration: number,
+	effects: TEffect[] = shape.effects,
+) => {
+	for (const effect of effects) {
 		if (!effect.enabled) {
 			continue;
 		}
@@ -227,7 +240,7 @@ export const applyEffects = (shape: TShape, time: number, duration: number) => {
 };
 
 /** Whether any enabled effect moves the shape's own points (so they must be copied to pose it). */
-export const effectsMovePoints = (shape: Pick<TShape, "effects">) =>
-	shape.effects.some(
+export const effectsMovePoints = (shape: Pick<TShape, "effects">, more: TEffect[] = []) =>
+	[...shape.effects, ...more].some(
 		(effect) => effect.enabled && (effect.kind === "wiggle" || effect.kind === "wave"),
 	);

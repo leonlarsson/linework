@@ -384,6 +384,15 @@ export const GroupSchema = z.object({
 	parentId: z.string().nullable().default(null),
 	/** Its bottom shape is a mask: everything above it in the group shows only inside that shape. */
 	isClipped: z.boolean().default(false),
+	/** How much of the group shows, as one thing: its shapes don't show through each other. */
+	opacity: z.number().min(0).max(1).default(1),
+	/** How the group as a whole mixes with what's under it. */
+	blend: BlendSchema.default("normal"),
+	/**
+	 * Effects on the group as one: it turns, grows and fades around its own middle. The
+	 * effects that work on points or strokes are taken by each of its shapes.
+	 */
+	effects: z.array(EffectSchema).default([]),
 });
 export type TGroup = z.output<typeof GroupSchema>;
 

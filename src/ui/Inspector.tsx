@@ -3,12 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { cornerRadiusOf } from "#/doc/corners";
+import { membersOf, pathOfGroup } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { poseShape } from "#/doc/pose";
-import type { TBlend, TDoc, TShape, TText } from "#/doc/schema";
+import type { TBlend, TDoc, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
-import { changeAnimated, changeShapes } from "#/editor/change";
+import { changeAnimated, changeGroup, changeShapes } from "#/editor/change";
 import {
 	applyTransforms,
 	clearKeys,
@@ -443,6 +444,63 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 		</Section>
 	);
 };
+
+/** The group a selection is, when it's every shape of exactly one (the outermost such). */
+const wholeGroupOf = (doc: TDoc, shapes: TShape[]) => {
+	const ids = new Set(shapes.map((shape) => shape.id));
+	return pathOfGroup(doc, shapes[0]?.groupId ?? null).find((group) => {
+		const members = membersOf(doc, group.id);
+		return members.length === ids.size && members.every((member) => ids.has(member.id));
+	});
+};
+
+/** What a group has as one thing: how much of it shows, how it blends, and its own effects. */
+const GroupSection = ({ group }: { group: TGroup }) => (
+	<>
+		<Section title="Group" id="group-look">
+			<SliderField
+				label="Opacity"
+				hint="Fades the group as one: its shapes don't show through each other."
+				value={Math.round(group.opacity * 100)}
+				min={0}
+				max={100}
+				step={1}
+				suffix="%"
+				onChange={(value) =>
+					changeGroup(
+						group.id,
+						(draft) => {
+							draft.opacity = value / 100;
+						},
+						`group-opacity-${group.id}`,
+					)
+				}
+			/>
+
+			<SelectField
+				label="Blend"
+				hint="How the group as a whole mixes with what's under it."
+				value={group.blend}
+				options={BLENDS}
+				onChange={(blend) =>
+					changeGroup(group.id, (draft) => {
+						draft.blend = blend;
+					})
+				}
+			/>
+		</Section>
+
+		<EffectsSection
+			title="Group effects"
+			id="group-effects"
+			effects={group.effects}
+			isForGroup
+			onChange={(recipe, coalesce) =>
+				changeGroup(group.id, (draft) => recipe(draft.effects), coalesce && `group-${coalesce}`)
+			}
+		/>
+	</>
+);
 
 const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	const { transform } = shown;
@@ -1089,6 +1147,7 @@ export const Inspector = () => {
 	}
 
 	const shapeIds = shapes.map((shape) => shape.id);
+	const group = wholeGroupOf(doc, shapes);
 	const shown = poseShape(doc, first, time, false);
 	const target = lookTargetOf(shown, shapeIds, doc.palette);
 	const props = { shown, shapeIds, doc };
@@ -1096,11 +1155,17 @@ export const Inspector = () => {
 		<div ref={scroller} className={styles.inspector} data-reserves-action="">
 			<header className={styles.header}>
 				<span className={styles.kind}>
-					{editing ? "Editing" : shapes.every((shape) => shape.text) ? "Text" : "Shape"}
+					{editing
+						? "Editing"
+						: group
+							? "Group"
+							: shapes.every((shape) => shape.text)
+								? "Text"
+								: "Shape"}
 				</span>
 
 				<span className={styles.title}>
-					{shapes.length === 1 ? first.name : `${shapes.length} shapes`}
+					{group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
 				</span>
 			</header>
 
@@ -1122,6 +1187,8 @@ export const Inspector = () => {
 
 				{first.text && shapes.length === 1 && <TextSection shape={first} />}
 
+				{group && !editing && <GroupSection group={group} />}
+
 				<TransformSection {...props} />
 
 				<AppearanceSection {...props} />
@@ -1138,7 +1205,14 @@ export const Inspector = () => {
 
 				<SymmetrySection {...props} />
 
-				<EffectsSection shape={first} shapeIds={shapeIds} />
+				<EffectsSection
+					effects={first.effects}
+					isUndashed={first.stroke.dashLength === 0}
+					onChange={(recipe, coalesce) =>
+						// Effects are edited on the first shape and copied to the rest of the selection as they are.
+						changeShapes(shapeIds, (draft) => recipe(draft.effects), coalesce)
+					}
+				/>
 			</PanelFilter>
 
 			{nothingFound}

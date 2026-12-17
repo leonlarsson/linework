@@ -1,4 +1,5 @@
-import type { TDoc, TGroup, TShape } from "./schema";
+import { worksOnGroupAsOne } from "./effects";
+import type { TDoc, TEffect, TGroup, TShape } from "./schema";
 
 /**
  * Groups: shapes that belong together in the layer list (a sign's board, tubes and halo),
@@ -277,3 +278,13 @@ export const deepestGroupHolding = (
 	}
 	return null;
 };
+
+/** The effects of the groups around a shape that each shape takes itself, the outermost group's first. */
+export const inheritedEffects = (doc: TGrouped, shape: Pick<TShape, "groupId">): TEffect[] =>
+	shape.groupId === null || !doc.groups.some((group) => group.effects.length > 0)
+		? NO_EFFECTS
+		: pathOfGroup(doc, shape.groupId).flatMap((group) =>
+				group.effects.filter((effect) => effect.enabled && !worksOnGroupAsOne(effect.kind)),
+			);
+
+const NO_EFFECTS: TEffect[] = [];

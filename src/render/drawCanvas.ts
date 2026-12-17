@@ -334,6 +334,102 @@ const drawUnmasked = (ctx: TContext, group: IDrawGroup, view: TMatrix) => {
 	ctx.restore();
 };
 
+/**
+ * Spare canvases for groups drawn as one, by how deep the group is: kept apart from the shapes'
+ * own, so a group's canvas is never let go while its shapes are still being drawn on it.
+ */
+const groupLayers = new Map<string, ILayer>();
+
+const groupLayerOf = (depth: number, width: number, height: number): ILayer | null => {
+	const fittingWidth = layerSizeFor(width);
+	const fittingHeight = layerSizeFor(height);
+	// One canvas per depth: a larger group than the last gets a larger one.
+	const key = String(depth);
+	let layer = groupLayers.get(key);
+	if (!layer || layer.canvas.width < fittingWidth || layer.canvas.height < fittingHeight) {
+		const canvas = document.createElement("canvas");
+		canvas.width = Math.max(fittingWidth, layer?.canvas.width ?? 0);
+		canvas.height = Math.max(fittingHeight, layer?.canvas.height ?? 0);
+		const ctx = canvas.getContext("2d");
+		if (!ctx) {
+			return null;
+		}
+		if (layer) {
+			layer.canvas.width = 0;
+			layer.canvas.height = 0;
+		}
+		layer = { canvas, ctx };
+		groupLayers.set(key, layer);
+	}
+	return layer;
+};
+
+/**
+ * Draws shapes in order. Neighbours that share a group drawn as one (`layers[depth]`) go onto
+ * a spare canvas together first, which is then faded and blended in as one picture: so a
+ * half-see-through group doesn't show its own shapes through each other.
+ */
+const drawRun = (ctx: TContext, groups: IDrawGroup[], view: TMatrix, depth: number) => {
+	let at = 0;
+	while (at < groups.length) {
+		const layer = groups[at].layers?.[depth];
+		if (!layer) {
+			drawGroup(ctx, groups[at], view);
+			at += 1;
+			continue;
+		}
+		let end = at + 1;
+		while (end < groups.length && groups[end].layers?.[depth]?.id === layer.id) {
+			end += 1;
+		}
+		const together = groups.slice(at, end);
+		at = end;
+		if (layer.opacity <= 0) {
+			continue;
+		}
+		const { width, height } = ctx.canvas;
+		let left = Number.POSITIVE_INFINITY;
+		let top = Number.POSITIVE_INFINITY;
+		let right = Number.NEGATIVE_INFINITY;
+		let bottom = Number.NEGATIVE_INFINITY;
+		for (const group of together) {
+			const reach = reachOf(group, view, width, height);
+			if (reach) {
+				left = Math.min(left, reach.x);
+				top = Math.min(top, reach.y);
+				right = Math.max(right, reach.x + reach.width);
+				bottom = Math.max(bottom, reach.y + reach.height);
+			}
+		}
+		if (right <= left || bottom <= top) {
+			continue;
+		}
+		const spare = groupLayerOf(depth, right - left, bottom - top);
+		if (!spare) {
+			continue;
+		}
+		spare.ctx.setTransform(1, 0, 0, 1, 0, 0);
+		spare.ctx.clearRect(0, 0, spare.canvas.width, spare.canvas.height);
+		drawRun(spare.ctx, together, multiply([1, 0, 0, 1, -left, -top], view), depth + 1);
+		ctx.save();
+		ctx.setTransform(1, 0, 0, 1, 0, 0);
+		ctx.globalAlpha = layer.opacity;
+		ctx.globalCompositeOperation = BLEND_OPERATION[layer.blend];
+		ctx.drawImage(
+			spare.canvas,
+			0,
+			0,
+			right - left,
+			bottom - top,
+			left,
+			top,
+			right - left,
+			bottom - top,
+		);
+		ctx.restore();
+	}
+};
+
 interface IDrawOptions {
 	/** Nothing is drawn outside the artboard: what exports want, and the editor doesn't. */
 	clipsToArtboard: boolean;
@@ -356,9 +452,7 @@ export const drawDisplayList = (
 	for (const item of list.backdrop) {
 		drawItem(ctx, item, view);
 	}
-	for (const group of list.groups) {
-		drawGroup(ctx, group, view);
-	}
+	drawRun(ctx, list.groups, view, 0);
 	ctx.restore();
 };
 

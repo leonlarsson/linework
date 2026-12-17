@@ -43,6 +43,9 @@ export const makeGroup = (name: string, rest: Partial<Omit<TGroup, "name">> = {}
 	name,
 	parentId: null,
 	isClipped: false,
+	opacity: 1,
+	blend: "normal",
+	effects: [],
 	...rest,
 });
 

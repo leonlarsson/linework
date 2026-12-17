@@ -10,8 +10,9 @@ import {
 } from "./animatable";
 import { ease } from "./easing";
 import { applyEffects, effectsMovePoints } from "./effects";
+import { inheritedEffects } from "./groups";
 import { mixPaints } from "./mixPaint";
-import type { TDoc, TKeyValue, TShape, TTrack } from "./schema";
+import type { TDoc, TEffect, TKeyValue, TShape, TTrack } from "./schema";
 
 /** Between two keyframe values of the same kind: numbers, positions, or colours. */
 export const mixValues = (from: TKeyValue, to: TKeyValue, t: number): TKeyValue => {
@@ -85,26 +86,32 @@ export const isShapeAnimated = (doc: Pick<TDoc, "animation">, shape: TShape) =>
 	shape.effects.some((effect) => effect.enabled);
 
 /** Whether the document moves at all. */
-export const isDocAnimated = (doc: TDoc) => doc.shapes.some((shape) => isShapeAnimated(doc, shape));
+export const isDocAnimated = (doc: TDoc) =>
+	doc.shapes.some((shape) => isShapeAnimated(doc, shape)) ||
+	doc.groups.some((group) => group.effects.some((effect) => effect.enabled));
 
 /**
  * The shape as it is at `time`: its keyframed properties set, then its effects applied. The
  * shape itself isn't touched; a shape with nothing animated comes back as it is.
  */
 export const poseShape = (
-	doc: Pick<TDoc, "animation">,
+	doc: Pick<TDoc, "animation"> & Partial<Pick<TDoc, "groups">>,
 	shape: TShape,
 	time: number,
 	/** False leaves the effects out: the shape as its keyframes alone have it, which is what editing works on. */
 	withEffects = true,
 ): TShape => {
 	const tracks = tracksOfShape(doc, shape.id).filter((track) => track.keys.length > 0);
-	const hasEffects = withEffects && shape.effects.some((effect) => effect.enabled);
+	// What its groups' effects do to each shape by itself (the rest is done to the group as one).
+	const inherited =
+		withEffects && doc.groups ? inheritedEffects({ groups: doc.groups }, shape) : NO_INHERITED;
+	const hasEffects =
+		withEffects && (inherited.length > 0 || shape.effects.some((effect) => effect.enabled));
 	if (tracks.length === 0 && !hasEffects) {
 		return shape;
 	}
 	const movesPoints =
-		(hasEffects && effectsMovePoints(shape)) ||
+		(hasEffects && effectsMovePoints(shape, inherited)) ||
 		tracks.some((track) => pointOfProperty(track.property) !== null);
 	// Copy what posing may change, and nothing else: edges and surfaces are shared.
 	const posed: TShape = {
@@ -130,6 +137,11 @@ export const poseShape = (
 	}
 	if (hasEffects) {
 		applyEffects(posed, time, doc.animation.duration);
+		if (inherited.length > 0) {
+			applyEffects(posed, time, doc.animation.duration, inherited);
+		}
 	}
 	return posed;
 };
+
+const NO_INHERITED: TEffect[] = [];

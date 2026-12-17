@@ -1,4 +1,5 @@
 import {
+	applyMatrix,
 	around,
 	boundsOf,
 	degToRad,
@@ -7,6 +8,7 @@ import {
 	IDENTITY,
 	invert,
 	isEmptyBounds,
+	isIdentity,
 	multiply,
 	rotation,
 	scaling,
@@ -25,11 +27,12 @@ import {
 	reverseCurve,
 	type TCurve,
 } from "./bezier";
-import { masksOf } from "./groups";
+import { applyEffects, worksOnGroupAsOne } from "./effects";
+import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
 import { poseShape } from "./pose";
-import type { TBackground, TBlend, TDoc, TEdge, TPaint, TShape } from "./schema";
+import type { TBackground, TBlend, TDoc, TEdge, TGroup, TPaint, TShape } from "./schema";
 import {
 	type IShapeIndex,
 	type ITopology,
@@ -67,8 +70,18 @@ export interface IDrawItem {
 }
 
 /** One shape's items, drawn together: faded, blended and glowing as one thing. */
+/** A group that fades or blends as one thing: what's in it is drawn together first, then mixed in. */
+export interface IDrawLayer {
+	/** The group's id: neighbours in the list with the same one are drawn together. */
+	id: string;
+	opacity: number;
+	blend: TBlend;
+}
+
 export interface IDrawGroup {
 	shapeId: string;
+	/** The groups it's in that are drawn as one, the outermost first. */
+	layers?: IDrawLayer[];
 	opacity: number;
 	blend: TBlend;
 	glow: { color: string | null; radius: number; strength: number } | null;
@@ -104,6 +117,8 @@ export interface IPosedShape {
 	index: IShapeIndex;
 	/** The shapes that mask it: it shows only inside the areas each of them encloses. */
 	masks: IPosedShape[];
+	/** The groups it's in that fade or blend as one, the outermost first. */
+	layers: IDrawLayer[];
 }
 
 export interface IScene {
@@ -172,8 +187,10 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 			topology: topologyOf(base),
 			index: indexShape(shape),
 			masks: NO_MASKS,
+			layers: NO_LAYERS,
 		};
 	});
+	poseGroups(doc, time, shapes);
 	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
@@ -188,6 +205,95 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 };
 
 const NO_MASKS: IPosedShape[] = [];
+const NO_LAYERS: IDrawLayer[] = [];
+
+/**
+ * What groups do to their shapes as one: an effect that moves, turns or grows a group does so
+ * around the middle of everything in it, and a group that fades or blends is a layer its
+ * shapes are drawn on together. Shapes of groups that do neither are left as they are.
+ */
+const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
+	const lively = doc.groups.filter(
+		(group) =>
+			group.opacity < 1 ||
+			group.blend !== "normal" ||
+			group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
+	);
+	if (lively.length === 0) {
+		return;
+	}
+	const paths = new Map<string | null, TGroup[]>();
+	const pathOf = (groupId: string | null) => {
+		let path = paths.get(groupId);
+		if (!path) {
+			path = pathOfGroup(doc, groupId);
+			paths.set(groupId, path);
+		}
+		return path;
+	};
+	const looks = new Map<string, { matrix: TMatrix | null; layer: IDrawLayer | null }>();
+	for (const group of lively) {
+		const asOne = group.effects.filter(
+			(effect) => effect.enabled && worksOnGroupAsOne(effect.kind),
+		);
+		// The middle of everything in it, where its shapes are before any group moves them.
+		let middle: TVec = [0, 0];
+		if (asOne.length > 0) {
+			const corners: TVec[] = [];
+			for (const posed of shapes) {
+				if (pathOf(posed.base.groupId).includes(group)) {
+					for (const point of posed.shape.points) {
+						corners.push(applyMatrix(posed.matrix, [point.x, point.y]));
+					}
+				}
+			}
+			const box = boundsOf(corners);
+			middle = isEmptyBounds(box) ? [0, 0] : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
+		}
+		// The effects are worked on a stand-in: a shape at rest around that middle.
+		const standIn = {
+			transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+			origin: middle,
+			opacity: group.opacity,
+		};
+		applyEffects(standIn as TShape, time, doc.animation.duration, asOne);
+		const matrix = matrixOfShape(standIn);
+		looks.set(group.id, {
+			matrix: isIdentity(matrix) ? null : matrix,
+			layer:
+				standIn.opacity < 1 || group.blend !== "normal"
+					? { id: group.id, opacity: Math.max(standIn.opacity, 0), blend: group.blend }
+					: null,
+		});
+	}
+	for (const posed of shapes) {
+		const path = pathOf(posed.base.groupId);
+		if (!path.some((group) => looks.has(group.id))) {
+			continue;
+		}
+		// The innermost group moves its shapes first, then the one around it moves the result.
+		let outer: TMatrix | null = null;
+		const layers: IDrawLayer[] = [];
+		for (const group of path) {
+			const look = looks.get(group.id);
+			if (look?.matrix) {
+				outer = outer ? multiply(outer, look.matrix) : look.matrix;
+			}
+			if (look?.layer) {
+				layers.push(look.layer);
+			}
+		}
+		if (outer) {
+			posed.matrix = multiply(outer, posed.matrix);
+			posed.inverse = invert(posed.matrix);
+			const all = outer;
+			posed.copies = posed.copies.map((copy) => multiply(all, copy));
+		}
+		if (layers.length > 0) {
+			posed.layers = layers;
+		}
+	}
+};
 
 /**
  * The surfaces that make up the area a shape encloses: its filled ones, or all of them when
@@ -686,7 +792,7 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 	const groups: IDrawGroup[] = [];
 	for (const posed of scene.shapes) {
 		const { shape } = posed;
-		if (shape.isHidden || shape.opacity <= 0) {
+		if (shape.isHidden || shape.opacity <= 0 || posed.layers.some((layer) => layer.opacity <= 0)) {
 			continue;
 		}
 		const own = itemsOfShape(posed);
@@ -719,6 +825,7 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 							strength: glow.strength,
 						}
 					: null,
+			layers: posed.layers.length > 0 ? posed.layers : undefined,
 			clips: posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined,
 			items,
 		});

@@ -75,6 +75,13 @@ const StartChapter = () => (
 				<Kbd>Esc</Kbd>, a double click outside, or <b>Exit group</b> in the options bar steps back
 				out.
 			</p>
+
+			<p>
+				With a whole group selected, the inspector has a <b>Group</b> section. Its opacity fades the
+				group as one, so its shapes don't show through each other, and its blend mixes the whole
+				group with what's under it. <b>Group effects</b> spin, pulse, float or fade the group around
+				its own middle.
+			</p>
 		</Topic>
 
 		<Topic title="Selecting">
