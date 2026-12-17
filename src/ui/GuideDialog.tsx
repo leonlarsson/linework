@@ -139,9 +139,12 @@ const DrawChapter = () => (
 		<Topic title="The pen">
 			<p>
 				<Kbd>P</Kbd>. Click to add a corner. Click and drag to add a curve. Click an existing point
-				or line to end on it. This connects the lines, and a closed loop becomes a surface.{" "}
-				<Kbd>Enter</Kbd> or <Kbd>Esc</Kbd> ends the line without connecting it. Hold{" "}
-				<Kbd>Shift</Kbd> to constrain the angle. Hold <Kbd>Ctrl</Kbd> to turn off snapping.
+				or line to end on it. This connects the lines, and a closed loop becomes a surface. Ending
+				on a curve's point, or picking a line up again at its end, follows that curve; hold{" "}
+				<Kbd>Alt</Kbd> for a corner, or drag out of the click to shape it yourself. <Kbd>Enter</Kbd>{" "}
+				or <Kbd>Esc</Kbd> ends the line without connecting it, and <Kbd>Esc</Kbd> again goes back to
+				the Select tool. Hold <Kbd>Shift</Kbd> to constrain the angle. Hold <Kbd>Ctrl</Kbd> to turn
+				off snapping.
 			</p>
 
 			<p>

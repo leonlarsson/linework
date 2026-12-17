@@ -32,8 +32,10 @@ export interface ITool {
 	onUp?: (pointer: IPointer) => void;
 	/** Enter: finish what's being drawn. */
 	onConfirm?: () => void;
-	/** Escape, or leaving the tool: drop what's in progress. Returns whether there was anything. */
+	/** Escape: drop what's in progress. Returns whether it did anything. */
 	onCancel?: () => boolean;
+	/** Another tool was picked: tidy up what was in progress. It must not pick a tool itself. */
+	onLeave?: () => void;
 }
 
 /**

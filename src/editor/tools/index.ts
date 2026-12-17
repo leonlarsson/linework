@@ -1,4 +1,6 @@
-import type { TToolId } from "../store";
+import { keepOnHotReload } from "#/lib/hot";
+
+import { NO_SELECTION, type TToolId, useEditor } from "../store";
 
 import { dotTool } from "./dot";
 import { editTool } from "./edit";
@@ -39,3 +41,39 @@ export const TOOLS: ITool[] = TOOL_RAIL.flatMap((tool) => (tool ? [tool] : []));
 const BY_ID = new Map(TOOLS.map((tool) => [tool.id, tool]));
 
 export const toolOf = (id: TToolId): ITool => BY_ID.get(id) ?? selectTool;
+
+/**
+ * However the tool changes (the rail, a key, a command), the one put down tidies up: a line
+ * the pen was drawing ends, so no loose point is left behind, and the Select tool is never
+ * left inside a shape's points. Subscribed once; a hot reload
+ * only swaps what it calls.
+ */
+const leaving = keepOnHotReload("tool-leaving", () => {
+	const holder = { leave: (_id: TToolId, _next: TToolId) => {} };
+	useEditor.subscribe((state, before) => {
+		if (state.tool !== before.tool) {
+			holder.leave(before.tool, state.tool);
+		}
+	});
+	return holder;
+});
+leaving.leave = (id, next) => {
+	const left = toolOf(id);
+	if (left.onLeave) {
+		left.onLeave();
+	} else {
+		left.onCancel?.();
+	}
+	const { doc, selection, select } = useEditor.getState();
+	if (next === "select" && selection.editingId) {
+		// The Select tool works on whole shapes: picking it steps out of a shape's points.
+		select({ ...NO_SELECTION, shapeIds: [selection.editingId] });
+	}
+	if (next === "edit" && !selection.editingId && selection.shapeIds.length === 1) {
+		// Edit points with one shape selected: straight into its points.
+		const [shapeId] = selection.shapeIds;
+		if (doc.shapes.some((shape) => shape.id === shapeId && !shape.isLocked)) {
+			select({ ...NO_SELECTION, shapeIds: [shapeId], editingId: shapeId });
+		}
+	}
+};

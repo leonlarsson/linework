@@ -7,6 +7,8 @@ import {
 	connectedPoints,
 	connectWithLine,
 	dissolvePoint,
+	dropDoubledEdges,
+	mergePoints,
 	removeEdges,
 	removePoints,
 	setEdgeCurved,
@@ -773,11 +775,36 @@ export const smoothSelection = (smooth: boolean) => {
 		return;
 	}
 	const ids = [...pointsOfSelection(editing, state.selection)];
-	editShape(editing.id, (shape) => {
-		for (const id of ids) {
-			setPointSmooth(shape, id, smooth);
-		}
-	});
+	editShape(
+		editing.id,
+		(shape) => {
+			if (smooth) {
+				// Two points on the same spot look like one, but each has an edge of its own and
+				// nothing to be smooth with: they become one point first. So do edges lying
+				// exactly on one another, which make a point look like a meeting of three.
+				const reach = 1.5 / state.view.zoom + 0.5;
+				for (const id of ids) {
+					const point = shape.points.find((candidate) => candidate.id === id);
+					const twins = point
+						? shape.points.filter(
+								(other) =>
+									other.id !== id && Math.hypot(other.x - point.x, other.y - point.y) < reach,
+							)
+						: [];
+					for (const twin of twins) {
+						mergePoints(shape, id, twin.id);
+					}
+				}
+				dropDoubledEdges(shape);
+			}
+			for (const id of ids) {
+				setPointSmooth(shape, id, smooth);
+			}
+		},
+		{ changesSurfaces: true },
+	);
+	const kept = new Set(shapeById(editor().doc, editing.id)?.points.map((point) => point.id));
+	state.select({ pointIds: state.selection.pointIds.filter((id) => kept.has(id)) });
 };
 
 export const curveSelection = (curved: boolean) => {

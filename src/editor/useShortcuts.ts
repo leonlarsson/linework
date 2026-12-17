@@ -50,9 +50,8 @@ const shortcuts = (): IShortcut[] => [
 	...TOOLS.map((tool) => ({
 		hotkey: tool.key as "V",
 		callback: () => {
-			const state = editor();
-			toolOf(state.tool).onCancel?.();
-			state.setTool(tool.id as TToolId);
+			// The tool put down tidies up after itself (see `tools/index.ts`).
+			editor().setTool(tool.id as TToolId);
 		},
 		options: { meta: { name: `${tool.name} tool`, group: "Tools" } },
 	})),

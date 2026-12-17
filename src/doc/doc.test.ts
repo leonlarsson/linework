@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import { buildDisplayList } from "./displayList";
 import { gridShape, newDoc, polygonShape, polylineShape, rectShape } from "./makers";
-import { addEdge, addPoint, connectWithLine, dissolvePoint, splitEdge } from "./network";
+import {
+	addEdge,
+	addPoint,
+	connectWithLine,
+	dissolvePoint,
+	isPointSmooth,
+	setPointSmooth,
+	splitEdge,
+} from "./network";
 import { fanSurfaces } from "./operations";
 import { poseShape, sampleTrack } from "./pose";
 import { repairDoc } from "./repair";
@@ -196,5 +204,62 @@ describe("animated SVG", () => {
 		);
 		expect(many.length).toBeLessThan(one.length * 3);
 		expect(many.match(/<use /g)).toHaveLength(24 * (frame.groups.length + frame.backdrop.length));
+	});
+});
+
+describe("smoothing a point", () => {
+	const kinked = () => {
+		const shape = polylineShape(
+			[
+				[0, 0],
+				[100, 0],
+				[200, 0],
+			],
+			false,
+		);
+		const middle = shape.points[1].id;
+		// Two curves that meet at a right angle in the middle.
+		const [first, second] = shape.edges.map((candidate) => candidate.id);
+		const edge = (id: string) => shape.edges.find((candidate) => candidate.id === id);
+		for (const candidate of shape.edges) {
+			if (candidate.b === middle) {
+				candidate.handleB = [0, 40];
+			} else {
+				candidate.handleA = [60, 0];
+			}
+		}
+		const into = (candidate: ReturnType<typeof edge>) =>
+			candidate?.b === middle ? candidate.handleB : candidate?.handleA;
+		return { shape, middle, first: () => into(edge(first)), second: () => into(edge(second)) };
+	};
+
+	it("turns the two handles into one line and keeps their lengths", () => {
+		const { shape, middle, first, second } = kinked();
+		expect(isPointSmooth(shape, middle)).toBe(false);
+		setPointSmooth(shape, middle, true);
+		const into = first() ?? [0, 0];
+		const out = second() ?? [0, 0];
+		expect(Math.hypot(into[0], into[1])).toBeCloseTo(40);
+		expect(Math.hypot(out[0], out[1])).toBeCloseTo(60);
+		expect(into[0] * out[1] - into[1] * out[0]).toBeCloseTo(0);
+		expect(into[0] * out[0] + into[1] * out[1]).toBeLessThan(0);
+		expect(isPointSmooth(shape, middle)).toBe(true);
+	});
+
+	it("gives a corner with no handles some, along the line between its neighbours", () => {
+		const shape = polylineShape(
+			[
+				[0, 0],
+				[100, 50],
+				[200, 0],
+			],
+			false,
+		);
+		const middle = shape.points[1].id;
+		expect(isPointSmooth(shape, middle)).toBe(false);
+		setPointSmooth(shape, middle, true);
+		expect(isPointSmooth(shape, middle)).toBe(true);
+		setPointSmooth(shape, middle, false);
+		expect(shape.edges.every((edge) => edge.handleA === null && edge.handleB === null)).toBe(true);
 	});
 });

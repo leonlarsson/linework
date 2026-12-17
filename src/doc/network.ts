@@ -51,7 +51,9 @@ export const addEdge = (
 ) => {
 	const handleA = handles.handleA ?? null;
 	const handleB = handles.handleB ?? null;
-	if (a === b) {
+	if (a === b || !pointOf(shape, a) || !pointOf(shape, b)) {
+		// Nothing to join: an edge to a point that isn't there would count at the other end
+		// without ever being seen.
 		return null;
 	}
 	if (handleA === null && handleB === null) {
@@ -213,6 +215,44 @@ export const mergePoints = (shape: TNetwork, keptId: string, goneId: string) => 
 		kept.isDot = true;
 	}
 	shape.points = shape.points.filter((point) => point.id !== goneId);
+};
+
+/**
+ * Removes edges that say nothing: one from a point to itself, one to a point that's gone, and
+ * one that runs exactly along another between the same two points. They can't be seen, but a point they end at counts
+ * them, so it's no longer where just two edges meet. Returns how many went.
+ */
+export const dropDoubledEdges = (shape: TNetwork) => {
+	const same = (first: TVec | null, second: TVec | null) =>
+		first === null || second === null
+			? first === second
+			: Math.abs(first[0] - second[0]) < 1e-6 && Math.abs(first[1] - second[1]) < 1e-6;
+	const kept: TEdge[] = [];
+	const before = shape.edges.length;
+	const pointIds = new Set(shape.points.map((point) => point.id));
+	for (const edge of shape.edges) {
+		if (edge.a === edge.b || !pointIds.has(edge.a) || !pointIds.has(edge.b)) {
+			continue;
+		}
+		const twin = kept.find(
+			(other) =>
+				(other.a === edge.a &&
+					other.b === edge.b &&
+					same(other.handleA, edge.handleA) &&
+					same(other.handleB, edge.handleB)) ||
+				(other.a === edge.b &&
+					other.b === edge.a &&
+					same(other.handleA, edge.handleB) &&
+					same(other.handleB, edge.handleA)),
+		);
+		if (twin) {
+			renameEdgeInSurfaces(shape.surfaces, edge.id, [twin.id]);
+			continue;
+		}
+		kept.push(edge);
+	}
+	shape.edges = kept;
+	return before - kept.length;
 };
 
 /** Merges points that sit within `reach` of each other. Returns how many went. */
@@ -381,17 +421,34 @@ export const setPointSmooth = (shape: TNetwork, pointId: string, smooth: boolean
 		return;
 	}
 	const neighbour = (edge: TEdge) => pointOf(shape, edge.a === pointId ? edge.b : edge.a);
+	const handleOf = (edge: TEdge) => (edge.a === pointId ? edge.handleA : edge.handleB);
 	if (edges.length === 2) {
 		const before = neighbour(edges[0]);
 		const after = neighbour(edges[1]);
 		if (!before || !after) {
 			return;
 		}
-		const along = sub(positionOf(after), positionOf(before));
-		const size = Math.hypot(along[0], along[1]) || 1;
-		const unit: TVec = [along[0] / size, along[1] / size];
-		setHandle(edges[0], scale(unit, -distance(positionOf(point), positionOf(before)) / 3));
-		setHandle(edges[1], scale(unit, distance(positionOf(point), positionOf(after)) / 3));
+		// Handles already drawn keep their lengths and only turn into one line, halfway between
+		// where they pointed, so the curves stay close to what was drawn. With none to go by,
+		// the line runs along the direction between the two neighbours.
+		const first = handleOf(edges[0]);
+		const second = handleOf(edges[1]);
+		const unitOf = (vector: TVec): TVec | null => {
+			const size = Math.hypot(vector[0], vector[1]);
+			return size > 1e-9 ? [vector[0] / size, vector[1] / size] : null;
+		};
+		const firstUnit = first && unitOf(first);
+		const secondUnit = second && unitOf(second);
+		const between = firstUnit && secondUnit ? unitOf(sub(secondUnit, firstUnit)) : null;
+		const unit = between ?? unitOf(sub(positionOf(after), positionOf(before))) ?? [1, 0];
+		const firstSize = first
+			? Math.hypot(first[0], first[1])
+			: distance(positionOf(point), positionOf(before)) / 3;
+		const secondSize = second
+			? Math.hypot(second[0], second[1])
+			: distance(positionOf(point), positionOf(after)) / 3;
+		setHandle(edges[0], scale(unit, -firstSize));
+		setHandle(edges[1], scale(unit, secondSize));
 		return;
 	}
 	for (const edge of edges) {
@@ -403,10 +460,22 @@ export const setPointSmooth = (shape: TNetwork, pointId: string, smooth: boolean
 };
 
 /** Whether any edge at the point has a handle there. */
-export const isPointSmooth = (shape: Pick<TShape, "edges">, pointId: string) =>
-	edgesAtPoint(shape, pointId).some((edge) =>
-		edge.a === pointId ? edge.handleA !== null : edge.handleB !== null,
+export const isPointSmooth = (shape: Pick<TShape, "edges">, pointId: string) => {
+	const handles = edgesAtPoint(shape, pointId).map((edge) =>
+		edge.a === pointId ? edge.handleA : edge.handleB,
 	);
+	const [first, second] = handles;
+	if (handles.length === 2) {
+		// Where two edges meet, smooth means their handles make one straight line.
+		if (!first || !second) {
+			return false;
+		}
+		const cross = first[0] * second[1] - first[1] * second[0];
+		const dot = first[0] * second[0] + first[1] * second[1];
+		return dot < 0 && Math.abs(cross) <= Math.abs(dot) * 0.02;
+	}
+	return handles.some((handle) => handle !== null);
+};
 
 /** Every point reachable from `pointIds` along edges, themselves included. */
 export const connectedPoints = (shape: Pick<TShape, "edges">, pointIds: Iterable<string>) => {

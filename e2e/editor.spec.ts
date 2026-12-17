@@ -281,3 +281,265 @@ test("a press just beside a point on a line drags the point, not the line", asyn
 	const ys = await read(page, (s) => s.doc.shapes[0].points.map((point) => Math.round(point.y)));
 	expect(ys.filter((y) => y === 256)).toHaveLength(2);
 });
+
+test("the pen leaves nothing behind, and Escape steps back to the Select tool", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	const now = () =>
+		read(page, (s) => ({
+			tool: s.tool,
+			editingId: s.selection.editingId,
+			pointCount: s.selection.pointIds.length,
+			points: s.doc.shapes.map((shape) => shape.points.length),
+		}));
+	await page.keyboard.press("p");
+	for (const at of [
+		[100, 256],
+		[400, 256],
+	] as [number, number][]) {
+		const spot = await onCanvas(page, at);
+		await page.mouse.click(spot.x, spot.y);
+		await page.waitForTimeout(700);
+	}
+	// Escape ends the line: still the pen, and no point left marked.
+	await page.keyboard.press("Escape");
+	expect(await now()).toMatchObject({ tool: "pen", pointCount: 0, points: [2] });
+
+	// A click that starts another line, then another tool: the lone point goes with the pen.
+	const stray = await onCanvas(page, [250, 150]);
+	await page.mouse.click(stray.x, stray.y);
+	expect((await now()).points).toEqual([3]);
+	await page.keyboard.press("v");
+	expect(await now()).toMatchObject({ tool: "select", editingId: null, points: [2] });
+
+	// With no line in progress, Escape puts the pen down.
+	await page.keyboard.press("p");
+	await page.keyboard.press("Escape");
+	expect(await now()).toMatchObject({ tool: "select", editingId: null });
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(1);
+});
+
+test("dragging out of the point a pen line closes on curves the closing stretch", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	await page.keyboard.press("p");
+	const spots: [number, number][] = [
+		[100, 100],
+		[400, 100],
+		[400, 400],
+	];
+	for (const at of spots) {
+		const spot = await onCanvas(page, at);
+		await page.mouse.click(spot.x, spot.y);
+		await page.waitForTimeout(700);
+	}
+	// Back on the first point: press, drag out, let go.
+	const first = await onCanvas(page, [100, 100]);
+	await page.mouse.move(first.x, first.y);
+	await page.mouse.down();
+	await page.mouse.move(first.x - 40, first.y - 40, { steps: 6 });
+	await page.mouse.up();
+	const shape = await read(page, (s) => s.doc.shapes[0]);
+	expect(shape.points).toHaveLength(3);
+	expect(shape.edges).toHaveLength(3);
+	const closing = shape.edges[2];
+	expect(closing.handleA ?? closing.handleB).toBeTruthy();
+	// The line is over: the next click starts a new one instead of carrying on.
+	const elsewhere = await onCanvas(page, [250, 480]);
+	await page.mouse.click(elsewhere.x, elsewhere.y);
+	expect(await read(page, (s) => s.doc.shapes[0].edges.length)).toBe(3);
+});
+
+test("Smooth lines up the handles of a kinked point drawn with the pen", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	await page.keyboard.press("p");
+	const drag = async (at: [number, number], by: [number, number]) => {
+		const spot = await onCanvas(page, at);
+		await page.mouse.move(spot.x, spot.y);
+		await page.mouse.down();
+		await page.mouse.move(spot.x + by[0], spot.y + by[1], { steps: 5 });
+		await page.mouse.up();
+		await page.waitForTimeout(700);
+	};
+	// A closed curve whose closing stretch arrives at an angle: a kink at the first point.
+	await drag([300, 100], [60, 30]);
+	await drag([420, 300], [0, 60]);
+	await drag([300, 420], [-60, 0]);
+	await drag([120, 300], [-30, -70]);
+	await drag([300, 100], [40, -50]);
+
+	// Straight from the pen into the points, with the key.
+	await page.keyboard.press("a");
+	expect(await read(page, (s) => [s.tool, s.selection.editingId !== null])).toEqual(["edit", true]);
+	const top = await onCanvas(page, [300, 100]);
+	await page.mouse.click(top.x, top.y);
+	await page.getByRole("button", { name: "Smooth", exact: true }).first().click();
+	const handles = await read(page, (s) => {
+		const shape = s.doc.shapes[0];
+		const id = shape.points[0].id;
+		return shape.edges.flatMap((edge) =>
+			edge.a === id ? [edge.handleA] : edge.b === id ? [edge.handleB] : [],
+		);
+	});
+	expect(handles).toHaveLength(2);
+	const [first, second] = handles as [number, number][];
+	// One straight line through the point, pointing opposite ways.
+	expect(Math.abs(first[0] * second[1] - first[1] * second[0])).toBeLessThan(1);
+	expect(first[0] * second[0] + first[1] * second[1]).toBeLessThan(0);
+});
+
+for (const fault of ["two points on one spot", "a doubled edge", "a speck of an edge"] as const) {
+	test(`Smooth mends a corner made of ${fault}`, async ({ page }) => {
+		await openEditor(page);
+		// A line down, a corner, a line right: but the corner isn't one plain point.
+		await act(
+			page,
+			(s, fault) =>
+				s.commit((doc) => {
+					const [shape] = doc.shapes;
+					const point = (id: string, x: number, y: number) => ({ id, x, y, isDot: false });
+					const edge = (id: string, a: string, b: string) => ({
+						...shape.edges[0],
+						id,
+						a,
+						b,
+						handleA: null,
+						handleB: null,
+					});
+					const corner2 = fault === "a doubled edge" ? "corner" : "corner2";
+					shape.points = [
+						point("below", 100, 400),
+						point("corner", 100, 200),
+						point("right", 300, 100),
+						...(fault === "two points on one spot" ? [point("corner2", 100, 200)] : []),
+						...(fault === "a speck of an edge" ? [point("corner2", 100.4, 200)] : []),
+					];
+					shape.edges = [
+						edge("down", "below", "corner"),
+						edge("up", corner2, "right"),
+						...(fault === "a doubled edge" ? [edge("down2", "corner", "below")] : []),
+						...(fault === "a speck of an edge" ? [edge("speck", "corner", "corner2")] : []),
+					];
+					shape.surfaces = {};
+					doc.shapes = [shape];
+					doc.groups = [];
+				}),
+			fault,
+		);
+		await act(page, (s) => {
+			const id = s.doc.shapes[0].id;
+			s.select({ shapeIds: [id], editingId: id, pointIds: [], edgeIds: [], surfaceKeys: [] });
+			s.setTool("edit");
+		});
+		const corner = await onCanvas(page, [100, 200]);
+		await page.mouse.click(corner.x, corner.y);
+		await page.getByRole("button", { name: "Smooth", exact: true }).first().click();
+		const shape = await read(page, (s) => s.doc.shapes[0]);
+		expect(shape.points).toHaveLength(3);
+		expect(shape.edges).toHaveLength(2);
+		const [down, up] = shape.edges;
+		const into = (down.a === "below" ? down.handleB : down.handleA) as [number, number];
+		const out = (up.b === "right" ? up.handleA : up.handleB) as [number, number];
+		expect(Math.abs(into[0] * out[1] - into[1] * out[0])).toBeLessThan(1);
+		expect(into[0] * out[0] + into[1] * out[1]).toBeLessThan(0);
+	});
+}
+
+const penPress = async (
+	page: Parameters<typeof onCanvas>[0],
+	at: [number, number],
+	by: [number, number] | null = null,
+	modifier: "Alt" | null = null,
+) => {
+	const spot = await onCanvas(page, at);
+	await page.mouse.move(spot.x, spot.y);
+	if (modifier) {
+		await page.keyboard.down(modifier);
+	}
+	await page.mouse.down();
+	if (by) {
+		await page.mouse.move(spot.x + by[0], spot.y + by[1], { steps: 5 });
+	}
+	await page.mouse.up();
+	if (modifier) {
+		await page.keyboard.up(modifier);
+	}
+	await page.waitForTimeout(650);
+};
+
+/** The handles at a shape's first point, one for each edge that ends there. */
+const handlesAtFirstPoint = (page: Parameters<typeof onCanvas>[0]) =>
+	read(page, (s) => {
+		const shape = s.doc.shapes[0];
+		const id = shape.points[0].id;
+		return shape.edges.flatMap((edge) =>
+			edge.a === id ? [edge.handleA] : edge.b === id ? [edge.handleB] : [],
+		);
+	});
+
+const startBlob = async (page: Parameters<typeof onCanvas>[0]) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes = [];
+			doc.groups = [];
+		}),
+	);
+	await page.keyboard.press("p");
+	await penPress(page, [300, 100], [70, 0]);
+	await penPress(page, [420, 300], [0, 50]);
+	await penPress(page, [300, 420], [-50, 0]);
+	await penPress(page, [120, 300], [0, -60]);
+};
+
+test("a pen line closed with a plain click meets its start smoothly", async ({ page }) => {
+	await startBlob(page);
+	await penPress(page, [300, 100]);
+	const [first, second] = (await handlesAtFirstPoint(page)) as [number, number][];
+	expect(Math.abs(first[0] * second[1] - first[1] * second[0])).toBeLessThan(1);
+	expect(first[0] * second[0] + first[1] * second[1]).toBeLessThan(0);
+});
+
+test("Alt closes a pen line with a corner", async ({ page }) => {
+	await startBlob(page);
+	await penPress(page, [300, 100], null, "Alt");
+	const handles = await handlesAtFirstPoint(page);
+	expect(handles).toHaveLength(2);
+	expect(handles.filter((handle) => handle === null)).toHaveLength(1);
+});
+
+test("the pen carries on from the point before after an undo", async ({ page }) => {
+	await startBlob(page);
+	// One point too many, taken back.
+	await penPress(page, [60, 200]);
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes[0].points.length)).toBe(4);
+	await penPress(page, [300, 100]);
+	const shape = await read(page, (s) => s.doc.shapes[0]);
+	const ids = new Set(shape.points.map((point) => point.id));
+	// Closed from the fourth point, and no edge left pointing at the point that went.
+	expect(shape.edges).toHaveLength(4);
+	expect(shape.edges.every((edge) => ids.has(edge.a) && ids.has(edge.b))).toBe(true);
+	const last = shape.points[3].id;
+	expect(shape.edges.filter((edge) => edge.a === last || edge.b === last)).toHaveLength(2);
+});
