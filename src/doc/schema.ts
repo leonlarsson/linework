@@ -147,6 +147,8 @@ export const PointSchema = z.object({
 	y: z.number(),
 	/** Marked to get a dot when the shape's dots are placed on marked points. */
 	isDot: z.boolean().default(false),
+	/** How far this corner is rounded off; null uses the shape's `cornerRadius`. */
+	cornerRadius: z.number().min(0).max(10000).nullable().default(null),
 });
 export type TPoint = z.output<typeof PointSchema>;
 
@@ -273,6 +275,11 @@ export const ShapeSchema = z.object({
 	text: TextSchema.nullable().default(null),
 	/** An imported picture, drawn across the box around the shape's points, under its fills and lines. */
 	picture: PictureSchema.nullable().default(null),
+	/**
+	 * The radius its corners are rounded off by, where two edges meet at a point (`doc/corners.ts`).
+	 * The corner stays a point in the document: only what's drawn is rounded.
+	 */
+	cornerRadius: z.number().min(0).max(10000).default(0),
 	stroke: StrokeSchema.prefault({}),
 	glow: GlowSchema.prefault({}),
 	dots: DotsSchema.prefault({}),

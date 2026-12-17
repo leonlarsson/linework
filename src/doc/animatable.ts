@@ -168,6 +168,15 @@ export const ANIMATABLE: IAnimatable[] = [
 			shape.dots.size = Math.max(numberOf(value), 0.5);
 		},
 	},
+	{
+		id: "cornerRadius",
+		label: "Corner radius",
+		type: "number",
+		read: (shape) => shape.cornerRadius,
+		write: (shape, value) => {
+			shape.cornerRadius = Math.max(numberOf(value), 0);
+		},
+	},
 ];
 
 export type TAnimatableId = (typeof ANIMATABLE)[number]["id"];

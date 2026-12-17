@@ -199,6 +199,12 @@ const DrawChapter = () => (
 				<li>Drag points and edges to move them. Drop a point on another point to join them.</li>
 
 				<li>
+					Select corner points and drag the ring inside a corner to round it. The corner stays a
+					point, so the radius can be changed later. <b>Corner radius</b> under Appearance rounds
+					every corner of a shape and can be keyframed.
+				</li>
+
+				<li>
 					<Kbd>Alt</Kbd>-drag an edge to bend it. Double-click an edge to add a point. Double-click
 					a point to smooth it.
 				</li>

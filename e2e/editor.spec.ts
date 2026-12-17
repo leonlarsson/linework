@@ -417,7 +417,13 @@ for (const fault of ["two points on one spot", "a doubled edge", "a speck of an 
 			(s, fault) =>
 				s.commit((doc) => {
 					const [shape] = doc.shapes;
-					const point = (id: string, x: number, y: number) => ({ id, x, y, isDot: false });
+					const point = (id: string, x: number, y: number) => ({
+						id,
+						x,
+						y,
+						isDot: false,
+						cornerRadius: null,
+					});
 					const edge = (id: string, a: string, b: string) => ({
 						...shape.edges[0],
 						id,
@@ -595,4 +601,65 @@ test("shapes are united and subtracted from the options bar, and undo brings the
 	shapes = await read(page, (s) => s.doc.shapes);
 	expect(shapes).toHaveLength(1);
 	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([shapes[0].id]);
+});
+
+test("corners are rounded from the panel and by dragging a corner's ring, and stay corners", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+
+	// The whole shape, from the panel: still four points, drawn round.
+	const field = page.getByRole("textbox", { name: "Corner radius" });
+	await field.fill("24");
+	await field.press("Enter");
+	expect(await read(page, (s) => s.doc.shapes[0].cornerRadius)).toBe(24);
+	expect(await read(page, (s) => s.doc.shapes[0].points.length)).toBe(4);
+
+	// One corner, by its ring: at the middle of the round's circle, 14 pixels further in.
+	const corner = await read(page, (s) => {
+		const [shape] = s.doc.shapes;
+		const point = shape.points.reduce((best, one) =>
+			one.x + one.y < best.x + best.y ? one : best,
+		);
+		// Where it is on the page: the rectangle isn't turned or resized, only moved.
+		return { id: point.id, x: point.x + shape.transform.x, y: point.y + shape.transform.y };
+	});
+	await act(page, (s) => s.setTool("edit"));
+	await act(page, (s) =>
+		s.select({
+			pointIds: [
+				s.doc.shapes[0].points.reduce((best, one) => (one.x + one.y < best.x + best.y ? one : best))
+					.id,
+			],
+		}),
+	);
+	const zoom = await read(page, (s) => s.view.zoom);
+	const inward = 14 / zoom / Math.SQRT2 + 24;
+	const ring = await onCanvas(page, [corner.x + inward, corner.y + inward]);
+	const pulled = await onCanvas(page, [corner.x + inward + 30, corner.y + inward + 30]);
+	await page.mouse.move(ring.x, ring.y);
+	await page.mouse.down();
+	await page.mouse.move(pulled.x, pulled.y, { steps: 5 });
+	await page.mouse.up();
+	// Pulled 30 along each axis into a right angle: 30 more than it had.
+	const radii = await read(page, (s) =>
+		Object.fromEntries(s.doc.shapes[0].points.map((point) => [point.id, point.cornerRadius])),
+	);
+	expect(radii[corner.id]).toBe(54);
+	expect(Object.values(radii).filter((radius) => radius === null)).toHaveLength(3);
+	// The point hasn't moved, and one undo takes the round away.
+	expect(await read(page, (s) => s.doc.shapes[0].points.length)).toBe(4);
+	await page.keyboard.press("Control+z");
+	expect(
+		await read(page, (s) => s.doc.shapes[0].points.every((point) => point.cornerRadius === null)),
+	).toBe(true);
 });

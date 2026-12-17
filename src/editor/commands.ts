@@ -1,6 +1,7 @@
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { combineShapes, type TBooleanKind } from "#/doc/boolean";
+import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
 import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
 import { groupsForCopies, membersOf, nextGroupName } from "#/doc/groups";
 import { newId } from "#/doc/ids";
@@ -30,7 +31,7 @@ import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TEase, TPaint, TShape, TTrack } from "#/doc/schema";
 import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
-import { centerOf, isEmptyBounds } from "#/lib/math";
+import { centerOf, isEmptyBounds, scaleOf } from "#/lib/math";
 
 import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
@@ -554,7 +555,12 @@ export const joinShapes = () => {
 		into.text = null;
 		for (const other of others) {
 			const copy = structuredClone(other);
+			const size = scaleOf(matrixOfShape(copy));
 			transformPoints(copy, matrixOfShape(copy));
+			// Its corners stay as round as they were, whatever the shape they join has.
+			for (const point of copy.points) {
+				point.cornerRadius = cornerRadiusOf(copy, point) * size;
+			}
 			// Fresh ids, in case the two are copies of one another.
 			const pointIds = new Map(copy.points.map((point) => [point.id, newId()]));
 			const edgeIds = new Map(copy.edges.map((edge) => [edge.id, newId()]));
@@ -606,6 +612,8 @@ export const combineSelection = (kind: TBooleanKind) => {
 	// Everything in the page's own space, where the shapes can be compared.
 	const placed = shapes.map((shape) => {
 		const copy = structuredClone(shape);
+		// The outline as it's drawn: with its corners rounded.
+		bakeCorners(copy);
 		transformPoints(copy, matrixOfShape(copy));
 		return copy;
 	});
@@ -632,6 +640,7 @@ export const combineSelection = (kind: TBooleanKind) => {
 		into.text = null;
 		into.points = result.points;
 		into.edges = result.edges;
+		into.cornerRadius = 0;
 		into.fill = paint;
 		// Holes are kept empty under the fill.
 		const filled = new Set(result.filledKeys);

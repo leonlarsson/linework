@@ -1,6 +1,7 @@
 import { curveOfEdge, type TCurve } from "#/doc/bezier";
 import { type IPosedShape, sceneOf } from "#/doc/displayList";
 import { polygonsOfSurface } from "#/doc/topology";
+import { cornerHandlesOf } from "#/editor/cornerHandles";
 import { gizmoOf } from "#/editor/gizmo";
 import { handlePosition } from "#/editor/hitTest";
 import { type IEditorState, toScreen } from "#/editor/store";
@@ -21,8 +22,24 @@ type TContext = CanvasRenderingContext2D;
 
 type TState = Pick<IEditorState, "doc" | "time" | "selection" | "view" | "preferences" | "tool">;
 
-const edgePath = (ctx: TContext, state: TState, posed: IPosedShape, edgeIds?: Set<string>) => {
+/**
+ * A shape's edges as a path on screen. `isAsDrawn` follows its rounded corners (the outline of
+ * what's seen); without it the edges run to their points, which is what editing works on.
+ */
+const edgePath = (
+	ctx: TContext,
+	state: TState,
+	posed: IPosedShape,
+	edgeIds?: Set<string>,
+	isAsDrawn = false,
+) => {
 	const { shape, index, matrix } = posed;
+	const corners = isAsDrawn ? index.corners : null;
+	const trace = (curve: TCurve) => {
+		const [from, one, two, to] = curve.map((p) => toScreen(state.view, applyMatrix(matrix, p)));
+		ctx.moveTo(from[0], from[1]);
+		ctx.bezierCurveTo(one[0], one[1], two[0], two[1], to[0], to[1]);
+	};
 	ctx.beginPath();
 	for (const edge of shape.edges) {
 		if (edgeIds && !edgeIds.has(edge.id)) {
@@ -33,11 +50,10 @@ const edgePath = (ctx: TContext, state: TState, posed: IPosedShape, edgeIds?: Se
 		if (!a || !b) {
 			continue;
 		}
-		const curve = curveOfEdge(edge, [a.x, a.y], [b.x, b.y]).map((p) =>
-			toScreen(state.view, applyMatrix(matrix, p)),
-		) as TCurve;
-		ctx.moveTo(curve[0][0], curve[0][1]);
-		ctx.bezierCurveTo(curve[1][0], curve[1][1], curve[2][0], curve[2][1], curve[3][0], curve[3][1]);
+		trace(corners?.curveByEdge.get(edge.id) ?? curveOfEdge(edge, [a.x, a.y], [b.x, b.y]));
+	}
+	for (const corner of corners?.cornerByPoint.values() ?? []) {
+		trace(corner.curve);
 	}
 };
 
@@ -116,7 +132,7 @@ const drawSelection = (ctx: TContext, state: TState) => {
 	const scene = sceneOf(state.doc, state.time);
 	const selected = state.selection.shapeIds.flatMap((id) => scene.byId.get(id) ?? []);
 	for (const posed of selected) {
-		edgePath(ctx, state, posed);
+		edgePath(ctx, state, posed, undefined, true);
 		ctx.strokeStyle = withAlpha(tokens.accent, 0.9);
 		ctx.lineWidth = 1;
 		ctx.stroke();
@@ -246,6 +262,18 @@ const drawEditing = (ctx: TContext, state: TState, overlay: IToolOverlay) => {
 			ctx.stroke();
 		}
 	}
+	// A ring inside each selected corner, to drag its round larger or smaller.
+	ctx.lineWidth = 1.5;
+	for (const handle of cornerHandlesOf(posed, selection.pointIds, state.view.zoom)) {
+		const at = toScreen(state.view, handle.at);
+		ctx.fillStyle = handle.radius > 0 ? tokens.accent : tokens.bg;
+		ctx.strokeStyle = tokens.accent;
+		ctx.beginPath();
+		ctx.arc(at[0], at[1], 3.5, 0, TAU);
+		ctx.fill();
+		ctx.stroke();
+	}
+	ctx.lineWidth = 1;
 	if (shape.symmetry.kind !== "none") {
 		drawOrigin(ctx, state, posed);
 	}
@@ -356,7 +384,7 @@ export const drawOverlay = (ctx: TContext, state: TState, overlay: IToolOverlay)
 			ctx.lineWidth = 1;
 			ctx.stroke();
 		} else if (!state.selection.shapeIds.includes(hover.shapeId)) {
-			edgePath(ctx, state, hovered);
+			edgePath(ctx, state, hovered, undefined, true);
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.6);
 			ctx.lineWidth = 1.5;
 			ctx.stroke();

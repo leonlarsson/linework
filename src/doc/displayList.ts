@@ -161,7 +161,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 			// Which edges close which surfaces is taken from the shape as stored, so surfaces
 			// keep their names (and fills) while animation moves the points about.
 			topology: topologyOf(base),
-			index: shape.points === base.points ? indexShape(base) : indexShape(shape),
+			index: indexShape(shape),
 		};
 	});
 	lastScene = { doc, time, shapes, byId: new Map(shapes.map((posed) => [posed.base.id, posed])) };
@@ -202,16 +202,33 @@ const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
 	}
 	const visited = new Set<string>();
 	const chains: IChain[] = [];
+	const corners = index.corners;
 	const curveFrom = (edge: TEdge, from: string): TCurve => {
 		const a = index.pointById.get(edge.a);
 		const b = index.pointById.get(edge.b);
-		const curve = curveOfEdge(edge, [a?.x ?? 0, a?.y ?? 0], [b?.x ?? 0, b?.y ?? 0]);
+		const curve =
+			corners?.curveByEdge.get(edge.id) ??
+			curveOfEdge(edge, [a?.x ?? 0, a?.y ?? 0], [b?.x ?? 0, b?.y ?? 0]);
 		return edge.a === from ? curve : reverseCurve(curve);
+	};
+	/** The round at a point, as walked on from `edge`. */
+	const cornerAfter = (edge: TEdge, pointId: string): TCurve | null => {
+		const corner = corners?.cornerByPoint.get(pointId);
+		if (!corner) {
+			return null;
+		}
+		return corner.fromEdgeId === edge.id ? corner.curve : reverseCurve(corner.curve);
 	};
 	const walk = (start: string, first: TEdge): IChain => {
 		const curves: TCurve[] = [];
 		let here = start;
 		let edge: TEdge | undefined = first;
+		const startCorner = corners?.cornerByPoint.get(start);
+		if (startCorner && (at.get(start)?.length ?? 0) !== 2 && startCorner.toEdgeId === first.id) {
+			// A line that starts at a rounded corner whose other edge is drawn apart (its own
+			// colour, or hidden) takes the round with it.
+			curves.push(startCorner.curve);
+		}
 		while (edge && !visited.has(edge.id)) {
 			visited.add(edge.id);
 			curves.push(curveFrom(edge, here));
@@ -219,6 +236,10 @@ const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
 			const around = at.get(here) ?? [];
 			if (around.length !== 2) {
 				return { curves, isClosed: false };
+			}
+			const round = cornerAfter(edge, here);
+			if (round) {
+				curves.push(round);
 			}
 			edge = around.find((other) => !visited.has(other.id));
 		}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { pointProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
+import { cornerRadiusOf } from "#/doc/corners";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { poseShape } from "#/doc/pose";
@@ -514,6 +515,17 @@ const AppearanceSection = ({ shown, shapeIds }: IShapeSectionsProps) => (
 			onChange={(value) => changeAnimated(shapeIds, "opacity", value / 100)}
 		/>
 
+		<NumberField
+			label="Corner radius"
+			value={shown.cornerRadius}
+			min={0}
+			max={10000}
+			step={1}
+			hint="Rounds every corner where two edges meet. A point can have a radius of its own, set while editing points."
+			action={<KeyButton shapeIds={shapeIds} property="cornerRadius" name="corner radius" />}
+			onChange={(value) => changeAnimated(shapeIds, "cornerRadius", value)}
+		/>
+
 		<SelectField
 			label="Blend"
 			value={shown.blend}
@@ -727,6 +739,28 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 							onChange={(value) => changeAnimated([shape.id], pointProperty(point.id), value)}
 						/>
 					)}
+
+					<NumberField
+						label="Corner radius"
+						value={points[0] ? cornerRadiusOf(shape, points[0]) : 0}
+						min={0}
+						max={10000}
+						step={1}
+						hint="Rounds the selected corners. Also set by dragging the ring inside a corner."
+						onChange={(radius) =>
+							editShape(
+								shape.id,
+								(draft) => {
+									for (const one of draft.points) {
+										if (pointIds.includes(one.id)) {
+											one.cornerRadius = radius;
+										}
+									}
+								},
+								{ coalesce: "point-corner-radius" },
+							)
+						}
+					/>
 
 					<SwitchField
 						label="Dot"

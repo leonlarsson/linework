@@ -66,10 +66,10 @@ test("a click on the canvas takes the whole group, and Ctrl takes one shape", as
 				fill: { kind: "solid" as const, color: "#ff0000" },
 				surfaces: {},
 				points: [
-					{ id: "a", x: 40 + at * 200, y: 40, isDot: false },
-					{ id: "b", x: 140 + at * 200, y: 40, isDot: false },
-					{ id: "c", x: 140 + at * 200, y: 140, isDot: false },
-					{ id: "d", x: 40 + at * 200, y: 140, isDot: false },
+					{ id: "a", x: 40 + at * 200, y: 40, isDot: false, cornerRadius: null },
+					{ id: "b", x: 140 + at * 200, y: 40, isDot: false, cornerRadius: null },
+					{ id: "c", x: 140 + at * 200, y: 140, isDot: false, cornerRadius: null },
+					{ id: "d", x: 40 + at * 200, y: 140, isDot: false, cornerRadius: null },
 				],
 				edges: [
 					["a", "b"],
@@ -133,10 +133,10 @@ test("what's under another shape is reached by Alt+click, keys and the right-cli
 				fill: { kind: "solid" as const, color: "#ff0000" },
 				surfaces: {},
 				points: [
-					{ id: "a", x: 40, y: 40, isDot: false },
-					{ id: "b", x: 140, y: 40, isDot: false },
-					{ id: "c", x: 140, y: 140, isDot: false },
-					{ id: "d", x: 40, y: 140, isDot: false },
+					{ id: "a", x: 40, y: 40, isDot: false, cornerRadius: null },
+					{ id: "b", x: 140, y: 40, isDot: false, cornerRadius: null },
+					{ id: "c", x: 140, y: 140, isDot: false, cornerRadius: null },
+					{ id: "d", x: 40, y: 140, isDot: false, cornerRadius: null },
 				],
 				edges: [
 					["a", "b"],

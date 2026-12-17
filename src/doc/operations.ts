@@ -7,6 +7,7 @@ import {
 	hashToUnit,
 	type IBounds,
 	isEmptyBounds,
+	scaleOf,
 	type TMatrix,
 	type TVec,
 } from "#/lib/math";
@@ -64,6 +65,14 @@ export const centerOrigin = (shape: TShape) => {
 export const applyTransform = (shape: TShape) => {
 	const matrix = matrixOfShape(shape);
 	transformPoints(shape, matrix);
+	// Rounded corners grow and shrink with the shape.
+	const size = scaleOf(matrix);
+	shape.cornerRadius *= size;
+	for (const point of shape.points) {
+		if (point.cornerRadius !== null) {
+			point.cornerRadius *= size;
+		}
+	}
 	shape.origin = applyMatrix(matrix, shape.origin);
 	shape.transform = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
 };

@@ -22,6 +22,7 @@ import {
 } from "#/lib/math";
 
 import { valueAt, writeAnimated } from "../animate";
+import { cornerHandlesOf, type ICornerHandle, radiusAtHandle } from "../cornerHandles";
 import { hitInShape, shapeAt, type THit } from "../hitTest";
 import { constrainAngle, snap } from "../snapping";
 import { editedShape, editor, type ISelection, NO_SELECTION, shapeById } from "../store";
@@ -68,6 +69,7 @@ type TDrag =
 			key: string;
 	  }
 	| { kind: "bend"; shapeId: string; edgeId: string; t: number; key: string }
+	| { kind: "corner"; shapeId: string; handle: ICornerHandle; key: string }
 	| { kind: "box"; from: TVec; before: ISelection; hasMoved: boolean };
 
 let drag: TDrag | null = null;
@@ -90,6 +92,20 @@ const hitNow = (pointer: IPointer): { posed: IPosedShape; hit: THit | null } | n
 	return posed
 		? { posed, hit: hitInShape(posed, pointer.doc, pickReach(), hitOptions(posed)) }
 		: null;
+};
+
+/** The corner handle under the pointer, of the points selected in the shape being edited. */
+const cornerHandleAt = (pointer: IPointer) => {
+	const state = editor();
+	const posed = posedNow(state.selection.editingId);
+	if (!posed || state.selection.pointIds.length === 0) {
+		return null;
+	}
+	const reach = pickReach() * 1.3;
+	const handle = cornerHandlesOf(posed, state.selection.pointIds, state.view.zoom).find(
+		(one) => Math.hypot(one.at[0] - pointer.doc[0], one.at[1] - pointer.doc[1]) <= reach,
+	);
+	return handle ? { handle, shapeId: posed.base.id } : null;
 };
 
 const startMovingSelection = (shapeId: string, pointer: IPointer, primaryId: string | null) => {
@@ -120,9 +136,15 @@ const startMovingSelection = (shapeId: string, pointer: IPointer, primaryId: str
 
 const onDown = (pointer: IPointer) => {
 	const state = editor();
+	const corner = cornerHandleAt(pointer);
 	const found = hitNow(pointer);
 	gestureCount++;
 	const key = `edit-${gestureCount}`;
+
+	if (corner && found?.hit?.kind !== "point") {
+		drag = { kind: "corner", ...corner, key };
+		return;
+	}
 
 	if (!found?.hit) {
 		// Nothing of the shape being edited: another shape steps in, else a box is dragged out.
@@ -240,7 +262,12 @@ const hover = (pointer: IPointer) => {
 			next = { shapeId: other.base.id };
 		}
 	}
-	const cursor = found?.hit?.kind === "handle" || found?.hit?.kind === "point" ? "move" : null;
+	const isOnCorner = found?.hit?.kind !== "point" && cornerHandleAt(pointer) !== null;
+	if (isOnCorner) {
+		next = null;
+	}
+	const cursor =
+		isOnCorner || found?.hit?.kind === "handle" || found?.hit?.kind === "point" ? "move" : null;
 	if (
 		JSON.stringify(next) !== JSON.stringify(toolOverlay().hover) ||
 		toolOverlay().cursor !== cursor
@@ -347,6 +374,24 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			);
 			break;
 		}
+		case "corner": {
+			const radius = radiusAtHandle(current.handle, pointer.doc, state.view.zoom);
+			// Every selected point takes the radius, so a whole outline rounds at once.
+			const ids = new Set(state.selection.pointIds);
+			editShape(
+				current.shapeId,
+				(shape) => {
+					for (const point of shape.points) {
+						if (ids.has(point.id)) {
+							point.cornerRadius = radius;
+						}
+					}
+				},
+				{ coalesce: current.key },
+			);
+			state.setStatus(`Corner radius  ${radius}`);
+			break;
+		}
 		case "bend": {
 			const posed = posedNow(current.shapeId);
 			if (!posed) {
@@ -427,7 +472,7 @@ export const editTool: ITool = {
 	id: "edit",
 	name: "Edit points",
 	key: "A",
-	hint: "Click: select · Drag: move · Drop a point on another: weld · Alt+drag an edge: bend · Double-click an edge: add a point · Double-click a point: smooth",
+	hint: "Click: select · Drag: move · Drop a point on another: weld · Alt+drag an edge: bend · Double-click an edge: add a point · Double-click a point: smooth · Drag a corner's ring: round it",
 	cursor: "default",
 	onDown: (pointer) => {
 		// With no shape open, the first click opens the one under it.

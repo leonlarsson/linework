@@ -4,11 +4,15 @@ import {
 	curveOfEdge,
 	flattenCurve,
 	isInsidePolygons,
+	isStraightCurve,
 	isStraightEdge,
 	pointInsidePolygons,
 	pointOnCurve,
+	reverseCurve,
 	signedArea,
+	type TCurve,
 } from "./bezier";
+import { cornersOf, type ICorners } from "./corners";
 import type { TPath } from "./path";
 import type { TEdge, TPoint, TShape } from "./schema";
 
@@ -70,6 +74,7 @@ const polygonOf = (
 	walk: IHalfEdge[],
 	pointById: Map<string, TPoint>,
 	edgeById: Map<string, TEdge>,
+	corners: ICorners | null = null,
 ): TVec[] => {
 	const polygon: TVec[] = [];
 	for (const half of walk) {
@@ -79,21 +84,32 @@ const polygonOf = (
 		if (!edge || !from || !to) {
 			continue;
 		}
-		if (isStraightEdge(edge)) {
+		const cut = corners?.curveByEdge.get(edge.id);
+		if (!cut && isStraightEdge(edge)) {
 			polygon.push([from.x, from.y]);
-			continue;
+		} else {
+			const a = pointById.get(edge.a);
+			const b = pointById.get(edge.b);
+			if (!a || !b) {
+				continue;
+			}
+			const flat = flattenCurve(cut ?? curveOfEdge(edge, [a.x, a.y], [b.x, b.y]));
+			if (half.from !== edge.a) {
+				flat.reverse();
+			}
+			flat.pop();
+			polygon.push(...flat);
 		}
-		const a = pointById.get(edge.a);
-		const b = pointById.get(edge.b);
-		if (!a || !b) {
-			continue;
+		const corner = corners?.cornerByPoint.get(half.to);
+		if (corner) {
+			const flat = flattenCurve(corner.curve);
+			if (corner.fromEdgeId !== edge.id) {
+				flat.reverse();
+			}
+			// From the end of the cut edge, which the walk left out, round to the next edge's start.
+			flat.pop();
+			polygon.push(...flat);
 		}
-		const flat = flattenCurve(curveOfEdge(edge, [a.x, a.y], [b.x, b.y]));
-		if (half.from !== edge.a) {
-			flat.reverse();
-		}
-		flat.pop();
-		polygon.push(...flat);
 	}
 	return polygon;
 };
@@ -238,42 +254,50 @@ export const topologyOf = (shape: Pick<TShape, "points" | "edges">): ITopology =
 export interface IShapeIndex {
 	pointById: Map<string, TPoint>;
 	edgeById: Map<string, TEdge>;
+	/** The shape's rounded corners, which every walk along its edges takes (`doc/corners.ts`). */
+	corners: ICorners | null;
 }
 
-export const indexShape = (shape: Pick<TShape, "points" | "edges">): IShapeIndex => ({
+export const indexShape = (
+	shape: Pick<TShape, "points" | "edges"> & Partial<Pick<TShape, "cornerRadius">>,
+): IShapeIndex => ({
 	pointById: new Map(shape.points.map((point) => [point.id, point])),
 	edgeById: new Map(shape.edges.map((edge) => [edge.id, edge])),
+	corners: cornersOf(shape),
 });
 
-const walkToPath = (walk: IHalfEdge[], { pointById, edgeById }: IShapeIndex, path: TPath) => {
+const curveTo = (path: TPath, curve: TCurve) => {
+	if (isStraightCurve(curve)) {
+		path.push(["L", curve[3][0], curve[3][1]]);
+	} else {
+		path.push(["C", curve[1][0], curve[1][1], curve[2][0], curve[2][1], curve[3][0], curve[3][1]]);
+	}
+};
+
+const walkToPath = (
+	walk: IHalfEdge[],
+	{ pointById, edgeById, corners }: IShapeIndex,
+	path: TPath,
+) => {
 	let started = false;
 	for (const half of walk) {
 		const edge = edgeById.get(half.edgeId);
-		const from = pointById.get(half.from);
-		const to = pointById.get(half.to);
-		if (!edge || !from || !to) {
+		const a = edge && pointById.get(edge.a);
+		const b = edge && pointById.get(edge.b);
+		if (!edge || !a || !b) {
 			continue;
 		}
+		const whole = corners?.curveByEdge.get(edge.id) ?? curveOfEdge(edge, [a.x, a.y], [b.x, b.y]);
+		const curve = half.from === edge.a ? whole : reverseCurve(whole);
 		if (!started) {
-			path.push(["M", from.x, from.y]);
+			path.push(["M", curve[0][0], curve[0][1]]);
 			started = true;
 		}
-		if (isStraightEdge(edge)) {
-			path.push(["L", to.x, to.y]);
-			continue;
+		curveTo(path, curve);
+		const corner = corners?.cornerByPoint.get(half.to);
+		if (corner) {
+			curveTo(path, corner.fromEdgeId === edge.id ? corner.curve : reverseCurve(corner.curve));
 		}
-		const forward = half.from === edge.a;
-		const leaving = forward ? edge.handleA : edge.handleB;
-		const arriving = forward ? edge.handleB : edge.handleA;
-		path.push([
-			"C",
-			from.x + (leaving?.[0] ?? 0),
-			from.y + (leaving?.[1] ?? 0),
-			to.x + (arriving?.[0] ?? 0),
-			to.y + (arriving?.[1] ?? 0),
-			to.x,
-			to.y,
-		]);
 	}
 	if (started) {
 		path.push(["Z"]);
@@ -292,8 +316,8 @@ export const pathOfSurface = (surface: ISurface, index: IShapeIndex): TPath => {
 
 /** A surface's outline and holes as straight-sided outlines, for hit testing and measuring. */
 export const polygonsOfSurface = (surface: ISurface, index: IShapeIndex): TVec[][] => [
-	polygonOf(surface.boundary, index.pointById, index.edgeById),
-	...surface.holes.map((hole) => polygonOf(hole, index.pointById, index.edgeById)),
+	polygonOf(surface.boundary, index.pointById, index.edgeById, index.corners),
+	...surface.holes.map((hole) => polygonOf(hole, index.pointById, index.edgeById, index.corners)),
 ];
 
 /** The surface under a point, the smallest first when they nest. */

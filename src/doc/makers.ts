@@ -42,6 +42,7 @@ export const makePoint = (at: TVec, isDot = false): TPoint => ({
 	x: at[0],
 	y: at[1],
 	isDot,
+	cornerRadius: null,
 });
 
 export const makeEdge = (

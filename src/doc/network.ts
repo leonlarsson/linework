@@ -37,7 +37,7 @@ export const edgesAtPoint = (shape: Pick<TShape, "edges">, pointId: string) =>
 	shape.edges.filter((edge) => edge.a === pointId || edge.b === pointId);
 
 export const addPoint = (shape: TNetwork, at: TVec, isDot = false) => {
-	const point: TPoint = { id: newId(), x: at[0], y: at[1], isDot };
+	const point: TPoint = { id: newId(), x: at[0], y: at[1], isDot, cornerRadius: null };
 	shape.points.push(point);
 	return point.id;
 };
