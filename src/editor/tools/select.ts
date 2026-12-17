@@ -84,10 +84,17 @@ const moveThroughGroups = (
 ): [number, number, number, number] | null => {
 	const { doc, time } = editor();
 	const [probeId] = starts.keys();
-	const hasGroupEffect = doc.groups.some((group) =>
-		group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
-	);
-	if (!hasGroupEffect || probeId === undefined) {
+	// A group moves its shapes by an effect, by its own motion, or by keyframes of that.
+	const groupIds = new Set(doc.groups.map((group) => group.id));
+	const hasGroupMotion =
+		doc.groups.some(
+			(group) =>
+				group.transform.rotation !== 0 ||
+				group.transform.scaleX !== 1 ||
+				group.transform.scaleY !== 1 ||
+				group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
+		) || doc.animation.tracks.some((track) => groupIds.has(track.shapeId));
+	if (!hasGroupMotion || probeId === undefined) {
 		return null;
 	}
 	const placeAfter = (dx: number, dy: number): TVec | null => {

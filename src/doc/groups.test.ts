@@ -6,6 +6,7 @@ import { buildDisplayList, sceneOf } from "./displayList";
 import { newEffect } from "./effects";
 import { groupsForCopies, isMask, masksOf, membersOf, tidyGroups, topGroupIdOf } from "./groups";
 import { makeGroup, newDoc, newShape, rectShape } from "./makers";
+import { isDocAnimated } from "./pose";
 import { repairDoc } from "./repair";
 import { displayListToSvg } from "./svg";
 
@@ -19,6 +20,7 @@ const docOf = (groupIds: (string | null)[], groups: string[]) =>
 			isClipped: false,
 			opacity: 1,
 			blend: "normal",
+			transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
 			effects: [],
 		})),
 	});
@@ -203,5 +205,43 @@ describe("a group's opacity with keyframes", () => {
 		// Faded right out: nothing of it is drawn.
 		expect(buildDisplayList(doc, 2).groups).toHaveLength(0);
 		expect(repairDoc(JSON.parse(JSON.stringify(doc)))?.animation.tracks).toHaveLength(1);
+	});
+});
+
+describe("a group's own motion", () => {
+	it("moves, turns and resizes its shapes as one around their middle, by keyframes", () => {
+		let doc = newDoc({
+			shapes: [rectShape(0, 0, 100, 100), rectShape(200, 0, 100, 100)],
+			groups: [makeGroup("Pair", { id: "g" })],
+		});
+		doc.shapes[0].groupId = "g";
+		doc.shapes[1].groupId = "g";
+		const cornerAt = (time: number) => {
+			const posed = sceneOf(doc, time).byId.get(doc.shapes[0].id);
+			const point = posed?.shape.points[0];
+			return posed && point ? applyMatrix(posed.matrix, [point.x, point.y]) : null;
+		};
+		const start = cornerAt(0);
+		// Set in the document, it applies at every time.
+		const moved = structuredClone(doc);
+		moved.groups[0].transform.x = 30;
+		const still = doc;
+		doc = moved;
+		expect(cornerAt(0)?.[0]).toBeCloseTo((start?.[0] ?? 0) + 30, 6);
+		doc = structuredClone(still);
+		// Half a turn around the middle of both (150, 50) by a keyframe.
+		doc.animation.tracks.push({
+			id: "t",
+			shapeId: "g",
+			property: "rotation",
+			keys: [
+				{ id: "a", time: 0, value: 0, ease: "linear" },
+				{ id: "b", time: 2, value: 180, ease: "linear" },
+			],
+		});
+		const turned = cornerAt(2);
+		expect(turned?.[0]).toBeCloseTo(300 - (start?.[0] ?? 0), 6);
+		expect(turned?.[1]).toBeCloseTo(100 - (start?.[1] ?? 0), 6);
+		expect(isDocAnimated(doc)).toBe(true);
 	});
 });

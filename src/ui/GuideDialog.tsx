@@ -80,8 +80,9 @@ const StartChapter = () => (
 				With a whole group selected, the inspector has a <b>Group</b> section. Its opacity fades the
 				group as one, so its shapes don't show through each other, and its blend mixes the whole
 				group with what's under it. <b>Group effects</b> spin, pulse, float or fade the group around
-				its own middle. The diamond beside the group's opacity sets keyframes for it, to fade a
-				whole group in or out.
+				its own middle. <b>Group transform</b> moves, turns and resizes the whole group around its
+				middle. The diamonds beside these and the group's opacity set keyframes, so a whole group
+				can fly in, spin or fade as one.
 			</p>
 		</Topic>
 

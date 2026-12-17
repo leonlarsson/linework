@@ -1,6 +1,6 @@
 import type { Draft } from "immer";
 
-import { groupOpacityAt } from "#/doc/pose";
+import { groupValueAt, type TGroupProperty } from "#/doc/pose";
 import type { TGroup, TKeyValue, TShape } from "#/doc/schema";
 
 import { keyStateOf, removeKeyAt, setKey, writeAnimated } from "./animate";
@@ -42,8 +42,8 @@ export const changeGroup = (
 	);
 };
 
-/** Sets how much of a group shows: as a keyframe where its opacity has keyframes (or with Auto-key on). */
-export const changeGroupOpacity = (groupId: string, opacity: number) => {
+/** Sets a value of a group itself: as a keyframe where it has keyframes (or with Auto-key on). */
+export const changeGroupValue = (groupId: string, property: TGroupProperty, value: number) => {
 	const { time, autoKey, commit } = editor();
 	commit(
 		(doc) => {
@@ -53,34 +53,41 @@ export const changeGroupOpacity = (groupId: string, opacity: number) => {
 			}
 			const hasKeys = doc.animation.tracks.some(
 				(track) =>
-					track.shapeId === groupId && track.property === "opacity" && track.keys.length > 0,
+					track.shapeId === groupId && track.property === property && track.keys.length > 0,
 			);
 			if (hasKeys || autoKey) {
-				setKey(doc, groupId, "opacity", time, opacity);
+				setKey(doc, groupId, property, time, value);
 				if (hasKeys) {
 					return;
 				}
 			}
-			group.opacity = opacity;
+			if (property === "opacity") {
+				group.opacity = value;
+			} else {
+				group.transform[property] = value;
+			}
 		},
-		{ coalesce: `group-opacity-${groupId}` },
+		{ coalesce: `group-${property}-${groupId}` },
 	);
 };
 
-/** Sets or removes a keyframe of a group's opacity at the playhead. */
-export const toggleGroupOpacityKey = (groupId: string) => {
+/** Sets keyframes of a group's own values at the playhead, or removes them where all are set. */
+export const toggleGroupKey = (groupId: string, properties: TGroupProperty[]) => {
 	const { doc, time, commit } = editor();
 	const group = doc.groups.find((candidate) => candidate.id === groupId);
 	if (!group) {
 		return;
 	}
-	const isOnKey = keyStateOf(doc, groupId, "opacity", time) === "onKey";
-	const value = groupOpacityAt(doc, group, time);
+	const isOnKey = properties.some(
+		(property) => keyStateOf(doc, groupId, property, time) === "onKey",
+	);
 	commit((draft) => {
-		if (isOnKey) {
-			removeKeyAt(draft, groupId, "opacity", time);
-		} else {
-			setKey(draft, groupId, "opacity", time, value);
+		for (const property of properties) {
+			if (isOnKey) {
+				removeKeyAt(draft, groupId, property, time);
+			} else {
+				setKey(draft, groupId, property, time, groupValueAt(doc, group, property, time));
+			}
 		}
 	});
 };

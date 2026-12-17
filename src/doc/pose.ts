@@ -85,18 +85,26 @@ export const isShapeAnimated = (doc: Pick<TDoc, "animation">, shape: TShape) =>
 	tracksOfShape(doc, shape.id).some((track) => track.keys.length > 0) ||
 	shape.effects.some((effect) => effect.enabled);
 
+/** What of a group takes keyframes: how much of it shows, and where it's moved, turned and resized. */
+export const GROUP_PROPERTIES = ["opacity", "x", "y", "rotation", "scaleX", "scaleY"] as const;
+export type TGroupProperty = (typeof GROUP_PROPERTIES)[number];
+
 /**
- * How much of a group shows at `time`. A group's opacity is keyframed like a shape's, in a
- * track that names the group where a shape's names the shape.
+ * A group's own value at `time`. A group is keyframed like a shape, in tracks that name the
+ * group where a shape's name the shape.
  */
-export const groupOpacityAt = (
+export const groupValueAt = (
 	doc: Pick<TDoc, "animation">,
-	group: Pick<TGroup, "id" | "opacity">,
+	group: Pick<TGroup, "id" | "opacity" | "transform">,
+	property: TGroupProperty,
 	time: number,
 ): number => {
-	const track = trackOf(doc, group.id, "opacity");
+	const track = trackOf(doc, group.id, property);
 	const sampled = track && track.keys.length > 0 ? sampleTrack(track, time) : undefined;
-	return typeof sampled === "number" ? sampled : group.opacity;
+	if (typeof sampled === "number") {
+		return sampled;
+	}
+	return property === "opacity" ? group.opacity : group.transform[property];
 };
 
 /** Whether the document moves at all. */

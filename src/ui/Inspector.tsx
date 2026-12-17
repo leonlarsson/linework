@@ -6,16 +6,16 @@ import { cornerRadiusOf } from "#/doc/corners";
 import { membersOf, pathOfGroup } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
-import { groupOpacityAt, poseShape } from "#/doc/pose";
+import { groupValueAt, poseShape, type TGroupProperty } from "#/doc/pose";
 import type { TBlend, TDoc, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { keyStateOf } from "#/editor/animate";
 import {
 	changeAnimated,
 	changeGroup,
-	changeGroupOpacity,
+	changeGroupValue,
 	changeShapes,
-	toggleGroupOpacityKey,
+	toggleGroupKey,
 } from "#/editor/change";
 import {
 	applyTransforms,
@@ -461,11 +461,49 @@ const wholeGroupOf = (doc: TDoc, shapes: TShape[]) => {
 	});
 };
 
-/** What a group has as one thing: how much of it shows, how it blends, and its own effects. */
+interface IGroupKeyButtonProps {
+	group: TGroup;
+	properties: TGroupProperty[];
+	name: string;
+}
+
+/** The keyframe diamond beside a value of a group itself. */
+const GroupKeyButton = ({ group, properties, name }: IGroupKeyButtonProps) => {
+	const animation = useEditor((s) => s.doc.animation);
+	const time = useEditor((s) => s.time);
+	const states = properties.map((property) => keyStateOf({ animation }, group.id, property, time));
+	const state = states.includes("onKey")
+		? "onKey"
+		: states.includes("animated")
+			? "animated"
+			: "none";
+	return (
+		<IconButton
+			icon={state === "onKey" ? "keyframeFilled" : "keyframe"}
+			label={
+				state === "onKey"
+					? `Remove group ${name} keyframe`
+					: state === "animated"
+						? `Add group ${name} keyframe`
+						: `Animate group ${name}`
+			}
+			size="sm"
+			tone="amber"
+			isBare
+			isActive={state !== "none"}
+			onClick={() => toggleGroupKey(group.id, properties)}
+		/>
+	);
+};
+
+/** What a group has as one thing: how much of it shows, how it blends, its motion and effects. */
 const GroupSection = ({ group }: { group: TGroup }) => {
-	// As it stands at the playhead: its opacity may have keyframes.
-	const opacity = useEditor((s) => groupOpacityAt(s.doc, group, s.time));
-	const keyState = useEditor((s) => keyStateOf(s.doc, group.id, "opacity", s.time));
+	// As it stands at the playhead: its values may have keyframes.
+	const animation = useEditor((s) => s.doc.animation);
+	const time = useEditor((s) => s.time);
+	const at = (property: TGroupProperty) => groupValueAt({ animation }, group, property, time);
+	const opacity = at("opacity");
+	const [x, y, scaleX, scaleY] = [at("x"), at("y"), at("scaleX"), at("scaleY")];
 	return (
 		<>
 			<Section title="Group" id="group-look">
@@ -477,24 +515,8 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 					max={100}
 					step={1}
 					suffix="%"
-					action={
-						<IconButton
-							icon={keyState === "onKey" ? "keyframeFilled" : "keyframe"}
-							label={
-								keyState === "onKey"
-									? "Remove group opacity keyframe"
-									: keyState === "animated"
-										? "Add group opacity keyframe"
-										: "Animate group opacity"
-							}
-							size="sm"
-							tone="amber"
-							isBare
-							isActive={keyState !== "none"}
-							onClick={() => toggleGroupOpacityKey(group.id)}
-						/>
-					}
-					onChange={(value) => changeGroupOpacity(group.id, value / 100)}
+					action={<GroupKeyButton group={group} properties={["opacity"]} name="opacity" />}
+					onChange={(value) => changeGroupValue(group.id, "opacity", value / 100)}
 				/>
 
 				<SelectField
@@ -507,6 +529,52 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 							draft.blend = blend;
 						})
 					}
+				/>
+			</Section>
+
+			<Section title="Group transform" id="group-transform">
+				<VectorField
+					label="Position"
+					hint="How far the whole group is moved from where its shapes are. Set keyframes to animate it."
+					value={[Math.round(x * 100) / 100, Math.round(y * 100) / 100]}
+					step={1}
+					action={<GroupKeyButton group={group} properties={["x", "y"]} name="position" />}
+					onChange={([nextX, nextY]) => {
+						if (nextX !== x) {
+							changeGroupValue(group.id, "x", nextX);
+						}
+						if (nextY !== y) {
+							changeGroupValue(group.id, "y", nextY);
+						}
+					}}
+				/>
+
+				<NumberField
+					label="Rotation"
+					hint="Turns the whole group around its middle."
+					value={Math.round(at("rotation") * 100) / 100}
+					step={1}
+					suffix="°"
+					action={<GroupKeyButton group={group} properties={["rotation"]} name="rotation" />}
+					onChange={(value) => changeGroupValue(group.id, "rotation", value)}
+				/>
+
+				<VectorField
+					label="Scale"
+					labels={["W", "H"]}
+					hint="Resizes the whole group around its middle."
+					value={[Math.round(scaleX * 1000) / 10, Math.round(scaleY * 1000) / 10]}
+					step={1}
+					suffix="%"
+					action={<GroupKeyButton group={group} properties={["scaleX", "scaleY"]} name="scale" />}
+					onChange={([nextX, nextY]) => {
+						if (nextX / 100 !== scaleX) {
+							changeGroupValue(group.id, "scaleX", nextX / 100);
+						}
+						if (nextY / 100 !== scaleY) {
+							changeGroupValue(group.id, "scaleY", nextY / 100);
+						}
+					}}
 				/>
 			</Section>
 

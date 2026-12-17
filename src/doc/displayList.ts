@@ -32,8 +32,17 @@ import { applyEffects, worksOnGroupAsOne } from "./effects";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
-import { groupOpacityAt, poseShape, tracksOfShape } from "./pose";
-import type { TBackground, TBlend, TDoc, TEdge, TGroup, TPaint, TShape } from "./schema";
+import { groupValueAt, poseShape, tracksOfShape } from "./pose";
+import type {
+	TBackground,
+	TBlend,
+	TDoc,
+	TEdge,
+	TGroup,
+	TPaint,
+	TShape,
+	TTransform,
+} from "./schema";
 import { outlineAlong, sizedCurves } from "./textOnPath";
 import {
 	type IShapeIndex,
@@ -262,6 +271,13 @@ const poseTextsOnLines = (shapes: IPosedShape[], byId: Map<string, IPosedShape>)
 	}
 };
 
+const isAtRest = (transform: TTransform) =>
+	transform.x === 0 &&
+	transform.y === 0 &&
+	transform.rotation === 0 &&
+	transform.scaleX === 1 &&
+	transform.scaleY === 1;
+
 const NO_MASKS: IPosedShape[] = [];
 const NO_LAYERS: IDrawLayer[] = [];
 
@@ -275,6 +291,7 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 		(group) =>
 			group.opacity < 1 ||
 			group.blend !== "normal" ||
+			!isAtRest(group.transform) ||
 			tracksOfShape(doc, group.id).length > 0 ||
 			group.effects.some((effect) => effect.enabled && worksOnGroupAsOne(effect.kind)),
 	);
@@ -297,7 +314,10 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 		);
 		// The middle of everything in it, where its shapes are before any group moves them.
 		let middle: TVec = [0, 0];
-		if (asOne.length > 0) {
+		const isMoved =
+			!isAtRest(group.transform) ||
+			tracksOfShape(doc, group.id).some((track) => track.property !== "opacity");
+		if (asOne.length > 0 || isMoved) {
 			const corners: TVec[] = [];
 			for (const posed of shapes) {
 				if (pathOf(posed.base.groupId).includes(group)) {
@@ -311,9 +331,15 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 		}
 		// The effects are worked on a stand-in: a shape at rest around that middle.
 		const standIn = {
-			transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
+			transform: {
+				x: groupValueAt(doc, group, "x", time),
+				y: groupValueAt(doc, group, "y", time),
+				rotation: groupValueAt(doc, group, "rotation", time),
+				scaleX: groupValueAt(doc, group, "scaleX", time),
+				scaleY: groupValueAt(doc, group, "scaleY", time),
+			},
 			origin: middle,
-			opacity: groupOpacityAt(doc, group, time),
+			opacity: groupValueAt(doc, group, "opacity", time),
 		};
 		applyEffects(standIn as TShape, time, doc.animation.duration, asOne);
 		const matrix = matrixOfShape(standIn);

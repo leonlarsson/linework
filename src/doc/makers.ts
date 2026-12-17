@@ -45,6 +45,7 @@ export const makeGroup = (name: string, rest: Partial<Omit<TGroup, "name">> = {}
 	isClipped: false,
 	opacity: 1,
 	blend: "normal",
+	transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
 	effects: [],
 	...rest,
 });

@@ -403,6 +403,11 @@ export const GroupSchema = z.object({
 	/** How the group as a whole mixes with what's under it. */
 	blend: BlendSchema.default("normal"),
 	/**
+	 * Where the group as one is moved, turned and resized from where its shapes are, around the
+	 * middle of everything in it. At rest it does nothing; keyframes animate it.
+	 */
+	transform: TransformSchema.prefault({}),
+	/**
 	 * Effects on the group as one: it turns, grows and fades around its own middle. The
 	 * effects that work on points or strokes are taken by each of its shapes.
 	 */

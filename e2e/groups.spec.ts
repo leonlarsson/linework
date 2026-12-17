@@ -58,6 +58,7 @@ test("a click on the canvas takes the whole group, and Ctrl takes one shape", as
 					isClipped: false,
 					opacity: 1,
 					blend: "normal",
+					transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
 					effects: [],
 				},
 			],
@@ -537,6 +538,7 @@ test("a shape in a group that an effect has turned still follows the pointer", a
 				isClipped: false,
 				opacity: 1,
 				blend: "normal",
+				transform: { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 },
 				effects: [
 					{
 						id: "spin",
@@ -629,4 +631,56 @@ test("a group's opacity takes keyframes, shows in the timeline, and goes with th
 	expect(await keys()).toEqual([]);
 	await page.keyboard.press("Control+z");
 	expect((await keys())[0]).toHaveLength(2);
+});
+
+test("a group's position, rotation and scale take keyframes and move its shapes as one", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.select({
+			...s.selection,
+			shapeIds: s.doc.shapes
+				.filter((shape) => ["Gem", "Halftone"].includes(shape.name))
+				.map((shape) => shape.id),
+		}),
+	);
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+g");
+	await page.getByRole("button", { name: "Animate group rotation" }).click();
+	await act(page, (s) => s.setTime(1.5));
+	const rotation = page.getByRole("textbox", { name: "Rotation" }).first();
+	await rotation.fill("90");
+	await rotation.press("Enter");
+	await rotation.blur();
+	const tracks = () =>
+		read(page, (s) =>
+			s.doc.animation.tracks
+				.filter((track) => s.doc.groups.some((group) => group.id === track.shapeId))
+				.map((track) => [track.property, track.keys.map((key) => [key.time, key.value])]),
+		);
+	expect(await tracks()).toEqual([
+		[
+			"rotation",
+			[
+				[0, 0],
+				[1.5, 90],
+			],
+		],
+	]);
+	// The group's own value stays at rest: the keyframes hold the turn.
+	expect(await read(page, (s) => s.doc.groups[0].transform.rotation)).toBe(0);
+	await act(page, (s) => s.setTime(0.75));
+	await expect(rotation).toHaveValue(/^45/);
+	const timeline = page.getByRole("region", { name: "Timeline" });
+	await expect(timeline.getByText("Rotation")).toBeVisible();
+	// Without keyframes a value is the group's own, and undo takes it back.
+	const x = page.getByRole("textbox", { name: "X" }).first();
+	await x.fill("24");
+	await x.press("Enter");
+	await x.blur();
+	expect(await read(page, (s) => s.doc.groups[0].transform.x)).toBe(24);
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.groups[0].transform.x)).toBe(0);
 });
