@@ -5,7 +5,7 @@ import { applyMatrix } from "#/lib/math";
 import { buildDisplayList, sceneOf } from "./displayList";
 import { newEffect } from "./effects";
 import { groupsForCopies, isMask, masksOf, membersOf, tidyGroups, topGroupIdOf } from "./groups";
-import { makeGroup, newDoc, newShape, rectShape } from "./makers";
+import { makeEdge, makeGroup, makePoint, newDoc, newShape, rectShape } from "./makers";
 import { isDocAnimated } from "./pose";
 import { repairDoc } from "./repair";
 import { displayListToSvg } from "./svg";
@@ -117,6 +117,50 @@ describe("groups inside groups", () => {
 		expect(isMask(doc, mask)).toBe(true);
 		mask.isHidden = true;
 		expect(masksOf(doc, inInner)).toEqual([]);
+	});
+});
+
+describe("a clipping mask", () => {
+	it("leaves out what lies wholly outside it, and keeps what it shows", () => {
+		// Ten squares in a row, of which only the first lies under the mask.
+		const points = [];
+		const edges = [];
+		for (let i = 0; i < 10; i++) {
+			const corners = [
+				[i * 100, 0],
+				[i * 100 + 40, 0],
+				[i * 100 + 40, 40],
+				[i * 100, 40],
+			].map(([x, y]) => makePoint([x, y]));
+			points.push(...corners);
+			edges.push(...corners.map((point, j) => makeEdge(point.id, corners[(j + 1) % 4].id)));
+		}
+		const row = newShape({ name: "Row", groupId: "g", points, edges });
+		row.fill = { kind: "solid", color: "#ff0000" };
+		row.stroke.enabled = true;
+		const mask = rectShape(-10, -10, 70, 70, { name: "Mask", groupId: "g" });
+		const doc = newDoc({
+			shapes: [mask, row],
+			groups: [makeGroup("Clip", { id: "g", isClipped: true })],
+		});
+		tidyGroups(doc);
+		const group = buildDisplayList(doc, 0).groups.find((each) => each.shapeId === row.id);
+		const squares = (kind: "fill" | "stroke") =>
+			group?.items
+				.filter((item) => item[kind])
+				.flatMap((item) => item.path)
+				.filter((segment) => segment[0] === "M").length;
+		expect(squares("fill")).toBe(1);
+		expect(squares("stroke")).toBe(1);
+		// Unmasked, all ten are drawn.
+		const unmasked = { ...doc, groups: [{ ...doc.groups[0], isClipped: false }] };
+		const all = buildDisplayList(unmasked, 0).groups.find((each) => each.shapeId === row.id);
+		expect(
+			all?.items
+				.filter((item) => item.fill)
+				.flatMap((item) => item.path)
+				.filter((segment) => segment[0] === "M").length,
+		).toBe(10);
 	});
 });
 

@@ -649,6 +649,83 @@ export const enclosingSurfaces = ({ shape, topology }: IPosedShape) => {
 	return filled.length > 0 ? filled : topology.surfaces;
 };
 
+/** The box a path reaches in the document, through a matrix, as [minX, minY, maxX, maxY]. */
+const reachOfPath = (path: TPath, [a, b, c, d, e, f]: TMatrix, pad: number) => {
+	let minX = Number.POSITIVE_INFINITY;
+	let minY = Number.POSITIVE_INFINITY;
+	let maxX = Number.NEGATIVE_INFINITY;
+	let maxY = Number.NEGATIVE_INFINITY;
+	const include = (px: number, py: number, radius = 0) => {
+		const x = a * px + c * py + e;
+		const y = b * px + d * py + f;
+		const reach = radius * Math.hypot(a, b);
+		minX = Math.min(minX, x - reach);
+		minY = Math.min(minY, y - reach);
+		maxX = Math.max(maxX, x + reach);
+		maxY = Math.max(maxY, y + reach);
+	};
+	for (const segment of path) {
+		if (segment[0] === "M" || segment[0] === "L") {
+			include(segment[1], segment[2]);
+		} else if (segment[0] === "C") {
+			include(segment[1], segment[2]);
+			include(segment[3], segment[4]);
+			include(segment[5], segment[6]);
+		} else if (segment[0] === "O") {
+			include(segment[1], segment[2], segment[3]);
+		}
+	}
+	return [minX - pad, minY - pad, maxX + pad, maxY + pad];
+};
+
+/** The box every one of the masks lies in, in the document, as [minX, minY, maxX, maxY]. */
+const clipBoxOf = (clips: TPath[]) =>
+	clips
+		.map((clip) => reachOfPath(clip, IDENTITY, 0))
+		.reduce((box, next) => [
+			Math.max(box[0], next[0]),
+			Math.max(box[1], next[1]),
+			Math.min(box[2], next[2]),
+			Math.min(box[3], next[3]),
+		]);
+
+/** Where in a shape's own space a mask lets anything show: the clips' box, padded, taken back through each copy's matrix. */
+const reachInShape = (clips: TPath[], copies: TMatrix[], pad: number): IBounds => {
+	const [left, top, right, bottom] = clipBoxOf(clips);
+	if (left > right || top > bottom) {
+		return EMPTY_BOUNDS;
+	}
+	return boundsOf(
+		copies.flatMap((matrix) => {
+			const back = invert(matrix);
+			return [
+				[left - pad, top - pad],
+				[right + pad, top - pad],
+				[right + pad, bottom + pad],
+				[left - pad, bottom + pad],
+			].map((corner) => applyMatrix(back, corner as TVec));
+		}),
+	);
+};
+
+/**
+ * What of a masked shape can show at all: the items that reach into the box every mask lies in.
+ * A band sweeping over a mesh of thousands of facets then draws only those under it.
+ */
+const withinClips = (items: IDrawItem[], clips: TPath[], glowRadius: number) => {
+	const [left, top, right, bottom] = clipBoxOf(clips);
+	if (left > right || top > bottom) {
+		return [];
+	}
+	return items.filter((item) => {
+		// A line's width and the glow reach past the path itself.
+		const pad =
+			(item.stroke?.width ?? 0) * Math.hypot(item.matrix[0], item.matrix[1]) + glowRadius * 2 + 2;
+		const [minX, minY, maxX, maxY] = reachOfPath(item.clip ?? item.path, item.matrix, pad);
+		return maxX >= left && minX <= right && maxY >= top && minY <= bottom;
+	});
+};
+
 const maskPaths = new WeakMap<IPosedShape, TPath>();
 
 /** The area a mask lets through, as one path in the document's space (even-odd). */
@@ -891,13 +968,61 @@ export const paintBoxOf = (
 };
 
 /** One shape's items, in its own space (every item's matrix is the identity). */
-const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
+/**
+ * A shape's items, in its own space. With `reach` (a box in that space, where a mask lets it
+ * show), surfaces, lines and dots wholly outside it are left out before they're built.
+ */
+const itemsOfShape = (
+	{ shape, topology, index }: IPosedShape,
+	reach: IBounds | null = null,
+): IDrawItem[] => {
 	const items: IDrawItem[] = [];
 	const hue = shape.hueShift;
 	const shapeBox = localBoundsOf(shape);
 	if (isEmptyBounds(shapeBox)) {
 		return items;
 	}
+	/** Whether the box around these points (and an edge's handles) misses `reach`. */
+	const isOutside = (spots: Iterable<TVec>, pad = 0) => {
+		if (!reach) {
+			return false;
+		}
+		let minX = Number.POSITIVE_INFINITY;
+		let minY = Number.POSITIVE_INFINITY;
+		let maxX = Number.NEGATIVE_INFINITY;
+		let maxY = Number.NEGATIVE_INFINITY;
+		for (const [x, y] of spots) {
+			minX = Math.min(minX, x);
+			minY = Math.min(minY, y);
+			maxX = Math.max(maxX, x);
+			maxY = Math.max(maxY, y);
+		}
+		return (
+			maxX + pad < reach.minX ||
+			minX - pad > reach.maxX ||
+			maxY + pad < reach.minY ||
+			minY - pad > reach.maxY
+		);
+	};
+	const spotsOfEdge = (edge: TEdge): TVec[] => {
+		const spots: TVec[] = [];
+		const a = index.pointById.get(edge.a);
+		const b = index.pointById.get(edge.b);
+		if (a) {
+			spots.push([a.x, a.y]);
+			if (edge.handleA) {
+				spots.push([a.x + edge.handleA[0], a.y + edge.handleA[1]]);
+			}
+		}
+		if (b) {
+			spots.push([b.x, b.y]);
+			if (edge.handleB) {
+				spots.push([b.x + edge.handleB[0], b.y + edge.handleB[1]]);
+			}
+		}
+		return spots;
+	};
+	const isEdgeOutside = (edge: TEdge, pad = 0) => isOutside(spotsOfEdge(edge), pad);
 
 	const fillWith = (paint: TPaint, path: TPath, box: IBounds) => {
 		const pattern = patternOf(paint, box, hue);
@@ -953,6 +1078,18 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 		if (!paint) {
 			continue;
 		}
+		if (
+			reach &&
+			surface.holes.length === 0 &&
+			isOutside(
+				surface.boundary.flatMap((half) => {
+					const edge = index.edgeById.get(half.edgeId);
+					return edge ? spotsOfEdge(edge) : [];
+				}),
+			)
+		) {
+			continue;
+		}
 		const path = pathOfSurface(surface, index);
 		if (!hasOwn && sharesOneBox) {
 			together.push(...path);
@@ -974,8 +1111,19 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 	const stroke = shape.stroke;
 	if (stroke.enabled && stroke.trimEnd > stroke.trimStart) {
 		const styles = new Map<string, TEdge[]>();
+		// Lines outside the reach can be left out only where nothing measures along the whole
+		// line (a trim, dashes, a width that changes).
+		const cullsLines =
+			reach !== null &&
+			stroke.trimStart <= 0 &&
+			stroke.trimEnd >= 1 &&
+			stroke.dashLength <= 0 &&
+			stroke.widthProfile.length === 0;
 		for (const edge of shape.edges) {
 			if (edge.isHidden) {
+				continue;
+			}
+			if (cullsLines && isEdgeOutside(edge, (edge.width ?? stroke.width) / 2)) {
 				continue;
 			}
 			const key = `${edge.color ?? ""}|${edge.width ?? ""}`;
@@ -1070,7 +1218,7 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 				dots.placement === "everyPoint" ||
 				(dots.placement === "markedPoints" && point.isDot) ||
 				(dots.placement === "lineEnds" && (degree.get(point.id) ?? 0) <= 1);
-			if (shows) {
+			if (shows && !isOutside([[point.x, point.y]], dots.size)) {
 				path.push(...markerPath(dots.shape, point.x, point.y, dots.size));
 			}
 		}
@@ -1302,13 +1450,13 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 	const groups: IDrawGroup[] = [];
 	// A shape's own items, made once even when stamps draw it again elsewhere.
 	const ownItems = new Map<string, IDrawItem[]>();
-	const itemsOf = (posed: IPosedShape) => {
-		const known = ownItems.get(posed.base.id);
+	const itemsOf = (posed: IPosedShape, reach: IBounds | null = null) => {
+		const known = reach ? undefined : ownItems.get(posed.base.id);
 		if (known) {
 			return known;
 		}
 		const { shape } = posed;
-		const own = itemsOfShape(posed);
+		const own = itemsOfShape(posed, reach);
 		if (shape.picture) {
 			const box = localBoundsOf(shape);
 			if (!isEmptyBounds(box)) {
@@ -1321,7 +1469,9 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 				});
 			}
 		}
-		ownItems.set(posed.base.id, own);
+		if (!reach) {
+			ownItems.set(posed.base.id, own);
+		}
 		return own;
 	};
 	const glowOf = (shape: TShape): IDrawGroup["glow"] =>
@@ -1367,18 +1517,27 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 		// Stamps of a shape that's gone would leave the line invisible: it shows its stroke.
 		const isOrphan =
 			shape.stamps.enabled && shape.stamps.sourceId !== "" && !stamped && !shape.stroke.enabled;
+		// A masked shape builds only what its masks can let show (its glow reaches past them).
+		const reach = clips
+			? reachInShape(clips, posed.copies, (shape.glow.enabled ? shape.glow.radius * 2 : 0) + 2)
+			: null;
 		const own = isOrphan
-			? itemsOfShape({ ...posed, shape: { ...shape, stroke: { ...shape.stroke, enabled: true } } })
-			: itemsOf(posed);
+			? itemsOfShape(
+					{ ...posed, shape: { ...shape, stroke: { ...shape.stroke, enabled: true } } },
+					reach,
+				)
+			: itemsOf(posed, reach);
 		if (own.length > 0) {
+			const glow = glowOf(shape);
+			const items = posed.copies.flatMap((matrix) => own.map((item) => ({ ...item, matrix })));
 			groups.push({
 				shapeId: shape.id,
 				opacity: shape.opacity,
 				blend: shape.blend,
-				glow: glowOf(shape),
+				glow,
 				layers,
 				clips,
-				items: posed.copies.flatMap((matrix) => own.map((item) => ({ ...item, matrix }))),
+				items: clips ? withinClips(items, clips, glow?.radius ?? 0) : items,
 			});
 		}
 		// Its stamps lie over its own line, each stamped shape as it looks, in the line's
