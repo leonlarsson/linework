@@ -1258,8 +1258,13 @@ const comet = (): IMade => {
 	const [x, y] = onOrbit(COMET, start);
 	const group = makeGroup("Comet");
 	const tracks: TTrack[] = [];
-	// Two tails left behind along its path, longer the closer it comes to the sun.
-	const tail = (name: string, length: number, width: number, bend: number, colors: string[]) => {
+	// Which side of the line from the sun it has come from: the dust tail lags to that side.
+	const [nextX, nextY] = onOrbit(COMET, start - 0.01);
+	const lagSide = Math.sign((x - CX) * (y - nextY) - (y - CY) * (x - nextX)) || 1;
+	// Two tails blown straight away from the sun, as a comet's are, longer the closer it comes:
+	// around the tight turn by the sun they swing out past it instead of cutting across it.
+	const tail = (name: string, length: number, width: number, lag: number, colors: string[]) => {
+		const bend = lag * lagSide;
 		const a = makePoint([x, y]);
 		const b = makePoint([x + length, y + bend]);
 		const shape = newShape({
@@ -1274,7 +1279,7 @@ const comet = (): IMade => {
 			},
 			blend: "screen",
 		});
-		const turned = turnedFromSun(shape, COMET, start, 1, 64, true);
+		const turned = turnedFromSun(shape, COMET, start, 1, 64);
 		const times = timesOf(COMET, start, 1, turned.angles);
 		tracks.push(turned.track, {
 			id: newId(),
@@ -1291,7 +1296,7 @@ const comet = (): IMade => {
 		return shape;
 	};
 	const shapes = [
-		tail("Dust tail", 120, 16, 14, [`${CREAM}aa`, `${GOLD}55`, `${GOLD}00`]),
+		tail("Dust tail", 120, 16, 26, [`${CREAM}aa`, `${GOLD}55`, `${GOLD}00`]),
 		tail("Gas tail", 150, 7, 0, [CYAN, `${CYAN}77`, `${CYAN}00`]),
 		ellipseShape(x, y, 13, 13, {
 			name: "Coma",
