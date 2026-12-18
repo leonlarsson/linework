@@ -212,8 +212,9 @@ const shortcuts = (): IShortcut[] => [
 			} else if (!toolOf(state.tool).onCancel?.()) {
 				if (state.selectedKeyIds.length > 0) {
 					state.setSelectedKeyIds([]);
-				} else if (state.selection.shapeIds.length > 0 || !exitGroup()) {
-					// The selection first; with nothing selected, out of the group being worked in.
+				} else if (state.selection.editingId !== null || !exitGroup()) {
+					// Out of point editing first; then out of the group being worked in, which leaves
+					// that group selected; then the selection.
 					deselect();
 				}
 			}

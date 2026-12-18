@@ -76,8 +76,7 @@ const StartChapter = () => (
 			<p>
 				Double-click a group on the canvas to step into it. Its shapes are then selected one by one,
 				shapes you draw join it, and everything outside it is drawn faint and can't be selected.{" "}
-				<Kbd>Esc</Kbd>, a double click outside, or <b>Exit group</b> in the options bar steps back
-				out.
+				<Kbd>Esc</Kbd>, a click on nothing, or <b>Exit group</b> in the options bar steps back out.
 			</p>
 
 			<p>

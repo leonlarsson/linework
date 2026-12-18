@@ -365,10 +365,15 @@ test("a double click steps into a group, where only its shapes are picked and ne
 	expect(await now()).toEqual({ inside: "Group 2", selected: ["A", "B"], isEditing: false });
 	await expect(page.getByRole("button", { name: "Exit group" })).toBeVisible();
 
-	// What's outside can't be picked from in here; what's inside is picked by itself.
+	// What's outside can't be picked from in here: a click there, as on nothing, lets go of
+	// everything and steps out, so nothing stays faint with nothing selected.
 	await page.waitForTimeout(700);
 	await page.mouse.click(d.x, d.y);
-	expect(await now()).toEqual({ inside: "Group 2", selected: [], isEditing: false });
+	expect(await now()).toEqual({ inside: null, selected: [], isEditing: false });
+	await page.waitForTimeout(700);
+	await page.mouse.dblclick(a.x, a.y);
+	expect((await now()).inside).toBe("Group 2");
+	// What's inside is picked by itself.
 	await page.waitForTimeout(700);
 	await page.mouse.click(c.x, c.y);
 	expect(await now()).toEqual({ inside: "Group 2", selected: ["C"], isEditing: false });
@@ -381,7 +386,7 @@ test("a double click steps into a group, where only its shapes are picked and ne
 	await page.mouse.dblclick(a.x, a.y);
 	expect(await now()).toEqual({ inside: "Group 1", selected: ["A"], isEditing: true });
 	await page.keyboard.press("Escape");
-	await page.keyboard.press("Escape");
+	expect(await now()).toEqual({ inside: "Group 1", selected: ["A"], isEditing: false });
 
 	// A shape drawn in here is in this group.
 	await draw("r", 380, 100);
@@ -393,17 +398,16 @@ test("a double click steps into a group, where only its shapes are picked and ne
 		}),
 	).toBe("Group 1");
 
-	// Escape: the selection, then one group out at a time, leaving the group just left selected.
-	await page.keyboard.press("Escape");
+	// Escape: one group out at a time, leaving the group just left selected.
 	await page.keyboard.press("Escape");
 	expect(await now()).toEqual({
 		inside: "Group 2",
 		selected: ["A", "B", "Rectangle"],
 		isEditing: false,
 	});
-	// A double click on nothing steps out too.
+	// A click on nothing steps all the way out.
 	await page.waitForTimeout(700);
-	await page.mouse.dblclick(nothing.x, nothing.y);
+	await page.mouse.click(nothing.x, nothing.y);
 	expect((await now()).inside).toBeNull();
 
 	// Picking a layer outside the group steps out of it.

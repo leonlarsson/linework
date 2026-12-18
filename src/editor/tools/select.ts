@@ -70,7 +70,7 @@ type TDrag =
 			key: string;
 	  }
 	| { kind: "turn"; center: TVec; fromAngle: number; starts: Map<string, IStart>; key: string }
-	| { kind: "box"; from: TVec; isAdding: boolean; before: string[] }
+	| { kind: "box"; from: TVec; isAdding: boolean; before: string[]; hasMoved: boolean }
 	/** The bar beside a text: its box's width. `grabOffset` is how far off the edge it was taken. */
 	| { kind: "textBox"; shapeId: string; grabOffset: number };
 
@@ -343,6 +343,7 @@ const onDown = (pointer: IPointer) => {
 			from: pointer.doc,
 			isAdding: pointer.shift,
 			before: pointer.shift ? state.selection.shapeIds : [],
+			hasMoved: false,
 		};
 		return;
 	}
@@ -610,6 +611,7 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 				maxY: Math.max(drag.from[1], pointer.doc[1]),
 			};
 			setOverlay({ box, isSelectionBox: true });
+			drag.hasMoved = true;
 			const entered = enteredGroupOf(state);
 			const boxed = sceneNow()
 				.shapes.filter(
@@ -627,8 +629,13 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 };
 
 const onUp = () => {
+	if (drag?.kind === "box" && !drag.hasMoved && !drag.isAdding) {
+		// A click on nothing lets go of everything, the group being worked in too: nothing stays faint.
+		editor().enterGroup(null);
+	}
 	if (drag?.kind === "move" && drag.deselectsOnClick && !drag.hasMoved) {
 		editor().select(NO_SELECTION);
+		editor().enterGroup(null);
 	}
 	if (
 		drag?.kind === "move" &&

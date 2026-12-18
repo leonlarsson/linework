@@ -115,6 +115,8 @@ export const deselectAll = () => {
 		state.select({ pointIds: [], edgeIds: [], surfaceKeys: [] });
 	} else {
 		state.select(NO_SELECTION);
+		// Out of the group being worked in too, so nothing stays faint with nothing selected.
+		state.enterGroup(null);
 	}
 };
 
