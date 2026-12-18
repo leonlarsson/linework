@@ -1,0 +1,292 @@
+# Drawing a document
+
+A guide for whoever writes a Linework document without the editor's mouse: an AI model asked to draw something, or a person with a script. It holds what the document is made of, how to build a picture from those parts, what has worked and what hasn't, and how to check your work before anyone opens it.
+
+`AGENTS.md` is the guide to changing the editor's code. This one is about making artwork with it. Read this whole file before you draw anything.
+
+## How to work
+
+A document is plain JSON. You can't see what you wrote until it's drawn, so every drawing goes round this loop, and you go round it many times:
+1. **Write** the document: a JSON file by hand for something small, a builder script for anything else.
+2. **Check** it: `pnpm doc:check <file.json>`. It says whether the editor will open it, and names what would be dropped or never drawn.
+3. **Render** it: `pnpm doc:render <file.json> <out.png> --times 0,2,4`. This draws it exactly as an export would, at the moments you ask for. It needs the dev server (`pnpm dev`).
+4. **Look** at the pictures, and compare them with what you meant. Then change the document and go round again.
+
+Never hand over a document you haven't rendered and looked at. Most mistakes are invisible in the JSON and obvious in the picture: a fill that isn't there, a shape off the page, light that's a hard slab, a beam that sits on top of the moon.
+
+On a machine where Playwright's Chromium lacks system libraries, see "Verifying visually" in `AGENTS.md`.
+
+### By hand, or with a builder
+
+Write JSON by hand only for a handful of shapes. Past that, write a builder: a TypeScript file that exports `build`, a function that returns the document. A builder gives you loops, arithmetic, named colors and helper functions, and it can import the app's own shape makers.
+
+```
+pnpm doc:build <builder.ts> <out.json>
+```
+
+`docs/example-builder.ts` is a complete one, a lighthouse at night in about 250 lines, that uses each building block once. Read it next to this guide. What a builder can import:
+- `#/doc/makers`: `newDoc`, `newShape`, `makeGroup`, `makePoint`, `makeEdge`, `polylineShape`, `rectShape`, `ellipseShape`, `polygonShape`, `gridShape`.
+- `#/doc/starters/streetKit`: the shortest way to draw. `patch` (a filled outline), `parts` (several lines in one shape), `curves` (lines that bend smoothly through their points), `box`, `oval`, `solid`, `gradient`, `radial`, `stroke`, `glow`, `NO_STROKE`, and `lettering` (a word as outlines).
+- `#/doc/effects`: `newEffect(kind)`. `#/doc/ids`: `newId()`. `#/lib/math`: vectors, `seededRandom`.
+- `#/doc/schema`: every schema. `FollowSchema.parse({ lineId })`, `StrokeSchema.parse({ width: 3 })` and the like fill in every default, so you write only what differs.
+- The built-in starters in `src/doc/starters/` are builders too, and the best worked examples there are: `prism.ts` (small), `street.ts` (a large scene in perspective), `solar.ts` (motion along paths), `monaLisa.ts` (a picture as a mesh).
+
+Use `seededRandom(seed)`, never `Math.random()`, so the same builder makes the same picture every time.
+
+## The document
+
+```json
+{
+	"id": "example",
+	"name": "Sunrise",
+	"width": 400,
+	"height": 300,
+	"background": { "color": "#0b1026" },
+	"shapes": [
+		{
+			"id": "sun",
+			"name": "Sun",
+			"points": [
+				{ "id": "p1", "x": 200, "y": 110 },
+				{ "id": "p2", "x": 240, "y": 150 },
+				{ "id": "p3", "x": 200, "y": 190 },
+				{ "id": "p4", "x": 160, "y": 150 }
+			],
+			"edges": [
+				{ "id": "e1", "a": "p1", "b": "p2", "handleA": [22, 0], "handleB": [0, -22] },
+				{ "id": "e2", "a": "p2", "b": "p3", "handleA": [0, 22], "handleB": [22, 0] },
+				{ "id": "e3", "a": "p3", "b": "p4", "handleA": [-22, 0], "handleB": [0, 22] },
+				{ "id": "e4", "a": "p4", "b": "p1", "handleA": [0, -22], "handleB": [-22, 0] }
+			],
+			"origin": [200, 150],
+			"fill": {
+				"kind": "radial",
+				"stops": [{ "offset": 0, "color": "#fff3b0" }, { "offset": 1, "color": "#ff8a3c" }]
+			},
+			"stroke": { "enabled": false },
+			"glow": { "enabled": true, "color": "#ffb060", "radius": 24, "strength": 1.5 },
+			"effects": [{ "id": "fx1", "kind": "breathe", "amount": 0.06, "cycleCount": 2 }]
+		},
+		{
+			"id": "ground",
+			"name": "Ground",
+			"points": [
+				{ "id": "g1", "x": 0, "y": 200 },
+				{ "id": "g2", "x": 400, "y": 200 },
+				{ "id": "g3", "x": 400, "y": 300 },
+				{ "id": "g4", "x": 0, "y": 300 }
+			],
+			"edges": [
+				{ "id": "h1", "a": "g1", "b": "g2" },
+				{ "id": "h2", "a": "g2", "b": "g3" },
+				{ "id": "h3", "a": "g3", "b": "g4" },
+				{ "id": "h4", "a": "g4", "b": "g1" }
+			],
+			"fill": { "kind": "solid", "color": "#141a3a" },
+			"stroke": { "enabled": false }
+		}
+	],
+	"animation": {
+		"duration": 4,
+		"tracks": [
+			{
+				"id": "t1",
+				"shapeId": "sun",
+				"property": "y",
+				"keys": [
+					{ "id": "k1", "time": 0, "value": 0 },
+					{ "id": "k2", "time": 2, "value": -30 },
+					{ "id": "k3", "time": 4, "value": 0 }
+				]
+			}
+		]
+	}
+}
+```
+
+That's a whole document. Everything left out takes its default; `src/doc/schema.ts` is the full list, with a comment on every field, and it's the final word where this guide is short.
+- **Units and axes.** One unit is one pixel of the artboard at 100%. `x` runs right, `y` runs **down**. Angles are degrees, clockwise; 0° points right, 90° points down.
+- **Order.** `shapes` is bottom first: a later shape is drawn over an earlier one.
+- **Colors** are `#rrggbb`, or `#rrggbbaa` for a see-through one. No names, no `rgb()`, no three-digit hex.
+- **Ids** are any strings, unique across shapes and groups together; point and edge ids are unique within their shape. In a builder, `newId()`.
+- **Size.** Pick the artboard for what the picture is for: 1280 × 720 or 1920 × 1080 for a scene, 512 × 512 for an icon or a loop. Up to 8192 a side.
+
+## Shapes
+
+A shape is a network of **points** joined by **edges**. It isn't a path with a start and an end: any point can have any number of edges, and one shape can hold several separate lines.
+- An edge is straight unless it has handles. `handleA` is the curve's handle at point `a`, `handleB` at point `b`, each written as an **offset from its own point**, not as a position. A quarter circle of radius `r` has handles `0.5523 × r` long, along the tangent.
+- For a smooth line through a list of points, don't work handles out by hand: `curves()` does it (each handle is a sixth of the way between the neighbors on either side).
+- Wherever edges close a loop there is a **surface**, and a surface can be filled. `fill` fills every surface of the shape. An open line has no surface, and a fill on it does nothing (the checker says so).
+- One surface can have its own fill in `surfaces`, under its **key**: the ids of the edges around it, sorted as strings and joined by `+` (`"e1+e2+e3+e4"`). `null` there keeps that surface empty, which is how a hole is made: the inner loop of a ring or a letter's counter. A wrong key is silently never drawn; the checker catches it.
+- `transform` moves, turns and resizes the shape around its `origin`, a point in the shape's own space. Points stay where they are; the transform is applied on top. Set `origin` to the point the shape should turn and grow around (a pendulum's pin, a lamp, a wheel's hub); the makers set it to the middle.
+- The simplest thing that works: write points where they should be on the artboard and leave `transform` alone. Use the transform for motion.
+- `cornerRadius` rounds every corner where two edges meet; a point's own `cornerRadius` overrides it. The corner stays one point.
+- `isLocked` keeps a shape from being clicked: use it for anything that covers the whole picture (a backdrop, a vignette, a grain layer), or nobody can select what's under it. `isHidden` hides a shape; a hidden line still carries its riders and stamps.
+
+### How many shapes
+
+**Things that look alike and move alike are one shape.** Ninety stars are one shape with ninety points and dots on them, not ninety shapes. Every window pane of a building is one shape of many closed loops (`parts()`). Rain is one shape of many short lines. This matters more than anything else for a document that plays smoothly and can be edited after: one shape has one color to change.
+
+Make something its own shape when it has its own color, its own motion, or a person would want to select it by itself. Put the parts of one thing (a lighthouse, a planet, a sign) in a group.
+
+## Paints
+
+A paint fills a surface or colors a stroke.
+
+| `kind`   | What it is                                  | Fields that matter                                                                                                                                                                                    |
+| -------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `solid`  | One color                                   | `color`                                                                                                                                                                                               |
+| `linear` | A gradient along a line                     | `stops` (two or more `{ offset, color }`, offsets 0 to 1), `gradientAngle` (0 left to right, 90 top to bottom), `gradientLine` (its start and end as shares of the box, instead of the angle), `span` |
+| `radial` | A gradient out from a middle                | `stops`, `gradientCenter` (shares of the box, `[0.5, 0.5]` is the middle), `gradientRadius` (a share of the box's longer side), `span`                                                                |
+| `dots`   | Halftone dots that shrink in one direction  | `color`, `backgroundColor`, `dotSpacing`, `dotSizeShare`, `dotSizeShareAtEnd`, `fadeAngle`, `gridAngle`, `span`                                                                                       |
+| `hatch`  | Parallel lines                              | `color`, `backgroundColor`, `lineSpacing`, `lineWidth`, `hatchAngle`, `isCrossed`, `span`                                                                                                             |
+| `grain`  | Seeded specks, fixed to the page like paper | `color`, `backgroundColor`, `grainSize`, `grainStrength`, `grainSeed`                                                                                                                                 |
+- `span` is the box a gradient or pattern is laid across: `"surface"` (each surface by itself, the default) or `"shape"` (the box around the whole shape). **For a shape with more than one surface you almost always want `"shape"`**, or every pane, stripe or letter gets its own little copy of the gradient. The kit's `gradient()` and `radial()` set it.
+- A gradient can have any number of stops, and stops may end see-through (`#ffffff00`). That's how light, shadow, fog and soft edges are made: there is no blur.
+- A stroke takes `solid`, `linear` or `radial` only.
+- A see-through color at one stop should be the **same color** as its neighbor with alpha 0 (`#ffd76a00` beside `#ffd76a`), not transparent black, or the blend goes grey in between.
+
+## How a shape is drawn
+
+- **Stroke** (`stroke`): `enabled`, `paint`, `width`, `cap` (`butt`, `round`, `square`), `join`, dashes (`dashLength`, `dashGap`, `dashOffset`), trim (`trimStart`, `trimEnd`: which share of each line is drawn, for lines that draw themselves on) and `widthProfile` (stops of `[where along the line, share of the width]`, for a line that tapers: `[[0, 0], [0.5, 1], [1, 0]]`). **A new shape's stroke is on by default**, 2 wide, in mint green: a filled shape that shouldn't have an outline needs `"stroke": { "enabled": false }` (the kit's shape helpers already turn it off).
+- An edge can have its own `color` and `width`, or be `isHidden`: not drawn, but still closing its surface.
+- **Glow** (`glow`): `enabled`, `color` (null glows in the shape's own colors), `radius` (up to 200), `strength` (1 is the shape's brightness once more). It's the look of neon and of anything lit. Each glowing shape is drawn on a canvas of its own first, so glow costs; see "What it costs".
+- **Dots** (`dots`): a marker on every point (`placement: "everyPoint"`), on marked points (`isDot` on the point), or on line ends. A shape of points with no edges and dots on is the cheapest way to draw many small things.
+- **Opacity and blend** (`opacity`, `blend`): `normal`, `add`, `screen`, `multiply`, `overlay`. **Light is `add`** (or `screen`): a glow, a beam, a reflection, a highlight. Shadow is `multiply`.
+- **Symmetry** (`symmetry`): draws the shape again mirrored (`mirrorX`, `mirrorY`, `mirrorBoth`) or turned around its origin (`radial` with `copyCount`, optionally every other copy mirrored). Draw one wedge, get a snowflake.
+- `hueShift` turns every color of the shape around the color wheel.
+
+## Groups
+
+A shape names its group with `groupId`; `groups` lists them (`{ id, name, parentId }`, and a group can be inside a group). A group's shapes lie together in the order.
+- A group has its own `opacity`, `blend`, `effects`, `transform` and `follow`: it fades, turns, grows and travels as one thing, around the middle of everything in it.
+- `isClipped: true` makes a **clipping mask**: the group's bottom shape (the first of its shapes in `shapes`) is the mask, and everything above it in the group shows only inside that shape. That's how bands stay inside a planet's disc, a reflection inside a window, and a pattern inside a letter.
+- An empty group is dropped.
+
+## Motion
+
+Everything loops. `animation.duration` is the loop's length in seconds. There are three ways to move something; reach for them in this order.
+
+### 1. Effects: motion that loops by itself
+
+An effect happens a whole number of times per loop (`cycleCount`) and always ends where it began, so any mix of effects is seamless. No keyframes. Each is `{ id, kind, amount, cycleCount, phase, angle, waveLength }`.
+
+| `kind`    | What it does                                                                        | `amount` is                                           | Usual |
+| --------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------- | ----- |
+| `pulse`   | Scales up fast, then eases back                                                     | how much bigger                                       | 0.12  |
+| `breathe` | Scales up and down smoothly                                                         | how much bigger                                       | 0.05  |
+| `spin`    | Rotates around the origin                                                           | whole rotations per cycle (negative is the other way) | 1     |
+| `sway`    | Rocks back and forth around the origin                                              | degrees to either side                                | 8     |
+| `float`   | Moves back and forth along `angle`                                                  | distance                                              | 8     |
+| `wiggle`  | Moves each point randomly                                                           | distance                                              | 2     |
+| `wave`    | Sends a wave through the points, traveling along `angle`, crests `waveLength` apart | height                                                | 6     |
+| `flow`    | Moves the dashes along the stroke (needs `dashLength`)                              | dashes per cycle                                      | 2     |
+| `draw`    | Draws the stroke on, holds, erases it from the start                                | share of the cycle it holds                           | 0.3   |
+| `travel`  | Runs a piece of the stroke from start to end                                        | the piece's length, as a share                        | 0.25  |
+| `blink`   | Switches on and off                                                                 | share of the cycle it's on                            | 0.5   |
+| `fade`    | Fades out and back in                                                               | how far it fades                                      | 0.6   |
+| `hue`     | Turns the colors around the wheel                                                   | whole rotations                                       | 1     |
+- `phase` (0 to 1) starts an effect partway through its cycle. Give alike things different phases so they don't move in step: twenty lanterns swaying together look like one sheet of paper.
+- `wiggle` and `wave` move points, so they work on anything with points: a flame, water, a flag, steam.
+- On a group, `pulse`, `breathe`, `spin`, `sway`, `float`, `blink` and `fade` move the group as one; the others are taken by each shape in it.
+
+### 2. Riding a line
+
+A shape or a group with `follow: { lineId, lapCount, … }` is carried along another shape's line a whole number of times per loop: a planet on its orbit, a car on a road, a fish on its course. A shape is carried by its `origin`, a group by its middle.
+- `turnsWithLine` faces it the way it's going; `goesBackAndForth` turns it round at the end; `ease` paces each trip; `startShare` (0 to 1) is where on the line it starts.
+- `trail` draws the stretch of line just behind the rider, tapered and fading: a comet's tail, a streak of light.
+- The line is an ordinary shape. Hide it (`isHidden`) if it shouldn't show.
+- **Stamps** (`stamps` on a line) set copies of another shape or group along the line, by `spacing` or `count`, and `flowLaps` sends them round it as on a belt: a string of lights, traffic, footsteps, a border.
+
+### 3. Keyframes
+
+A track holds keyframes for one property of one shape: `{ id, shapeId, property, keys: [{ id, time, value, ease }] }`.
+- Number properties: `x`, `y`, `rotation`, `scaleX`, `scaleY`, `opacity`, `hueShift`, `strokeWidth`, `trimStart`, `trimEnd`, `dashOffset`, `glowRadius`, `glowStrength`, `dotSize`, `cornerRadius`. (`x`, `y`, `rotation` and the scales are the shape's `transform`.)
+- Whole paints: `fill`, `strokePaint`, and `surface:<key>` for one surface's own fill. The value is a paint. Two of a kind blend (their colors, stops, angle and gradient line), and a solid blends with a gradient; other pairs switch over at the second keyframe.
+- One point: `pt:<point id>`, with the value `[x, y]` in the shape's own space.
+- A group: `opacity`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, with the group's id as `shapeId`.
+- `ease` takes the value from this keyframe to the next: `linear`, `easeIn`, `easeOut`, `easeInOut` (the default), `backOut`, `elasticOut`, `bounceOut`, `hold` (stays, then jumps at the next keyframe: for flicker and for anything that switches) and `custom` with `easeCurve: [x1, y1, x2, y2]`.
+
+**The loop's seam.** A value holds before a track's first keyframe and after its last; it does not wrap round. So a track must end on the value it starts with: put a keyframe at time 0 and the same value again at `duration`. The exceptions are a rotation that ends a whole number of turns on (0 to 360), and anything that's out of sight or faded out at the seam (a train that leaves the page and comes back in from the other side). The checker lists tracks that end elsewhere than they start.
+
+**Keyframes are for what effects can't do**: a sequence, a one-off within the loop, a sign that flickers in a pattern, a sweep of light. If you find yourself writing hundreds of keyframes to move something along a curve, it wants `follow`; to make something bob, it wants an effect.
+
+## What can't be written by hand
+
+- **Text.** A text shape keeps its words, but its points are the letters' outlines, laid out by the editor from a font. JSON can't make those. In a builder, `lettering(name, text, center, height, look, { font })` from the street kit gives a word as outlines, in the fonts baked into `starters/lettering.ts`; `textOnLine()` in `starters/textOnLine.ts` makes real, editable text on a line. Otherwise leave words out and let the person add them in the editor.
+- **Blur, drop shadows, filters.** There are none. Soft edges are gradients that end see-through; a shadow is a darker shape under the thing, with `multiply` or a gradient.
+- **Pictures** are possible (`picture` with a data URL) but make a document heavy. Draw instead.
+
+## What works
+
+These are the moves that have made pictures look good here. Each was learned by rendering, looking, and changing it.
+
+**Build back to front, in a few big layers.** Backdrop (a gradient, never a flat color), far things (dim, small, low contrast), the subject, near things, then light, then texture. Write the builder in that order, with a comment per layer.
+
+**Limit the palette.** Pick five or six colors before drawing and name them as constants: a dark and a mid for the ground, one or two for the subject, one accent that's used sparingly, one for light. Put them in `palette` so the person editing has them. Pictures drawn with whatever color came to mind per shape look like clip art.
+
+**Never leave a large area one flat color.** A sky, a wall, a floor, a sea: a gradient of two or three close colors. Flat is for small things.
+
+**Light is a see-through gradient with `add`, not a brighter fill.** A lamp is a small bright shape with a glow, over a large radial gradient that ends see-through, blended with `add`. A beam is a triangle whose linear gradient ends see-through at the far end. A window lights the wall beside it and the ground under it: add those patches. A wet street mirrors what's above it, dimmer and stretched down.
+
+**Neon** is a stroke (no fill) in a bright color, round caps and joins, with a glow in the same color at 2 to 3 times the stroke's width and strength around 1.6; then a thin near-white stroke of the same lines on top for the hot core. Lettering as tubes is `lettering()` with a look that has no fill.
+
+**Depth comes from four things together**: far things are smaller, higher up toward the horizon, lower in contrast, and nearer the backdrop's color. A scene in perspective is easiest measured in real units through a function that puts a spot in the world onto the page (`spot(x, y, depth)` in the street kit), so everything agrees on one vanishing point.
+
+**Texture last.** A full-page rectangle on top filled with white `grain` (`grainStrength` 0.03 to 0.06, `grainSize` 1 to 1.5), blended `add`, locked. It takes the vector cleanness off and ties the colors together. Lower the colors under it a touch, since it adds light. For a mottled paper, a second, coarser grain under the first (`grainSize` around 10, weaker).
+
+**A vignette** (a full-page rectangle with a radial gradient from see-through to dark at the corners, locked) pulls the eye in.
+
+**Motion: a little, in many places, out of step.** A scene comes alive from five or six small loops with different `cycleCount` and `phase`, not one big move: a sign that flickers, steam that wiggles, rain that flows, a light that breathes, one thing that travels. Keep `cycleCount`s small and different (1, 2, 3, 5) so the whole doesn't visibly repeat until the loop ends. Loops of 6 to 12 seconds suit a scene.
+
+**Flicker** is `opacity` (or `glowStrength`) keyframes with `ease: "hold"`: on, off for a twelfth of a second, on, off, on, at uneven times, ending on the value it began with.
+
+**A sweep of light** across a shape is a keyframed paint: the same `linear` gradient at both keyframes (dark, bright, dark stops) with its `gradientLine` moved from one side of the box to past the other. It fades softly where a mask would cut hard.
+
+**A picture as a mesh** (a face, a landscape in low-poly): lay points along the outlines that matter and strew more between them, closer where detail is; triangulate; make every triangle one surface of **one** shape with its own fill in `surfaces`. A second shape with the same points and edges and only a stroke gives the wires. `monaLisa.ts` does this for 10,000 surfaces.
+
+**Stripes, bands and soft-edged lines** are one long shape with a `linear` gradient across it whose stops are the profile across the band: color, a sharp or soft edge, the shadow beside it. Many stops are fine (over a hundred work), and one shape with one gradient is far better than a hundred thin shapes. Where a band bends, cut it into strips along the bend, each a little longer than its slot so the next covers its end: no seams.
+
+**Recreating a reference picture.** Don't draw from the impression of it. Measure it: read the pixels, find where edges are and what the colors are along a line across each feature, and build from those numbers. Then render at the reference's size and compare the two as numbers, block by block (the mean difference per 16 × 16 block, and a picture of where they differ), and work on the worst block until none stands out. Matching by eye stalls at "about right"; measuring gets to a few levels in 255.
+
+## What doesn't work
+
+- **A fill on an open line.** Close the loop: the last point joined back to the first.
+- **Forgetting the stroke is on.** Every filled shape gets a green outline unless the stroke is disabled. If the render has thin mint lines around things, this is why.
+- **`span: "surface"` on a shape of many surfaces**, when one gradient across all of them was meant.
+- **Fading to transparent black.** The gradient goes muddy halfway. Fade to the same color with alpha 0.
+- **Hard-edged light.** A see-through white shape with a hard edge reads as a sheet of plastic. Light always ends in a gradient.
+- **One huge glow for atmosphere.** `radius` stops at 200, it costs, and it's a blur of the shape. A big soft light is a radial gradient.
+- **A shape per star, per raindrop, per window.** Slow to play, and impossible to restyle. One shape.
+- **Hundreds of keyframes to move along a curve.** `follow` does it with none, and stays editable.
+- **Everything moving in step.** The same `cycleCount` and `phase` on alike things. Spread the phases.
+- **A track that doesn't end where it starts.** It jumps at the seam.
+- **Grain or a vignette that isn't locked.** Every click in the editor selects it.
+- **Things laid out by eye in a perspective scene.** They drift off the vanishing point and the picture looks wrong without anyone being able to say why. Compute positions.
+- **Pure black and pure white over large areas, and full saturation everywhere.** Darks want a hue (a navy, a deep plum); keep full saturation for the accent.
+- **Detail before composition.** Block in the big shapes, render, and look at the picture at thumbnail size first. If it doesn't read there, detail won't save it.
+- **Names like "Shape 14".** The person who opens this will work in the layer list. Name every shape and group for what it is ("Moon", "Shop sign glow"), and number alike things.
+
+## What it costs
+
+The built-in starters are the measure of what plays smoothly:
+
+|                                | Shapes | Points | Surfaces | Glowing shapes | Keyframes |
+| ------------------------------ | ------ | ------ | -------- | -------------- | --------- |
+| A small loop (Prism)           | 8      | 75     | 17       | 7              | 32        |
+| A full scene (Neon Street)     | 406    | 5,800  | 650      | 58             | 390       |
+| A mesh (Mona Lisa)             | 27     | 5,400  | 10,200   | 22             | 72        |
+| Motion on paths (Solar System) | 253    | 4,800  | 340      | 24             | 910       |
+- Points and surfaces are cheap. Shapes cost more than points: thousands of points in one shape are fine, thousands of shapes are not.
+- A shape that glows, fades, or blends is drawn on a spare canvas first. Dozens are fine; past about 80 glowing shapes it shows. Give one glow to one shape made of many lines rather than many glowing shapes.
+- A large glow radius on a large shape costs most. Keep big glows for small things.
+
+## Before you hand it over
+
+- [ ] `pnpm doc:check` says it opens, with no warnings, and every note is one you meant.
+- [ ] Rendered at three or four moments across the loop, and you looked at each picture.
+- [ ] Rendered at the loop's start and just before its end (`--times 0,7.95` for an 8 second loop): the two look alike, so the seam doesn't jump.
+- [ ] No stray outlines, nothing important off the artboard, no flat backdrop.
+- [ ] Every shape and group is named; parts of one thing are grouped; full-page layers are locked.
+- [ ] The colors you used are in `palette`.
+- [ ] The summary line (`Holds: shapes …`) is within what the starters show plays smoothly.

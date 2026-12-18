@@ -53,6 +53,7 @@ Not found wanting at this size: finding and selecting among 252 layers (search, 
 
 ## AI
 
+- [x] **What a model needs to know to draw here.** `docs/drawing-documents.md` is the guide (the document's parts, how to build a picture from them, what has worked and what hasn't, what it costs), with a worked builder beside it; `pnpm doc:check`, `doc:build` and `doc:render` let whoever writes a document check it and look at it without the editor. Still to do: the same guide cut down to a prompt that fits a request to a model, and examples of descriptions with the documents they became.
 - [ ] **Describe it, and AI draws it (owner's idea, 2026-12-16):** the Neon Street starter was written by AI as a document, and it holds up. Offer that to everyone: a description becomes a document (shapes, paints, glow, effects, keyframes) that is then edited like any other. Needs: a compact, documented way to write a document that a model can produce reliably (the starters' drawing kit is a start), checking and repairing what comes back (`repairDoc`), somewhere on a server to call the model from, and a way to pay for it or bring a key.
 - [ ] **AI on what's already there:** animate the selection from a sentence ("make the sign flicker, then steady"), restyle (a palette, a line weight), name and group the layers of an imported SVG, tidy a traced drawing.
 - [ ] **Let outside agents drive the editor:** the same commands the palette runs, described so an agent can call them, so a document can be built or changed from a chat.

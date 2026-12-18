@@ -10,6 +10,7 @@
 		"includes": [
 			"**/src/**/*",
 			"**/scripts/**/*",
+			"**/docs/**/*",
 			"**/.vscode/**/*",
 			"**/vite.config.ts",
 			"**/vitest.config.ts",

@@ -20,7 +20,10 @@
 		"check:fix": "biome check --write && node scripts/jsx-spacing.mjs --fix && biome format --write src",
 		"deploy": "pnpm run build && wrangler deploy",
 		"generate-routes": "tsr generate",
-		"lint:jsx": "node scripts/jsx-spacing.mjs"
+		"lint:jsx": "node scripts/jsx-spacing.mjs",
+		"doc:build": "node scripts/build-doc.mjs",
+		"doc:check": "node scripts/check-doc.mjs",
+		"doc:render": "node scripts/render-doc.mjs"
 	},
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
