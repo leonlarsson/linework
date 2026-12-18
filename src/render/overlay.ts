@@ -1,6 +1,7 @@
 import { curveOfEdge, type TCurve } from "#/doc/bezier";
-import { type IPosedShape, type IScene, sceneOf, stampsOf } from "#/doc/displayList";
+import { type IPosedShape, type IScene, localBoundsOf, sceneOf, stampsOf } from "#/doc/displayList";
 import { pathOfGroup } from "#/doc/groups";
+import { mirrorAxesOf } from "#/doc/operations";
 import { polygonsOfSurface } from "#/doc/topology";
 import { cornerHandlesOf } from "#/editor/cornerHandles";
 import { gizmoOf } from "#/editor/gizmo";
@@ -11,7 +12,7 @@ import { textBoxHandleOf } from "#/editor/textBoxHandle";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import type { IToolOverlay } from "#/editor/tools/types";
 import { withAlpha } from "#/lib/color";
-import { applyMatrix, multiply, TAU, type TVec } from "#/lib/math";
+import { applyMatrix, isEmptyBounds, multiply, TAU, type TVec } from "#/lib/math";
 
 import { canvasTokens } from "./tokens";
 
@@ -149,9 +150,32 @@ const drawArtboard = (ctx: TContext, state: TState) => {
 
 const drawOrigin = (ctx: TContext, state: TState, posed: IPosedShape) => {
 	const tokens = canvasTokens();
-	const [x, y] = toScreen(state.view, applyMatrix(posed.matrix, posed.shape.origin));
+	const { origin } = posed.shape;
+	const [x, y] = toScreen(state.view, applyMatrix(posed.matrix, origin));
 	ctx.strokeStyle = tokens.amber;
 	ctx.lineWidth = 1;
+	// The lines a mirror reflects across, dashed through the origin and a little past the shape.
+	const box = localBoundsOf(posed.shape);
+	const past = 24 / state.view.zoom;
+	ctx.setLineDash([5, 4]);
+	for (const axis of isEmptyBounds(box) ? [] : mirrorAxesOf(posed.shape.symmetry.kind)) {
+		const ends: TVec[] =
+			axis === 0
+				? [
+						[origin[0], Math.min(box.minY, origin[1]) - past],
+						[origin[0], Math.max(box.maxY, origin[1]) + past],
+					]
+				: [
+						[Math.min(box.minX, origin[0]) - past, origin[1]],
+						[Math.max(box.maxX, origin[0]) + past, origin[1]],
+					];
+		const [from, to] = ends.map((end) => toScreen(state.view, applyMatrix(posed.matrix, end)));
+		ctx.beginPath();
+		ctx.moveTo(from[0], from[1]);
+		ctx.lineTo(to[0], to[1]);
+		ctx.stroke();
+	}
+	ctx.setLineDash([]);
 	ctx.beginPath();
 	ctx.arc(x, y, 3.5, 0, TAU);
 	ctx.moveTo(x - 7, y);

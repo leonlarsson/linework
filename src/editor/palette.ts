@@ -1,7 +1,7 @@
 import { searchTextOf } from "#/doc/search";
 import { STARTERS } from "#/doc/starters";
 
-import { repeatSelectedKeys, reverseSelectedKeys, selectSame } from "./commands";
+import { applySymmetries, repeatSelectedKeys, reverseSelectedKeys, selectSame } from "./commands";
 import { pickFilesToImport } from "./importing";
 import { selectLinked, unlinkSelection } from "./links";
 import { startDoc } from "./persistence";
@@ -43,6 +43,7 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Reverse keyframes", group: "Animation", run: reverseSelectedKeys },
 	{ name: "Repeat keyframes to loop end", group: "Animation", run: repeatSelectedKeys },
 	{ name: "Select same fill", group: "Select", run: () => selectSame("fill") },
+	{ name: "Apply symmetry", group: "Arrange", run: applySymmetries },
 	{ name: "Select same stroke", group: "Select", run: () => selectSame("stroke") },
 	{ name: "Select same glow", group: "Select", run: () => selectSame("glow") },
 	{ name: "Select same effects", group: "Select", run: () => selectSame("effects") },

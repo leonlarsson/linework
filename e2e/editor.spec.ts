@@ -1580,3 +1580,56 @@ test("facets shade a shape by a light that can be keyframed", async ({ page }) =
 	await page.getByRole("switch", { name: "Facets" }).click();
 	expect(await read(page, (s) => s.doc.shapes[0].facets.enabled)).toBe(false);
 });
+
+test("a drawn half is mirrored across its flat side, its line can be dragged, and the mirror made real", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	// The left half of a hexagon, its flat side on the right.
+	await page.keyboard.press("p");
+	for (const spot of [
+		[256, 160],
+		[196, 220],
+		[196, 280],
+		[256, 340],
+		[256, 160],
+	] as [number, number][]) {
+		const at = await onCanvas(page, spot);
+		await page.mouse.click(at.x, at.y);
+	}
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("v");
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] }));
+	await openTab(page, "Effects");
+	await page.getByRole("heading", { name: "Symmetry" }).click();
+	await page.getByRole("combobox", { name: "Type" }).click();
+	await page.getByRole("option", { name: "Mirror horizontal" }).click();
+	// The mirror's line went to the flat side by itself, not through the middle of the half.
+	const originX = () => read(page, (s) => s.doc.shapes[0].origin[0] + s.doc.shapes[0].transform.x);
+	expect(await originX()).toBeCloseTo(256, 3);
+
+	// Dragged on the canvas, the line snaps onto the shape's own points.
+	const from = await onCanvas(page, [256, 250]);
+	const to = await onCanvas(page, [198, 222]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	expect(await originX()).toBeCloseTo(196, 3);
+	// The half itself stayed where it was drawn.
+	expect(
+		await read(page, (s) => s.doc.shapes[0].points[1].x + s.doc.shapes[0].transform.x),
+	).toBeCloseTo(196, 3);
+
+	await page.getByRole("button", { name: "Right", exact: true }).click();
+	expect(await originX()).toBeCloseTo(256, 3);
+	await page.getByRole("button", { name: "Apply symmetry" }).click();
+	const whole = await read(page, (s) => ({
+		points: s.doc.shapes[0].points.length,
+		edges: s.doc.shapes[0].edges.length,
+		kind: s.doc.shapes[0].symmetry.kind,
+	}));
+	// Six corners, the two on the line shared by both halves.
+	expect(whole).toEqual({ points: 6, edges: 7, kind: "none" });
+});

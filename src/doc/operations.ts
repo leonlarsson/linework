@@ -3,6 +3,7 @@ import {
 	applyMatrix,
 	applyToDirection,
 	centerOf,
+	distance,
 	isEmptyBounds,
 	scaleOf,
 	type TMatrix,
@@ -14,7 +15,7 @@ import { localBoundsOf, matrixOfShape } from "./displayList";
 import { facetShadesOf } from "./facets";
 import { newId } from "./ids";
 import { addEdge, addPoint, splitEdge } from "./network";
-import type { TFacets, TShape } from "./schema";
+import type { TEdge, TFacets, TShape } from "./schema";
 import { freshTopologyOf, indexShape, polygonsOfSurface } from "./topology";
 
 /**
@@ -57,6 +58,107 @@ export const centerOrigin = (shape: TShape) => {
 	if (!isEmptyBounds(box)) {
 		moveOrigin(shape, centerOf(box));
 	}
+};
+
+export type TMirrorSide = "start" | "center" | "end";
+
+/**
+ * Where the origin is across the shape's box, along x (`axis` 0) or y: on the edge the box
+ * starts at (left, top), in its middle, or on the edge it ends at; null when it's none of them.
+ */
+export const mirrorSideOf = (shape: TShape, axis: 0 | 1): TMirrorSide | null => {
+	const box = localBoundsOf(shape);
+	const [start, end] = axis === 0 ? [box.minX, box.maxX] : [box.minY, box.maxY];
+	const near = (value: number) => Math.abs(shape.origin[axis] - value) < 1e-6;
+	return near(start) ? "start" : near(end) ? "end" : near((start + end) / 2) ? "center" : null;
+};
+
+/** Puts the origin, which a mirror reflects across, on an edge of the shape's box or in its middle. */
+export const setMirrorSide = (shape: TShape, axis: 0 | 1, side: TMirrorSide) => {
+	const box = localBoundsOf(shape);
+	if (isEmptyBounds(box)) {
+		return;
+	}
+	const [start, end] = axis === 0 ? [box.minX, box.maxX] : [box.minY, box.maxY];
+	const to: TVec = [...shape.origin];
+	to[axis] = side === "start" ? start : side === "end" ? end : (start + end) / 2;
+	moveOrigin(shape, to);
+};
+
+/**
+ * The edge a half-drawn shape is most likely meant to be mirrored across: the one more of its
+ * points lie on (the flat side of a half), the far one when neither has more.
+ */
+export const likelyMirrorSide = (shape: TShape, axis: 0 | 1): TMirrorSide => {
+	const box = localBoundsOf(shape);
+	const [start, end] = axis === 0 ? [box.minX, box.maxX] : [box.minY, box.maxY];
+	const reach = Math.max((end - start) * 0.01, 1e-6);
+	const on = (value: number) =>
+		shape.points.filter((point) => Math.abs((axis === 0 ? point.x : point.y) - value) <= reach)
+			.length;
+	return on(start) > on(end) ? "start" : "end";
+};
+
+/** The axes a symmetry reflects across: x, y, both or neither. */
+export const mirrorAxesOf = (kind: TShape["symmetry"]["kind"]): (0 | 1)[] =>
+	kind === "mirrorX" ? [0] : kind === "mirrorY" ? [1] : kind === "mirrorBoth" ? [0, 1] : [];
+
+/**
+ * Makes a shape's symmetry real: every copy it draws becomes points and edges of the shape
+ * itself, joined where they meet (the points on a mirror's line are shared), and the symmetry
+ * is switched off. The shape looks the same and is one whole thing: its surfaces cross the
+ * line, and each can be filled or shaded by itself.
+ */
+export const applySymmetry = (shape: TShape, copies: TMatrix[]) => {
+	if (copies.length < 2) {
+		return;
+	}
+	const points = [...shape.points];
+	const edges = [...shape.edges];
+	const box = localBoundsOf(shape);
+	const reach = Math.max(box.maxX - box.minX, box.maxY - box.minY, 1) * 1e-4;
+	const edgeKey = (edge: TEdge) =>
+		`${[edge.a, edge.b].sort().join(">")}:${JSON.stringify(edge.a < edge.b ? [edge.handleA, edge.handleB] : [edge.handleB, edge.handleA])}`;
+	const known = new Set(edges.map(edgeKey));
+	for (const copy of copies.slice(1)) {
+		// A point that lands on one already there is that point: the two halves share it.
+		const idOf = new Map<string, string>();
+		for (const point of shape.points) {
+			const at = applyMatrix(copy, [point.x, point.y]);
+			const same = points.find((other) => distance([other.x, other.y], at) <= reach);
+			if (same) {
+				idOf.set(point.id, same.id);
+			} else {
+				const made = { ...point, id: newId(), x: at[0], y: at[1] };
+				points.push(made);
+				idOf.set(point.id, made.id);
+			}
+		}
+		for (const edge of shape.edges) {
+			const a = idOf.get(edge.a);
+			const b = idOf.get(edge.b);
+			if (!a || !b || a === b) {
+				continue;
+			}
+			const made: TEdge = {
+				...edge,
+				id: newId(),
+				a,
+				b,
+				handleA: edge.handleA && applyToDirection(copy, edge.handleA),
+				handleB: edge.handleB && applyToDirection(copy, edge.handleB),
+			};
+			// An edge along the line lands on itself: once is enough.
+			if (!known.has(edgeKey(made))) {
+				known.add(edgeKey(made));
+				edges.push(made);
+			}
+		}
+	}
+	shape.points = points;
+	shape.edges = edges;
+	shape.symmetry.kind = "none";
+	shape.linkId = null;
 };
 
 /** Works the shape's move, turn and resize into its points, leaving it looking the same with a plain transform. */

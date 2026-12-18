@@ -2,7 +2,7 @@ import { isOutlineProperty, pointProperty, surfaceProperty } from "#/doc/animata
 import { curveOfEdge, isStraightEdge, type TCurve } from "#/doc/bezier";
 import { combineShapes, type ICombined, type TBooleanKind } from "#/doc/boolean";
 import { bakeCorners, cornerRadiusOf } from "#/doc/corners";
-import { buildDisplayList, matrixOfShape, sceneOf } from "#/doc/displayList";
+import { buildDisplayList, matrixOfShape, sceneOf, symmetryMatrices } from "#/doc/displayList";
 import {
 	groupIdsUnder,
 	groupOf,
@@ -29,6 +29,7 @@ import {
 	weldPoints,
 } from "#/doc/network";
 import {
+	applySymmetry,
 	applyTransform,
 	centerOrigin,
 	copyOfShape,
@@ -593,6 +594,19 @@ export const turnSelection = (degrees: number) => {
 };
 
 export const centerOrigins = () => eachSelected(centerOrigin);
+
+/** Makes the symmetry of what's selected real points and edges (`applySymmetry()`). */
+export const applySymmetries = () =>
+	eachSelected((shape) => {
+		// Not text: its points are drawn from its words.
+		if (!shape.text && shape.symmetry.kind !== "none") {
+			applySymmetry(shape, symmetryMatrices(shape));
+		}
+	});
+
+/** Whether anything selected has a symmetry to make real. */
+export const hasSymmetryToApply = () =>
+	selectedShapes(editor()).some((shape) => !shape.text && shape.symmetry.kind !== "none");
 
 export const applyTransforms = () =>
 	eachSelected((shape) => {

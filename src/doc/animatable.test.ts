@@ -8,12 +8,20 @@ import {
 	SHAPE_PROPERTIES,
 	writeProperty,
 } from "./animatable";
-import { buildDisplayList } from "./displayList";
+import { buildDisplayList, symmetryMatrices } from "./displayList";
 import { newEffect } from "./effects";
-import { makeGroup, newDoc, rectShape } from "./makers";
+import { makeGroup, newDoc, polylineShape, rectShape } from "./makers";
+import {
+	applySymmetry,
+	centerOrigin,
+	likelyMirrorSide,
+	mirrorSideOf,
+	setMirrorSide,
+} from "./operations";
 import { poseGroup, poseShape } from "./pose";
 import { FollowSchema } from "./schema";
 import { createLitGemDoc } from "./starters/litGem";
+import { freshTopologyOf } from "./topology";
 
 describe("what can be keyframed", () => {
 	it("is every number, colour, position and paint the schema holds, by its path", () => {
@@ -143,5 +151,31 @@ describe("what can be keyframed", () => {
 		expect(new Set(start).size).toBeGreaterThan(10);
 		expect(colorsAt(2)).not.toEqual(start);
 		expect(colorsAt(4)).toEqual(start);
+	});
+
+	it("a half mirrored across its flat side becomes one whole shape when the symmetry is applied", () => {
+		// The left half of a hexagon: its flat side, x = 60, is the right edge of its box.
+		const half = polylineShape(
+			[
+				[60, 0],
+				[0, 40],
+				[0, 80],
+				[60, 120],
+			],
+			true,
+		);
+		centerOrigin(half);
+		expect(likelyMirrorSide(half, 0)).toBe("end");
+		setMirrorSide(half, 0, "end");
+		expect(half.origin[0]).toBe(60);
+		expect(mirrorSideOf(half, 0)).toBe("end");
+		half.symmetry.kind = "mirrorX";
+		applySymmetry(half, symmetryMatrices(half));
+		// Six corners, the two on the line shared; the line itself is one edge, not two.
+		expect(half.points).toHaveLength(6);
+		expect(half.edges).toHaveLength(7);
+		expect(half.symmetry.kind).toBe("none");
+		expect(freshTopologyOf(half).surfaces).toHaveLength(2);
+		expect(Math.max(...half.points.map((point) => point.x))).toBe(120);
 	});
 });

@@ -3,6 +3,7 @@ import { formatForDisplay } from "@tanstack/react-hotkeys";
 import { pathOfGroup } from "#/doc/groups";
 import {
 	align,
+	applySymmetries,
 	applyTransforms,
 	arrange,
 	centerOrigins,
@@ -26,6 +27,7 @@ import {
 	flipSelection,
 	groupSelection,
 	groupToEnter,
+	hasSymmetryToApply,
 	hideOthers,
 	invertSelection,
 	joinShapes,
@@ -472,6 +474,8 @@ const ObjectMenu = () => {
 			<MenuItem label="Center origin" disabled={none} onClick={centerOrigins} />
 
 			<MenuItem label="Apply transform" disabled={none} onClick={applyTransforms} />
+
+			<MenuItem label="Apply symmetry" disabled={!hasSymmetryToApply()} onClick={applySymmetries} />
 
 			<MenuItem label="Reset transform" disabled={none} onClick={resetTransforms} />
 

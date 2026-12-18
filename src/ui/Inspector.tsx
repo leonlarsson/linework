@@ -6,12 +6,21 @@ import { cornerRadiusOf } from "#/doc/corners";
 import { EASES } from "#/doc/easing";
 import { wholeGroupOf } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
-import { centerOrigin, moveOrigin } from "#/doc/operations";
+import {
+	centerOrigin,
+	likelyMirrorSide,
+	mirrorAxesOf,
+	mirrorSideOf,
+	moveOrigin,
+	setMirrorSide,
+	type TMirrorSide,
+} from "#/doc/operations";
 import { poseGroup, poseShape } from "#/doc/pose";
 import type { TBlend, TDoc, TEase, TFollow, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { changeAnimated, changeGroup, changeShapes } from "#/editor/change";
 import {
+	applySymmetries,
 	applyTransforms,
 	clearKeys,
 	connectSelection,
@@ -1214,10 +1223,46 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				]}
 				onChange={(kind) =>
 					changeShapes(shapeIds, (draft) => {
+						// A mirror across the shape's middle would lie on the shape itself: a half
+						// just drawn is mirrored across its flat side instead.
+						for (const axis of draft.symmetry.kind === "none" ? mirrorAxesOf(kind) : []) {
+							if (mirrorSideOf(draft, axis) === "center") {
+								setMirrorSide(draft, axis, likelyMirrorSide(draft, axis));
+							}
+						}
 						draft.symmetry.kind = kind;
 					})
 				}
 			/>
+
+			{mirrorAxesOf(symmetry.kind).map((axis) => (
+				<SegmentedField
+					key={axis}
+					label={
+						axis === 0 ? "Mirror line" : symmetry.kind === "mirrorY" ? "Mirror line" : "Second line"
+					}
+					hint="Where the shape is mirrored: across an edge of its box, so a drawn half gets its other half, or across its middle. It's the shape's origin, which can also be dragged on the canvas."
+					value={(mirrorSideOf(shown, axis) ?? "") as TMirrorSide}
+					options={
+						axis === 0
+							? [
+									{ value: "start", label: "Left" },
+									{ value: "center", label: "Middle" },
+									{ value: "end", label: "Right" },
+								]
+							: [
+									{ value: "start", label: "Top" },
+									{ value: "center", label: "Middle" },
+									{ value: "end", label: "Bottom" },
+								]
+					}
+					onChange={(side) =>
+						changeShapes(shapeIds, (draft) => {
+							setMirrorSide(draft, axis, side);
+						})
+					}
+				/>
+			))}
 
 			{symmetry.kind === "radial" && (
 				<>
@@ -1242,6 +1287,16 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 						}
 					/>
 				</>
+			)}
+
+			{symmetry.kind !== "none" && (
+				<Actions>
+					<Tooltip label="Makes the mirrored copies real points of this shape, joined where they meet, so each side can be edited and filled by itself.">
+						<Button size="sm" onClick={applySymmetries}>
+							Apply symmetry
+						</Button>
+					</Tooltip>
+				</Actions>
 			)}
 		</Section>
 	);

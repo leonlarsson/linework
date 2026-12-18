@@ -446,8 +446,11 @@ const LookChapter = () => (
 				</li>
 
 				<li>
-					<b>Symmetry</b> mirrors the shape, or repeats it around its origin. Move the origin to
-					move the mirror axis.
+					<b>Symmetry</b> (Effects tab) mirrors the shape, or repeats it around its origin, so you
+					draw one half and the other follows every edit. The dashed line is where it's mirrored:
+					Mirror line puts it on an edge of the shape or in its middle, and its origin mark can be
+					dragged on the canvas, where it snaps onto the shape's points. Apply symmetry (also in the
+					Object menu) makes the copies real points of the shape, joined where they meet.
 				</li>
 
 				<li>

@@ -9,6 +9,7 @@ import {
 	tracksForCopiedGroups,
 	unitOf,
 } from "#/doc/groups";
+import { moveOrigin } from "#/doc/operations";
 import type { TShape } from "#/doc/schema";
 import {
 	applyMatrix,
@@ -78,7 +79,9 @@ type TDrag =
 	| { kind: "turn"; center: TVec; fromAngle: number; starts: Map<string, IStart>; key: string }
 	| { kind: "box"; from: TVec; isAdding: boolean; before: string[]; hasMoved: boolean }
 	/** The bar beside a text: its box's width. `grabOffset` is how far off the edge it was taken. */
-	| { kind: "textBox"; shapeId: string; grabOffset: number };
+	| { kind: "textBox"; shapeId: string; grabOffset: number }
+	/** The origin of the one selected shape: what it turns around, and what a mirror reflects across. */
+	| { kind: "origin"; shapeId: string; key: string };
 
 let drag: TDrag | null = null;
 let gestureCount = 0;
@@ -186,6 +189,25 @@ const textBoxAt = (pointer: IPointer) => {
 	return handle && distance(handle.at, pointer.doc) <= (8 * reachScale()) / state.view.zoom
 		? handle
 		: null;
+};
+
+/**
+ * The one selected shape, with a symmetry, whose origin mark is under the pointer. A handle of
+ * the box lying on the same spot is taken first, so this is asked after.
+ */
+const originAt = (pointer: IPointer) => {
+	const state = editor();
+	if (state.selection.shapeIds.length !== 1) {
+		return null;
+	}
+	const posed = sceneNow().byId.get(state.selection.shapeIds[0]);
+	// Only where it's what a symmetry works around: elsewhere it lies in the middle of the
+	// shape, which is where a shape is taken to be moved.
+	if (!posed || posed.base.isLocked || posed.base.text || posed.shape.symmetry.kind === "none") {
+		return null;
+	}
+	const at = applyMatrix(posed.matrix, posed.shape.origin);
+	return distance(at, pointer.doc) <= (8 * reachScale()) / state.view.zoom ? posed : null;
 };
 
 /** The gizmo handle under the pointer, or "turn" for the one that turns. */
@@ -346,6 +368,13 @@ const onDown = (pointer: IPointer) => {
 			starts: startsOf(state.selection.shapeIds),
 			key,
 		};
+		return;
+	}
+
+	const origin = originAt(pointer);
+	if (origin) {
+		state.endCoalescing();
+		drag = { kind: "origin", shapeId: origin.base.id, key };
 		return;
 	}
 
@@ -513,12 +542,14 @@ const hover = (pointer: IPointer) => {
 	const handle = textBox ? null : handleAt(pointer);
 	const cursor = textBox
 		? "ew-resize"
-		: handle === "turn"
-			? "grab"
-			: handle
-				? HANDLE_CURSORS[handle]
-				: null;
-	const hit = handle || textBox ? null : (pickableAt(pointer.doc)[0] ?? null);
+		: !handle && originAt(pointer)
+			? "crosshair"
+			: handle === "turn"
+				? "grab"
+				: handle
+					? HANDLE_CURSORS[handle]
+					: null;
+	const hit = handle || textBox || originAt(pointer) ? null : (pickableAt(pointer.doc)[0] ?? null);
 	const movesSelection = !handle && !textBox && !hit && isInSelectionBox(pointer);
 	// Over the bar beside a text, the status bar says what it does.
 	const state = editor();
@@ -543,6 +574,34 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 		return;
 	}
 	switch (drag.kind) {
+		case "origin": {
+			const { shapeId, key: coalesce } = drag;
+			const posed = sceneNow().byId.get(shapeId);
+			if (!posed) {
+				return;
+			}
+			// Onto one of the shape's own points when close, so a mirror's line lies exactly on an edge.
+			const reach = (8 * reachScale()) / state.view.zoom;
+			const near = posed.shape.points
+				.map((point): TVec => [point.x, point.y])
+				.map((point) => ({ point, far: distance(applyMatrix(posed.matrix, point), pointer.doc) }))
+				.filter((one) => one.far <= reach)
+				.sort((a, b) => a.far - b.far)[0];
+			const to = near && !pointer.mod ? near.point : applyMatrix(posed.inverse, pointer.doc);
+			state.commit(
+				(doc) => {
+					const shape = doc.shapes.find((candidate) => candidate.id === shapeId);
+					if (shape) {
+						moveOrigin(shape, to);
+					}
+				},
+				{ coalesce },
+			);
+			state.setStatus(
+				near && !pointer.mod ? "Origin on a point" : "Origin · Ctrl: don't snap to points",
+			);
+			return;
+		}
 		case "textBox": {
 			const boxWidth = boxWidthAt(state, pointer.doc, drag.grabOffset);
 			const text = shapeById(state.doc, drag.shapeId)?.text;
