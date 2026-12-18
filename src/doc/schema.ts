@@ -155,6 +155,16 @@ export const FacetsSchema = z.object({
 	contrast: z.number().min(0).max(1).default(0.4),
 	/** How much each surface strays from its neighbours. */
 	variation: z.number().min(0).max(1).default(0.45),
+	/**
+	 * The shape that is the light, or null for light from `lightAngle`, the same all over. With
+	 * one, a surface is lighter the nearer it is to the middle of that shape, wherever it is at
+	 * the moment: so the light is moved, keyframed or sent along a line like any shape.
+	 */
+	lightId: z.string().nullable().default(null),
+	/** How far a light that is a shape reaches, on the page: a surface that far away is the darkest. */
+	lightReach: z.number().min(1).max(10000).default(300),
+	/** Narrows what's lit: 0 grades evenly from the lightest surface to the darkest, 1 leaves a small bright patch. */
+	focus: z.number().min(0).max(1).default(0),
 });
 export type TFacets = z.output<typeof FacetsSchema>;
 

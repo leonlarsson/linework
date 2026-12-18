@@ -1567,15 +1567,30 @@ test("any number or color of a shape takes keyframes: a dash length, an effect's
 	expect(await read(page, (s) => s.doc.shapes[0].stroke.dashLength)).toBe(0);
 });
 
-test("facets shade a shape by a light that can be keyframed", async ({ page }) => {
+test("facets shade a shape from a light that is another shape, or from an angle", async ({
+	page,
+}) => {
 	await openEditor(page, "/template/lit-gem");
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] }));
 	await openTab(page, "Style");
-	// The light's angle has keyframes, and the panel shows it as it is at the playhead.
-	await expect(page.getByRole("button", { name: "Remove light angle keyframe" })).toBeVisible();
-	await act(page, (s) => s.setTime(1));
-	await expect(page.getByRole("button", { name: "Add light angle keyframe" })).toBeVisible();
-	await expect(page.getByRole("textbox", { name: "Light angle" })).toHaveValue("90");
+	// The lamp is the gem's light: it says so, with how far it reaches.
+	await expect(page.getByRole("combobox", { name: "Light" })).toContainText("Lamp");
+	await page.getByRole("button", { name: "Animate light reach", exact: true }).click();
+	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.property))).toContain(
+		"facets.lightReach",
+	);
+	// Without a light shape it's lit from an angle, which takes keyframes too.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].facets.lightId = null;
+		}),
+	);
+	await expect(
+		page.getByRole("button", { name: "Animate light angle", exact: true }),
+	).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Animate light focus", exact: true }),
+	).toBeVisible();
 	// Switched off, the gem is its one color again.
 	await page.getByRole("switch", { name: "Facets" }).click();
 	expect(await read(page, (s) => s.doc.shapes[0].facets.enabled)).toBe(false);

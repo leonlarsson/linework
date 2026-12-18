@@ -47,7 +47,7 @@ export const STARTERS: IStarter[] = [
 		id: "lit-gem",
 		name: "Lit Gem",
 		description:
-			"One gem in one color, shaded by a light that goes round it: facets with a keyframed light angle.",
+			"One gem in one color, lit by a lamp that goes round it: drag the lamp and the facets follow.",
 		create: createLitGemDoc,
 	},
 	{

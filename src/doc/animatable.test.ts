@@ -147,10 +147,12 @@ describe("what can be keyframed", () => {
 				)
 				.filter(Boolean);
 		const start = colorsAt(0);
-		// One colour in the document, many on the page, and others once the light has moved.
+		// One colour in the document, many on the page, and others once the lamp has moved:
+		// the lamp is the gem's light, and nothing of the gem itself is keyframed.
 		expect(new Set(start).size).toBeGreaterThan(10);
 		expect(colorsAt(2)).not.toEqual(start);
 		expect(colorsAt(4)).toEqual(start);
+		expect(doc.animation.tracks.map((track) => track.shapeId)).toEqual([doc.shapes[1].id]);
 	});
 
 	it("a half mirrored across its flat side becomes one whole shape when the symmetry is applied", () => {

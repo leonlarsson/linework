@@ -4,6 +4,7 @@ import {
 	applyMatrix,
 	around,
 	boundsOf,
+	centerOf,
 	degToRad,
 	EMPTY_BOUNDS,
 	type IBounds,
@@ -32,7 +33,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
-import { facetShadesOf } from "./facets";
+import { facetShadesOf, type IFacetLightSpot } from "./facets";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, membersOf, pathOfGroup } from "./groups";
 import {
@@ -152,6 +153,8 @@ export interface IPosedShape {
 	masks: IPosedShape[];
 	/** The groups it's in that fade or blend as one, the outermost first. */
 	layers: IDrawLayer[];
+	/** Where the light of its facets is, when that's another shape: in its own space, with how far it reaches there. */
+	facetLight?: IFacetLightSpot;
 }
 
 export interface IScene {
@@ -242,6 +245,18 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
 	const trails = poseFollowers(doc, time, shapes, byId);
 	poseTextsOnLines(shapes, byId);
+	for (const posed of shapes) {
+		// A light that is a shape is where the middle of that shape is now.
+		const { enabled, lightId, lightReach } = posed.shape.facets;
+		const light = enabled && lightId !== null ? byId.get(lightId) : undefined;
+		const box = light && light !== posed ? localBoundsOf(light.shape) : EMPTY_BOUNDS;
+		if (light && !isEmptyBounds(box)) {
+			posed.facetLight = {
+				at: applyMatrix(posed.inverse, applyMatrix(light.matrix, centerOf(box))),
+				reach: lightReach / Math.max(scaleOf(posed.matrix), 1e-6),
+			};
+		}
+	}
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
 			const masks = masksOf(doc, posed.base).flatMap((mask) => byId.get(mask.id) ?? []);
@@ -970,7 +985,7 @@ export const paintBoxOf = (
  * show), surfaces, lines and dots wholly outside it are left out before they're built.
  */
 const itemsOfShape = (
-	{ shape, topology, index }: IPosedShape,
+	{ shape, topology, index, facetLight }: IPosedShape,
 	reach: IBounds | null = null,
 ): IDrawItem[] => {
 	const items: IDrawItem[] = [];
@@ -1071,7 +1086,7 @@ const itemsOfShape = (
 	// surface with a fill of its own keeps it.
 	const facetShades =
 		shape.facets.enabled && shape.fill?.kind === "solid"
-			? facetShadesOf(topology.surfaces, index, shapeBox, shape.facets)
+			? facetShadesOf(topology.surfaces, index, shapeBox, shape.facets, facetLight)
 			: null;
 	for (const surface of topology.surfaces) {
 		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.

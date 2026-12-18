@@ -2,14 +2,14 @@ import { TAU, type TVec } from "#/lib/math";
 
 import { newId } from "../ids";
 import { ellipseShape, makeEdge, makePoint, newDoc, newShape } from "../makers";
-import type { TDoc, TTrack } from "../schema";
+import { FacetsSchema, type TDoc, type TTrack } from "../schema";
 
 const LOOP_SECONDS = 4;
 
 /**
- * Facets, shown as plainly as they can be: a gem seen from above, one colour, shaded by a
- * light whose angle is keyframed once round, and a lamp that goes round with it to show
- * where that light is.
+ * Facets, shown as plainly as they can be: a gem seen from above, in one colour, lit by a
+ * lamp that is its light and goes once round it. Nothing of the gem is keyframed: move the
+ * lamp anywhere and the gem is shaded from there.
  */
 export const createLitGemDoc = (): TDoc => {
 	const middle: TVec = [256, 256];
@@ -44,7 +44,6 @@ export const createLitGemDoc = (): TDoc => {
 		edges,
 		origin: middle,
 		fill: { kind: "solid", color: "#3d7dff" },
-		facets: { enabled: true, lightAngle: 0, contrast: 0.6, variation: 0.25 },
 		stroke: {
 			enabled: true,
 			paint: { kind: "solid", color: "#0b1530" },
@@ -69,16 +68,25 @@ export const createLitGemDoc = (): TDoc => {
 		glow: { enabled: true, color: "#ffc93d", radius: 22, strength: 1.6 },
 	});
 
-	// One turn of each in the loop, at one speed: the light's angle and the lamp's place agree.
-	const onceRound = (shapeId: string, property: string): TTrack => ({
+	// The lamp is the gem's light: the facets nearest it are the lightest, wherever it goes.
+	gem.facets = FacetsSchema.parse({
+		enabled: true,
+		lightId: lamp.id,
+		lightReach: 400,
+		contrast: 0.75,
+		variation: 0.2,
+	});
+
+	// The one thing that moves: the lamp, once round the gem in the loop.
+	const onceRound: TTrack = {
 		id: newId(),
-		shapeId,
-		property,
+		shapeId: lamp.id,
+		property: "transform.rotation",
 		keys: [
 			{ id: newId(), time: 0, value: 0, ease: "linear" },
 			{ id: newId(), time: LOOP_SECONDS, value: 360, ease: "linear" },
 		],
-	});
+	};
 
 	return newDoc({
 		name: "Lit Gem",
@@ -96,7 +104,7 @@ export const createLitGemDoc = (): TDoc => {
 		animation: {
 			duration: LOOP_SECONDS,
 			framesPerSecond: 24,
-			tracks: [onceRound(gem.id, "facets.lightAngle"), onceRound(lamp.id, "transform.rotation")],
+			tracks: [onceRound],
 		},
 		palette: ["#3d7dff", "#ffe9a8", "#ffc93d", "#0b1530", "#07080b"],
 	});

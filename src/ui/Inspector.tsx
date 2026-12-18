@@ -74,7 +74,7 @@ import {
 } from "#/editor/text";
 import { setOverlay } from "#/editor/toolOverlay";
 import { pointsOfSelection } from "#/editor/tools/edit";
-import { pickLine } from "#/editor/tools/select";
+import { pickLine, pickShape } from "#/editor/tools/select";
 import { editShape } from "#/editor/tools/shared";
 import { pickLineForText } from "#/editor/tools/text";
 
@@ -1303,8 +1303,21 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 };
 
 /** Surfaces shaded as the faces of one lit solid, anew whenever the shape is drawn. */
-const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
+const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 	const { facets } = shown;
+	const light = doc.shapes.find((shape) => shape.id === facets.lightId);
+	const setLight = (lightId: string | null) =>
+		changeShapes(shapeIds, (draft) => {
+			draft.facets.lightId = lightId;
+		});
+	// Any other shape can be the light, the top of the layer list first.
+	const lights = [
+		{ value: "", label: "None" },
+		...doc.shapes
+			.filter((shape) => !shapeIds.includes(shape.id))
+			.map((shape) => ({ value: shape.id, label: shape.name }))
+			.reverse(),
+	];
 	const surfaceCount = topologyOf(shown).surfaces.length;
 	const ownFills = Object.values(shown.surfaces).filter((paint) => paint !== null).length;
 	return (
@@ -1326,16 +1339,67 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				<Hint tone="warning">Facets shade a plain color. Set the fill to a color first.</Hint>
 			) : null}
 
+			<PickField
+				label="Light"
+				hint="A shape that is the light: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path. None lights the shape from an angle instead."
+				value={light ? light.id : null}
+				placeholder={facets.lightId ? "Shape deleted" : "None"}
+				options={lights}
+				onChange={(id) => setLight(id === "" ? null : id)}
+				onHighlight={(id) => setOverlay({ pointedIds: id ? [id] : [] })}
+				action={
+					<IconButton
+						size="sm"
+						icon="target"
+						label="Pick on canvas"
+						about="Then click the shape that is the light."
+						onClick={() =>
+							pickShape(
+								"Click the shape that is the light · Esc: cancel",
+								(id) => shapeIds.includes(id) || !doc.shapes.some((shape) => shape.id === id),
+								setLight,
+							)
+						}
+					/>
+				}
+			/>
+
+			{light ? (
+				<NumberField
+					label="Reach"
+					hint="How far the light reaches: a surface that far from it is the darkest."
+					value={Math.round(facets.lightReach)}
+					min={1}
+					max={10000}
+					step={10}
+					suffix="px"
+					action={<KeyButton shapeIds={shapeIds} property="facets.lightReach" name="light reach" />}
+					onChange={(reach) => changeAnimated(shapeIds, "facets.lightReach", reach)}
+				/>
+			) : (
+				<SliderField
+					label="Light angle"
+					hint="Where the light comes from: surfaces on that side of the shape are lighter, those on the far side darker."
+					value={Math.round(facets.lightAngle)}
+					min={-180}
+					max={180}
+					step={1}
+					suffix="°"
+					action={<KeyButton shapeIds={shapeIds} property="facets.lightAngle" name="light angle" />}
+					onChange={(angle) => changeAnimated(shapeIds, "facets.lightAngle", angle)}
+				/>
+			)}
+
 			<SliderField
-				label="Light angle"
-				hint="Where the light comes from: surfaces on that side of the shape are lighter, those on the far side darker."
-				value={Math.round(facets.lightAngle)}
-				min={-180}
-				max={180}
+				label="Focus"
+				hint="Narrows what's lit: at 0 the shape grades evenly from light to dark, higher leaves a smaller bright patch and the rest dark."
+				value={Math.round(facets.focus * 100)}
+				min={0}
+				max={100}
 				step={1}
-				suffix="°"
-				action={<KeyButton shapeIds={shapeIds} property="facets.lightAngle" name="light angle" />}
-				onChange={(angle) => changeAnimated(shapeIds, "facets.lightAngle", angle)}
+				suffix="%"
+				action={<KeyButton shapeIds={shapeIds} property="facets.focus" name="light focus" />}
+				onChange={(value) => changeAnimated(shapeIds, "facets.focus", value / 100)}
 			/>
 
 			<SliderField

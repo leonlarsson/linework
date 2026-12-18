@@ -112,6 +112,14 @@ const checkShape = (doc: TDoc, shape: TShape, usedIds: Set<string>, warnings: st
 	if (shape.stroke.dashLength === 0 && shape.effects.some((effect) => effect.kind === "flow")) {
 		say('the "flow" effect moves dashes, and its stroke has none (dashLength is 0).');
 	}
+	if (
+		shape.facets.lightId !== null &&
+		!doc.shapes.some((other) => other.id === shape.facets.lightId && other.id !== shape.id)
+	) {
+		say(
+			`its facets' light is "${shape.facets.lightId}", which is no other shape here; it's lit from lightAngle instead.`,
+		);
+	}
 	if (shape.facets.enabled && shape.fill?.kind !== "solid") {
 		say(
 			'its facets shade a plain color, and its fill isn\'t one (fill must be { "kind": "solid" }).',
