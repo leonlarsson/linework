@@ -1,3 +1,5 @@
+import { type CSSProperties, useEffect, useRef, useState } from "react";
+
 import { mainColorOf } from "#/doc/paint";
 import { type TToolId, useEditor } from "#/editor/store";
 import { TOOL_RAIL, toolOf } from "#/editor/tools";
@@ -58,13 +60,41 @@ const BrushColors = () => {
 	);
 };
 
+/** A tool's button and the gap under it, in a narrow window's rail (matches the stylesheet). */
+const SLOT_HEIGHT = 32;
+
+/** The tools and the brush's colors: what a narrow window's rail lays out in columns. */
+const SLOT_COUNT = TOOL_RAIL.filter(Boolean).length + 1;
+
 /** The tools, down the left edge. */
 export const ToolRail = () => {
 	const tool = useEditor((s) => s.tool);
 	const setTool = useEditor((s) => s.setTool);
+	const rail = useRef<HTMLElement>(null);
+	// How many of them fit in one column: a narrow window's rail takes another column when it's
+	// too short for all (a panel is open under the canvas), instead of hiding the lower tools.
+	const [rowCount, setRowCount] = useState(SLOT_COUNT);
+	useEffect(() => {
+		const element = rail.current;
+		if (!element) {
+			return;
+		}
+		const observer = new ResizeObserver(() => {
+			const fits = Math.max(Math.floor((element.clientHeight - 10) / SLOT_HEIGHT), 1);
+			// Columns as even as they can be: 18 in 10 rows is two columns of 9.
+			setRowCount(Math.ceil(SLOT_COUNT / Math.ceil(SLOT_COUNT / fits)));
+		});
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, []);
 	let dividerCount = 0;
 	return (
-		<nav className={styles.rail} aria-label="Tools">
+		<nav
+			ref={rail}
+			className={styles.rail}
+			aria-label="Tools"
+			style={{ "--rail-rows": rowCount } as CSSProperties}
+		>
 			{TOOL_RAIL.map((entry) => {
 				if (!entry) {
 					dividerCount += 1;

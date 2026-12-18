@@ -123,3 +123,44 @@ test("on a phone the canvas takes the window and the panels share a sheet", asyn
 	// Nothing runs past the window's edge.
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("on a phone nothing in the bars is off screen", async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await openEditor(page);
+	const isOnScreen = async (locator: ReturnType<typeof page.locator>) => {
+		const box = await locator.boundingBox();
+		return (
+			box !== null &&
+			box.x >= 0 &&
+			box.y >= 0 &&
+			box.x + box.width <= 390 &&
+			box.y + box.height <= 844
+		);
+	};
+	// The menus are one button, each a submenu of it.
+	await page.getByRole("button", { name: "Menu", exact: true }).click();
+	for (const name of ["File", "Edit", "Select", "Object", "Points", "View", "Animation", "Help"]) {
+		expect(await isOnScreen(page.getByRole("menuitem", { name, exact: true }))).toBe(true);
+	}
+	await page.getByRole("menuitem", { name: "Select", exact: true }).click();
+	await page.getByRole("menuitem", { name: /^Select all\s*Ctrl/ }).click();
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBeGreaterThan(0);
+	// The options bar wraps: its last setting and the snapping buttons are in reach.
+	expect(
+		await isOnScreen(page.getByRole("button", { name: "Edit points", exact: true }).last()),
+	).toBe(true);
+	expect(await isOnScreen(page.getByRole("button", { name: "Snap to grid" }))).toBe(true);
+	// With a panel open the rail is short: every tool is still there, in more columns.
+	await page.getByRole("button", { name: "Timeline", exact: true }).click();
+	const tools = page.getByRole("navigation", { name: "Tools" }).getByRole("button");
+	const count = await tools.count();
+	expect(count).toBeGreaterThan(15);
+	for (let i = 0; i < count; i++) {
+		expect(await isOnScreen(tools.nth(i))).toBe(true);
+	}
+	// And the timeline's whole bar, its search included.
+	expect(await isOnScreen(page.getByRole("textbox", { name: "Search tracks" }))).toBe(true);
+	expect(await isOnScreen(page.getByRole("textbox", { name: "FPS" }))).toBe(true);
+	// The canvas keeps most of the width.
+	expect((await page.locator("canvas").first().boundingBox())?.width).toBeGreaterThan(250);
+});

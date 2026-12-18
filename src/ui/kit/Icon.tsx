@@ -58,6 +58,7 @@ import {
 	type LucideIcon,
 	Magnet,
 	Maximize2,
+	Menu,
 	Merge,
 	Minus,
 	MousePointer,
@@ -170,6 +171,7 @@ const ICONS = {
 	check: Check,
 	close: X,
 	more: Ellipsis,
+	menu: Menu,
 	reset: RefreshCcw,
 	grip: GripVertical,
 	// Files.

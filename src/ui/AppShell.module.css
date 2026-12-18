@@ -243,7 +243,6 @@
 
 @media (max-width: 900px) {
 	.wordmark,
-	.docName,
 	.rule {
 		display: none;
 	}
@@ -252,11 +251,20 @@
 		margin-right: 0;
 	}
 
-	.menus {
+	/* The tool rail is as wide as its columns of tools, and exactly as tall as the canvas. */
+	.main,
+	.shell[data-no-side] .main {
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+	}
+
+	/* The name sits in the row, after the menu, and gives way first. */
+	.docName {
+		position: static;
 		flex: 1;
-		overflow-x: auto;
-		scrollbar-width: none;
-		/* Fades out at the right, where more menus scroll in. */
-		mask-image: linear-gradient(to right, var(--bg) calc(100% - 20px), transparent);
+		min-width: 0;
+		max-width: none;
+		translate: none;
+		text-align: left;
 	}
 }

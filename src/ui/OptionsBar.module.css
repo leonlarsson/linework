@@ -64,15 +64,27 @@
 	font-weight: 400;
 }
 
-/* A narrow window: the settings scroll sideways instead of being cut off. */
+/* A narrow window: the settings take as many rows as they need, so none is out of reach. */
 @media (max-width: 900px) {
 	.bar {
-		overflow-x: auto;
-		scrollbar-width: none;
+		flex-wrap: wrap;
+		row-gap: 2px;
+		height: auto;
+		min-height: 36px;
+		padding-block: 4px;
 	}
 
+	/* The settings flow with the snapping buttons, so a short row of them shares its row. */
 	.settings {
-		flex: none;
-		overflow: visible;
+		display: contents;
+	}
+
+	/* The tool in hand is the one lit in the rail. */
+	.tool {
+		display: none;
+	}
+
+	.snapping {
+		margin-left: auto;
 	}
 }

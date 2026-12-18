@@ -63,3 +63,32 @@
 	content: "";
 	pointer-events: none;
 }
+
+/*
+ * A narrow window: when the rail is too short for one column (a panel is open under the canvas),
+ * the tools take a second one instead of scrolling out of sight.
+ */
+@media (max-width: 900px) {
+	.rail {
+		display: grid;
+		grid-template-rows: repeat(var(--rail-rows), 30px);
+		grid-auto-flow: column;
+		grid-auto-columns: 36px;
+		align-content: start;
+		justify-items: center;
+		gap: 2px;
+		width: auto;
+		min-width: var(--tool-rail-width);
+		padding: 6px 2px;
+		overflow: hidden;
+	}
+
+	.divider,
+	.spacer {
+		display: none;
+	}
+
+	.brush {
+		margin: 1px 0;
+	}
+}

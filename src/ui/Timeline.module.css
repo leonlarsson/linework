@@ -386,8 +386,17 @@
 		--labels-width: 112px;
 	}
 
+	/* Everything in the bar stays in reach: it takes a second row instead of running off. */
 	.transport {
-		overflow-x: auto;
-		scrollbar-width: none;
+		flex-wrap: wrap;
+		row-gap: 2px;
+		height: auto;
+		min-height: 32px;
+		padding-block: 3px;
+	}
+
+	.search {
+		flex: 1;
+		min-width: 120px;
 	}
 }
