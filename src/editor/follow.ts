@@ -18,9 +18,13 @@ import { sceneNow } from "./tools/shared";
  */
 
 /** What the selection is as a rider: the one group it's the whole of, or its shapes. */
-export const ridersOf = (state: Pick<ReturnType<typeof editor>, "doc" | "selection">) => {
+export const ridersOf = (
+	state: Pick<ReturnType<typeof editor>, "doc" | "selection" | "enteredGroupId">,
+) => {
 	const shapes = selectedShapes(state);
-	const group = wholeGroupOf(state.doc, shapes);
+	// Stepped into a group with everything in it selected, it's the shapes that are meant.
+	const whole = wholeGroupOf(state.doc, shapes);
+	const group = whole && whole.id !== state.enteredGroupId ? whole : undefined;
 	return { group: group ?? null, shapes: group ? [] : shapes };
 };
 

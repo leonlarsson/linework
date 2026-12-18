@@ -84,11 +84,12 @@ export const selectAll = () => {
 		});
 		return;
 	}
+	// Stepped into a group, everything is everything in it.
+	const inside = enteredGroupOf(state);
+	const shapes = inside === null ? state.doc.shapes : membersOf(state.doc, inside);
 	state.select({
 		...NO_SELECTION,
-		shapeIds: state.doc.shapes
-			.filter((shape) => !shape.isHidden && !shape.isLocked)
-			.map((shape) => shape.id),
+		shapeIds: shapes.filter((shape) => !shape.isHidden && !shape.isLocked).map((shape) => shape.id),
 	});
 };
 
@@ -1479,6 +1480,12 @@ export const enterGroup = (groupId: string) => {
 	if (state.tool === "edit") {
 		state.setTool("select");
 	}
+};
+
+/** Steps into a group with every shape in it selected, to change them together. */
+export const selectInside = (groupId: string) => {
+	enterGroup(groupId);
+	selectAll();
 };
 
 /** Whether the selection could become a group, and whether any of it is in one. */

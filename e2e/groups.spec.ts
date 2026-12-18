@@ -423,11 +423,6 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("Control+g");
 	// The whole group is selected: the inspector is about the group.
-	const scope = page.locator("aside").getByRole("group", { name: "Settings of" });
-	await expect(scope.getByRole("button", { name: "Group" })).toHaveAttribute(
-		"aria-pressed",
-		"true",
-	);
 	await openTab(page, "Style");
 	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();
 	await opacity.fill("40");
@@ -447,11 +442,18 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 		await read(page, (s) => s.doc.shapes.slice(-2).map((shape) => shape.effects.length)),
 	).toEqual([0, 0]);
 
-	// The other side of the switch is the shapes in it: their own effects, none yet, and a symmetry.
-	await expect(page.locator("aside").getByText("Symmetry", { exact: true })).toBeHidden();
-	await scope.getByRole("button", { name: "2 shapes" }).click();
-	await expect(page.locator("aside").getByText("Symmetry", { exact: true })).toBeVisible();
-	await expect(page.locator("aside").getByRole("tab", { name: "Motion" })).toBeDisabled();
+	// A group's panel is the group's alone; its button steps in with every shape in it selected.
+	const panel = page.locator("aside");
+	await expect(panel.getByText("Symmetry", { exact: true })).toBeHidden();
+	await openTab(page, "Style");
+	await expect(panel.getByRole("switch", { name: "Stroke" })).toHaveCount(0);
+	await panel.getByRole("button", { name: "Select shapes inside" }).click();
+	expect(await read(page, (s) => [s.selection.shapeIds.length, s.enteredGroupId !== null])).toEqual(
+		[2, true],
+	);
+	await expect(panel.getByRole("switch", { name: "Stroke" })).toBeVisible();
+	await expect(panel.getByText(`In ${group.name}`)).toBeVisible();
+	await openTab(page, "Effects");
 	const counts = () =>
 		read(page, (s) =>
 			s.doc.shapes.filter((shape) => shape.groupId !== null).map((shape) => shape.effects.length),
@@ -461,10 +463,12 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await page.getByRole("menuitem", { name: /Pulse/ }).click();
 	expect(await counts()).toEqual(before.map((count) => count + 1));
 	expect((await read(page, (s) => s.doc.groups))[0].effects).toHaveLength(1);
-
-	// One shape of it selected: the switch is gone.
-	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes.at(-1)?.id ?? ""] }));
-	await expect(scope).toHaveCount(0);
+	// Select all, stepped in, is everything in the group and nothing else.
+	await page.locator("canvas").first().hover();
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.selection.shapeIds[0]] }));
+	await page.keyboard.press("Control+a");
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(2);
+	expect(await read(page, (s) => s.doc.shapes.length)).toBeGreaterThan(2);
 });
 
 test("outline view, solo, hiding and locking by key, and selecting what shapes share", async ({

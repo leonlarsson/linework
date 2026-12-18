@@ -33,6 +33,7 @@ import {
 	renameShape,
 	resetTransforms,
 	selectAllSurfaces,
+	selectInside,
 	shadeSelectionAsFacets,
 	smoothSelection,
 	subdivideSelection,
@@ -93,7 +94,6 @@ import {
 	PickField,
 	SearchField,
 	Section,
-	Segmented,
 	SegmentedField,
 	SelectField,
 	SliderField,
@@ -488,7 +488,8 @@ const FollowSection = () => {
 	const setDialog = useEditor((s) => s.setDialog);
 	const doc = useEditor((s) => s.doc);
 	const selection = useEditor((s) => s.selection);
-	const riders = ridersOf({ doc, selection });
+	const enteredGroupId = useEditor((s) => s.enteredGroupId);
+	const riders = ridersOf({ doc, selection, enteredGroupId });
 	const follow = followOfRiders(riders);
 	const line = follow ? doc.shapes.find((shape) => shape.id === follow.lineId) : undefined;
 	const pick = () => pickLine(FOLLOW_STATUS, canBeFollowed, (lineId) => void followLine(lineId));
@@ -625,7 +626,8 @@ const FollowSection = () => {
 const TrailSectionOfSelection = () => {
 	const doc = useEditor((s) => s.doc);
 	const selection = useEditor((s) => s.selection);
-	const follow = followOfRiders(ridersOf({ doc, selection }));
+	const enteredGroupId = useEditor((s) => s.enteredGroupId);
+	const follow = followOfRiders(ridersOf({ doc, selection, enteredGroupId }));
 	return follow ? <TrailSection follow={follow} /> : null;
 };
 
@@ -895,6 +897,23 @@ const GroupLookSection = ({ group }: { group: TGroup }) => {
 		</Section>
 	);
 };
+
+/**
+ * What's in a group, and the way to its shapes' own settings: the panel shows a group's settings
+ * alone, so this steps into it with every shape selected, to style them together.
+ */
+const ContentsSection = ({ group, count }: { group: TGroup; count: number }) => (
+	<Section title="Contents" id="group-contents">
+		<Field
+			label={`${count} ${count === 1 ? "shape" : "shapes"}`}
+			hint="A group's own settings are shown here. To change the stroke, fill or effects of the shapes inside, select them: this button, a double click on the group, or their rows in the layers."
+		>
+			<Button size="sm" onClick={() => selectInside(group.id)}>
+				Select shapes inside
+			</Button>
+		</Field>
+	</Section>
+);
 
 /** Where a group is as one thing: moved, turned and resized around its middle. */
 const GroupSection = ({ group }: { group: TGroup }) => {
@@ -1556,22 +1575,12 @@ interface IPanelHeaderProps {
 	onRename?: (name: string) => void;
 	/** What the rename box starts with, when that isn't the name as shown ("3 shapes"). */
 	renameFrom?: string;
-	/** A choice of what the panel is about (a group, or the shapes in it), before the search. */
-	scope?: ReactNode;
 	query: string;
 	onQuery: (query: string) => void;
 }
 
 /** The panel's first row: what's selected, by kind and name, and the search over every tab. */
-const PanelHeader = ({
-	kind,
-	name,
-	onRename,
-	renameFrom,
-	scope,
-	query,
-	onQuery,
-}: IPanelHeaderProps) => {
+const PanelHeader = ({ kind, name, onRename, renameFrom, query, onQuery }: IPanelHeaderProps) => {
 	const [isRenaming, setRenaming] = useState(false);
 	const [isSearching, setSearching] = useState(false);
 	const box = useRef<HTMLInputElement>(null);
@@ -1599,7 +1608,7 @@ const PanelHeader = ({
 	}
 	return (
 		<header className={styles.header}>
-			{kind !== "" && <span className={styles.kind}>{kind}</span>}
+			<span className={styles.kind}>{kind}</span>
 
 			{isRenaming && onRename ? (
 				<InlineText
@@ -1620,8 +1629,6 @@ const PanelHeader = ({
 			)}
 
 			<span className={styles.headerEnd}>
-				{scope}
-
 				<IconButton
 					size="sm"
 					icon="search"
@@ -1650,12 +1657,14 @@ export const Inspector = () => {
 	const remembered = useEditor((s) => s.preferences.inspectorTab);
 	const setPreferences = useEditor((s) => s.setPreferences);
 	const [query, setQuery] = useState("");
-	// A group selected whole: the panel is about the group, or about the shapes in it.
-	const [scope, setScope] = useState<"group" | "members">("group");
+	const enteredGroupId = useEditor((s) => s.enteredGroupId);
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
 	const first = shapes[0];
-	const group = first && !editing ? wholeGroupOf(doc, shapes) : undefined;
+	// A group selected whole is shown as the group, with its own settings alone. Stepped into, with
+	// everything in it selected, it's those shapes that are shown: that's how they're styled together.
+	const whole = first && !editing ? wholeGroupOf(doc, shapes) : undefined;
+	const group = whole && whole.id !== enteredGroupId ? whole : undefined;
 	// Some moments call for a tab of their own, until another is picked: points being edited
 	// are in Shape, and with a drawing tool in hand and nothing selected, Style is what it'll draw with.
 	const moment = editing ? "editing" : !first && DRAWING_TOOLS.includes(tool) ? "drawing" : "";
@@ -1719,32 +1728,19 @@ export const Inspector = () => {
 		const props = { shown, shapeIds, doc };
 		// The name several shapes share, numbers aside: what renaming them starts from.
 		const bases = new Set(shapes.map((shape) => shape.name.replace(/ \d+$/, "")));
-		const isOfGroup = group !== undefined && scope === "group";
+		const contents = group ? <ContentsSection group={group} count={shapes.length} /> : null;
 		header = (
 			<PanelHeader
 				kind={
 					editing
 						? "Editing"
 						: group
-							? "" // The switch beside the name says it.
-							: shapes.every((shape) => shape.text)
-								? "Text"
-								: "Shape"
-				}
-				scope={
-					group && (
-						<span className={styles.scope}>
-							<Segmented
-								label="Settings of"
-								value={scope}
-								options={[
-									{ value: "group", label: "Group" },
-									{ value: "members", label: `${shapes.length} shapes` },
-								]}
-								onChange={setScope}
-							/>
-						</span>
-					)
+							? "Group"
+							: whole
+								? `In ${whole.name}`
+								: shapes.every((shape) => shape.text)
+									? "Text"
+									: "Shape"
 				}
 				name={group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
 				renameFrom={
@@ -1787,8 +1783,12 @@ export const Inspector = () => {
 					<CarriedTextSection texts={textsOnLine(doc, first.id)} />
 				)}
 
-				{isOfGroup && group ? (
-					<GroupSection group={group} />
+				{group ? (
+					<>
+						<GroupSection group={group} />
+
+						{contents}
+					</>
 				) : (
 					<>
 						<TransformSection {...props} />
@@ -1800,8 +1800,12 @@ export const Inspector = () => {
 		);
 		content.style = (
 			<>
-				{isOfGroup && group ? (
-					<GroupLookSection group={group} />
+				{group ? (
+					<>
+						<GroupLookSection group={group} />
+
+						{contents}
+					</>
 				) : (
 					<>
 						<StrokeSection target={target} />
@@ -1821,8 +1825,6 @@ export const Inspector = () => {
 		);
 		if (editing) {
 			off.motion = "Leave point editing first";
-		} else if (group && !isOfGroup) {
-			off.motion = "A group moves as one: its motion is under Group";
 		} else {
 			content.motion = (
 				<>
@@ -1834,7 +1836,7 @@ export const Inspector = () => {
 		}
 		content.effects = (
 			<>
-				{isOfGroup && group ? (
+				{group ? (
 					<EffectsSection
 						id="group-effects"
 						effects={group.effects}
@@ -1863,11 +1865,11 @@ export const Inspector = () => {
 				)}
 			</>
 		);
-		if (!editing && !off.motion && followOfRiders(ridersOf({ doc, selection }))) {
+		if (!editing && !off.motion && followOfRiders(ridersOf({ doc, selection, enteredGroupId }))) {
 			marks.motion = "On a motion path";
 		}
 		if (
-			isOfGroup ? group?.effects.length : first.effects.length > 0 || first.symmetry.kind !== "none"
+			group ? group.effects.length > 0 : first.effects.length > 0 || first.symmetry.kind !== "none"
 		) {
 			marks.effects = "Has effects";
 		}

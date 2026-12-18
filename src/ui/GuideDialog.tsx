@@ -81,8 +81,10 @@ const StartChapter = () => (
 			</p>
 
 			<p>
-				With a whole group selected, the switch beside its name chooses what the inspector is about:
-				the <b>Group</b> as one thing, or the shapes in it. The group's opacity fades it as one, so
+				With a whole group selected, the inspector shows the group's own settings.{" "}
+				<b>Select shapes inside</b> steps into it with every shape in it selected, to change their
+				stroke, fill or effects together; a double click on the group steps in too, and{" "}
+				<Kbd>Ctrl+A</Kbd> there selects everything in it. The group's opacity fades it as one, so
 				its shapes don't show through each other, and its blend mixes the whole group with what's
 				under it. Its effects spin, pulse, float or fade the group around its own middle, and its
 				transform moves, turns and resizes the whole group around its middle. The diamonds beside
