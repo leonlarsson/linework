@@ -15,6 +15,7 @@ import {
 	startDoc,
 } from "#/editor/persistence";
 import { useEditor } from "#/editor/store";
+import { keepOnHotReload } from "#/lib/hot";
 import { renderToCanvas } from "#/render/drawCanvas";
 
 import { Dialog, Icon, IconButton, InlineNumber, Tooltip } from "./kit";
@@ -49,48 +50,113 @@ const MAX_SIDE = 8192;
 /** The starters that are drawings to take apart; the empty ones are offered as sizes instead. */
 const DRAWINGS = STARTERS.filter((starter) => starter.id !== "blank" && starter.id !== "sprite");
 
+/** Thumbnails already drawn this visit, by what they show and the size they're drawn at. */
+const drawnThumbnails = keepOnHotReload(
+	"newDialogThumbnails",
+	() => new Map<string, HTMLCanvasElement>(),
+);
+
 /**
- * A small picture of a document: its whole artboard, centred in the card. It's drawn three times as large as it shows and brought down smoothly, since
- * fine lines and glows drawn straight at thumbnail size come out as blocks.
+ * Thumbnails waiting to be drawn, one at a time, each in a task of its own: the screen shows
+ * first and stays answerable while a busy drawing (a template built from thousands of points)
+ * takes its moment.
  */
-const Thumbnail = ({ doc }: { doc: TDoc }) => {
+const thumbnailQueue: (() => void)[] = [];
+let isDrawingThumbnails = false;
+
+const drawNextThumbnail = () => {
+	const next = thumbnailQueue.shift();
+	if (!next) {
+		isDrawingThumbnails = false;
+		return;
+	}
+	next();
+	setTimeout(drawNextThumbnail, 0);
+};
+
+const queueThumbnail = (job: () => void) => {
+	thumbnailQueue.push(job);
+	if (!isDrawingThumbnails) {
+		isDrawingThumbnails = true;
+		setTimeout(drawNextThumbnail, 0);
+	}
+	return () => {
+		const at = thumbnailQueue.indexOf(job);
+		if (at >= 0) {
+			thumbnailQueue.splice(at, 1);
+		}
+	};
+};
+
+/** A document's whole artboard, centred in a picture of this size, drawn large and brought down. */
+const pictureOf = (doc: TDoc, width: number, height: number) => {
+	const cover = Math.min(width / doc.width, height / doc.height);
+	const large = renderToCanvas(
+		buildDisplayList(doc, doc.animation.duration * 0.3),
+		cover * OVERSAMPLING,
+	);
+	const picture = document.createElement("canvas");
+	picture.width = width;
+	picture.height = height;
+	const ctx = picture.getContext("2d");
+	if (ctx) {
+		ctx.imageSmoothingEnabled = true;
+		ctx.imageSmoothingQuality = "high";
+		const shownWidth = large.width / OVERSAMPLING;
+		const shownHeight = large.height / OVERSAMPLING;
+		ctx.drawImage(
+			large,
+			(width - shownWidth) / 2,
+			(height - shownHeight) / 2,
+			shownWidth,
+			shownHeight,
+		);
+	}
+	return picture;
+};
+
+interface IThumbnailProps {
+	/** What it shows, as it stays the same: a template's id, a kept document's id and when it changed. */
+	showing: string;
+	/** The document, made only once its turn comes (a template is built then). */
+	docOf: () => TDoc;
+}
+
+/**
+ * A small picture of a document: its whole artboard, centred in the card. It's drawn several times as large as it
+ * shows and brought down smoothly, since fine lines and glows drawn straight at thumbnail size come out as blocks.
+ */
+const Thumbnail = ({ showing, docOf }: IThumbnailProps) => {
 	const canvas = useRef<HTMLCanvasElement>(null);
 	useEffect(() => {
-		// After the screen has opened: a busy drawing takes a moment.
-		const timer = setTimeout(() => {
-			const element = canvas.current;
-			const ctx = element?.getContext("2d");
-			if (!element || !ctx) {
-				return;
-			}
-			const ratio = window.devicePixelRatio || 1;
-			const width = Math.round(element.clientWidth * ratio);
-			const height = Math.round(element.clientHeight * ratio);
-			if (width === 0 || height === 0) {
-				return;
-			}
-			// The whole artboard: nothing is cut by the card.
-			const cover = Math.min(width / doc.width, height / doc.height);
-			const picture = renderToCanvas(
-				buildDisplayList(doc, doc.animation.duration * 0.3),
-				cover * OVERSAMPLING,
-			);
+		const element = canvas.current;
+		const ctx = element?.getContext("2d");
+		if (!element || !ctx) {
+			return;
+		}
+		const ratio = window.devicePixelRatio || 1;
+		const width = Math.round(element.clientWidth * ratio);
+		const height = Math.round(element.clientHeight * ratio);
+		if (width === 0 || height === 0) {
+			return;
+		}
+		const key = `${showing}@${width}x${height}`;
+		const show = (picture: HTMLCanvasElement) => {
 			element.width = width;
 			element.height = height;
-			ctx.imageSmoothingEnabled = true;
-			ctx.imageSmoothingQuality = "high";
-			const shownWidth = picture.width / OVERSAMPLING;
-			const shownHeight = picture.height / OVERSAMPLING;
-			ctx.drawImage(
-				picture,
-				(width - shownWidth) / 2,
-				(height - shownHeight) / 2,
-				shownWidth,
-				shownHeight,
-			);
-		}, 0);
-		return () => clearTimeout(timer);
-	}, [doc]);
+			ctx.drawImage(picture, 0, 0);
+		};
+		const known = drawnThumbnails.get(key);
+		if (known) {
+			show(known);
+			return;
+		}
+		return queueThumbnail(() => {
+			const picture = pictureOf(docOf(), width, height);
+			drawnThumbnails.set(key, picture);
+			show(picture);
+		});
+	}, [showing]);
 	return <canvas ref={canvas} className={styles.thumb} />;
 };
 
@@ -128,7 +194,7 @@ const KeptRow = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 		<li className={styles.row} data-open={kept.isOpen || undefined}>
 			<button type="button" className={styles.rowOpen} onClick={onOpen}>
 				<span className={styles.rowThumb}>
-					<Thumbnail doc={doc} />
+					<Thumbnail showing={`kept:${doc.id}:${kept.changedAt}`} docOf={() => doc} />
 				</span>
 
 				<span className={styles.rowName}>{doc.name}</span>
@@ -162,13 +228,11 @@ const KeptRow = ({ kept, onOpen, onChange }: IKeptCardProps) => {
 };
 
 const StarterCard = ({ starter, onPick }: { starter: IStarter; onPick: () => void }) => {
-	// Made once: every `create()` is a new document.
-	const [doc] = useState(starter.create);
 	return (
 		<Tooltip label={starter.description}>
 			<button type="button" className={styles.card} onClick={onPick}>
 				<span className={styles.cardThumb}>
-					<Thumbnail doc={doc} />
+					<Thumbnail showing={`template:${starter.id}`} docOf={starter.create} />
 				</span>
 
 				<span className={styles.cardName}>{starter.name}</span>

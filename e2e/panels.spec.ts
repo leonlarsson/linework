@@ -193,6 +193,26 @@ test("a first visit is asked what to make, and the save status follows the work"
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("the New screen draws every template's thumbnail, and keeps them for the next time", async ({
+	page,
+}) => {
+	await openEditor(page, "/", true);
+	const thumbnails = page.getByRole("dialog").locator("canvas");
+	await expect(thumbnails).toHaveCount(5);
+	// Each is drawn in turn after the screen shows: a canvas not drawn yet keeps its default size.
+	const drawn = () =>
+		thumbnails.evaluateAll(
+			(canvases) => canvases.filter((canvas) => (canvas as HTMLCanvasElement).width !== 300).length,
+		);
+	await expect.poll(drawn, { timeout: 10_000 }).toBe(5);
+	await act(page, (s) => s.setDialog(null));
+	await expect(page.getByRole("dialog")).toBeHidden();
+	await act(page, (s) => s.setDialog("new"));
+	// Already drawn: they show at once.
+	await expect(thumbnails).toHaveCount(5);
+	expect(await drawn()).toBe(5);
+});
+
 test("several documents are kept: starting another loses nothing", async ({ page }) => {
 	await openEditor(page, "/", true);
 	const screen = page.getByRole("dialog");

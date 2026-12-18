@@ -94,14 +94,61 @@ const smoothed = (spots: TUv[], isClosed: boolean): TUv[] => {
 	return dense;
 };
 
-const isInside = (outline: TUv[], u: number, v: number) => {
-	let inside = false;
-	for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
-		const [ui, vi] = outline[i];
-		const [uj, vj] = outline[j];
-		if (vi > v !== vj > v && u < ((uj - ui) * (v - vi)) / (vj - vi) + ui) {
-			inside = !inside;
+/** The box around each outline, so a point far from one is turned away at once. */
+const boxes = new WeakMap<TUv[], [number, number, number, number]>();
+
+const boxOf = (outline: TUv[]) => {
+	let box = boxes.get(outline);
+	if (!box) {
+		const us = outline.map(([u]) => u);
+		const vs = outline.map(([, v]) => v);
+		box = [Math.min(...us), Math.min(...vs), Math.max(...us), Math.max(...vs)];
+		boxes.set(outline, box);
+	}
+	return box;
+};
+
+/**
+ * Where each outline crosses each row of the artboard's pixels, from left to right: the mesh
+ * asks tens of thousands of times whether a spot is inside, and a row is worked out only once.
+ */
+const crossingsByRow = new WeakMap<TUv[], Map<number, number[]>>();
+
+const crossingsAt = (outline: TUv[], row: number) => {
+	let rows = crossingsByRow.get(outline);
+	if (!rows) {
+		rows = new Map();
+		crossingsByRow.set(outline, rows);
+	}
+	let crossings = rows.get(row);
+	if (!crossings) {
+		const v = row / HEIGHT;
+		crossings = [];
+		for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+			const [ui, vi] = outline[i];
+			const [uj, vj] = outline[j];
+			if (vi > v !== vj > v) {
+				crossings.push(((uj - ui) * (v - vi)) / (vj - vi) + ui);
+			}
 		}
+		crossings.sort((a, b) => a - b);
+		rows.set(row, crossings);
+	}
+	return crossings;
+};
+
+/** Whether a spot is inside an outline (even-odd), read on the pixel row it's on. */
+const isInside = (outline: TUv[], u: number, v: number) => {
+	const [minU, minV, maxU, maxV] = boxOf(outline);
+	if (u < minU || u > maxU || v < minV || v > maxV) {
+		return false;
+	}
+	let inside = false;
+	for (const crossing of crossingsAt(outline, Math.round(v * HEIGHT))) {
+		if (crossing > u) {
+			break;
+		}
+		inside = !inside;
 	}
 	return inside;
 };
