@@ -1247,75 +1247,89 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	);
 };
 
+/** Surfaces shaded as the faces of one lit solid, anew whenever the shape is drawn. */
 const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
-	const options = useEditor((s) => s.toolOptions);
-	const setOptions = useEditor((s) => s.setToolOptions);
+	const { facets } = shown;
 	const surfaceCount = topologyOf(shown).surfaces.length;
 	const ownFills = Object.values(shown.surfaces).filter((paint) => paint !== null).length;
 	return (
-		<Section title="Facets" icon="triangle" id="shape-facets" defaultOpen={false}>
-			<Hint>
-				{surfaceCount === 0
-					? "No surfaces yet. Edges that close a loop make a surface."
-					: `${surfaceCount} surface${surfaceCount === 1 ? "" : "s"}, ${ownFills} with ${ownFills === 1 ? "its" : "their"} own fill.`}
-			</Hint>
+		<Section
+			title="Facets"
+			icon="triangle"
+			id="shape-facets"
+			toggle={{
+				checked: facets.enabled,
+				onChange: (enabled) =>
+					changeShapes(shapeIds, (draft) => {
+						draft.facets.enabled = enabled;
+					}),
+			}}
+		>
+			{surfaceCount === 0 ? (
+				<Hint>No surfaces yet. Edges that close a loop make a surface.</Hint>
+			) : shown.fill?.kind !== "solid" ? (
+				<Hint tone="warning">Facets shade a plain color. Set the fill to a color first.</Hint>
+			) : null}
 
 			<SliderField
 				label="Light angle"
-				value={options.facetLightAngle}
+				hint="Where the light comes from: surfaces on that side of the shape are lighter, those on the far side darker."
+				value={Math.round(facets.lightAngle)}
 				min={-180}
 				max={180}
-				step={5}
+				step={1}
 				suffix="°"
-				onChange={(facetLightAngle) => {
-					setOptions({ facetLightAngle });
-					if (ownFills > 0) {
-						shadeSelectionAsFacets();
-					}
-				}}
+				action={<KeyButton shapeIds={shapeIds} property="facets.lightAngle" name="light angle" />}
+				onChange={(angle) => changeAnimated(shapeIds, "facets.lightAngle", angle)}
 			/>
 
 			<SliderField
 				label="Contrast"
-				value={Math.round(options.facetContrast * 100)}
+				hint="How far apart the lightest and darkest surfaces are."
+				value={Math.round(facets.contrast * 100)}
 				min={0}
 				max={100}
 				step={1}
 				suffix="%"
-				onChange={(value) => {
-					setOptions({ facetContrast: value / 100 });
-					if (ownFills > 0) {
-						shadeSelectionAsFacets();
-					}
-				}}
+				action={<KeyButton shapeIds={shapeIds} property="facets.contrast" name="facet contrast" />}
+				onChange={(value) => changeAnimated(shapeIds, "facets.contrast", value / 100)}
 			/>
 
-			<Actions>
-				<Button
-					size="sm"
-					icon="wand"
-					disabled={surfaceCount === 0}
-					onClick={() => shadeSelectionAsFacets()}
-				>
-					Shade facets
-				</Button>
+			<SliderField
+				label="Variation"
+				hint="How much each surface strays from its neighbors, so they read as separate faces."
+				value={Math.round(facets.variation * 100)}
+				min={0}
+				max={100}
+				step={1}
+				suffix="%"
+				action={
+					<KeyButton shapeIds={shapeIds} property="facets.variation" name="facet variation" />
+				}
+				onChange={(value) => changeAnimated(shapeIds, "facets.variation", value / 100)}
+			/>
 
-				<Button
-					size="sm"
-					variant="ghost"
-					disabled={ownFills === 0}
-					onClick={() =>
-						changeShapes(shapeIds, (draft) => {
-							// Surfaces kept empty stay so: a letter's holes aren't fills to clear.
-							draft.surfaces = Object.fromEntries(
-								Object.entries(draft.surfaces).filter(([, paint]) => paint === null),
-							);
-						})
-					}
+			{ownFills > 0 && (
+				<Field
+					label={`${ownFills} own ${ownFills === 1 ? "fill" : "fills"}`}
+					hint="Surfaces with a fill of their own keep it and aren't shaded. Clearing gives them back to the shape's fill."
 				>
-					Clear
-				</Button>
-			</Actions>
+					<Button
+						size="sm"
+						variant="ghost"
+						onClick={() =>
+							changeShapes(shapeIds, (draft) => {
+								// Surfaces kept empty stay so: a letter's holes aren't fills to clear.
+								draft.surfaces = Object.fromEntries(
+									Object.entries(draft.surfaces).filter(([, paint]) => paint === null),
+								);
+							})
+						}
+					>
+						Clear
+					</Button>
+				</Field>
+			)}
 		</Section>
 	);
 };

@@ -155,6 +155,7 @@ A paint fills a surface or colors a stroke.
 - **Opacity and blend** (`opacity`, `blend`): `normal`, `add`, `screen`, `multiply`, `overlay`. **Light is `add`** (or `screen`): a glow, a beam, a reflection, a highlight. Shadow is `multiply`.
 - **Symmetry** (`symmetry`): draws the shape again mirrored (`mirrorX`, `mirrorY`, `mirrorBoth`) or turned around its origin (`radial` with `copyCount`, optionally every other copy mirrored). Draw one wedge, get a snowflake.
 - `hueShift` turns every color of the shape around the color wheel.
+- **Facets** (`facets`: `enabled`, `lightAngle` in degrees with 0 from the right and -90 from above, `contrast` 0 to 1, `variation` 0 to 1) shade the shape's fill, which must be `solid`, on each surface by where it lies: lighter on the side the light comes from, darker on the far side, so a mesh of surfaces reads as a cut solid from one color. It's worked out whenever the shape is drawn, so keyframing `facets.lightAngle` from 0 to 360 sends the light once round it. A surface with a fill of its own in `surfaces` keeps that fill.
 
 ## Groups
 

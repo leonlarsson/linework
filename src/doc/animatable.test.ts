@@ -8,10 +8,12 @@ import {
 	SHAPE_PROPERTIES,
 	writeProperty,
 } from "./animatable";
+import { buildDisplayList } from "./displayList";
 import { newEffect } from "./effects";
 import { makeGroup, newDoc, rectShape } from "./makers";
 import { poseGroup, poseShape } from "./pose";
 import { FollowSchema } from "./schema";
+import { createLitGemDoc } from "./starters/litGem";
 
 describe("what can be keyframed", () => {
 	it("is every number, colour, position and paint the schema holds, by its path", () => {
@@ -126,5 +128,20 @@ describe("what can be keyframed", () => {
 		expect(shape.effects[0].amount).toBe(8);
 		expect(poseGroup(doc, group, 1).follow?.startShare).toBe(0.25);
 		expect(group.follow?.startShare).toBe(0);
+	});
+
+	it("shades facets as the light is at that moment", () => {
+		const doc = createLitGemDoc();
+		const colorsAt = (time: number) =>
+			buildDisplayList(doc, time)
+				.groups[0].items.map((item) =>
+					item.fill?.paint.kind === "solid" ? item.fill.paint.color : "",
+				)
+				.filter(Boolean);
+		const start = colorsAt(0);
+		// One colour in the document, many on the page, and others once the light has moved.
+		expect(new Set(start).size).toBeGreaterThan(10);
+		expect(colorsAt(2)).not.toEqual(start);
+		expect(colorsAt(4)).toEqual(start);
 	});
 });

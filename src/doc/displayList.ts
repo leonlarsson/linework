@@ -1,4 +1,4 @@
-import { splitAlpha, withAlpha } from "#/lib/color";
+import { shade, splitAlpha, withAlpha } from "#/lib/color";
 import { addTo } from "#/lib/maps";
 import {
 	applyMatrix,
@@ -32,6 +32,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
+import { facetShadesOf } from "./facets";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, membersOf, pathOfGroup } from "./groups";
 import {
@@ -1066,10 +1067,21 @@ const itemsOfShape = (
 	// depend on which surface it's in: one path instead of hundreds, and no seams between them.
 	const together: TPath = [];
 	const sharesOneBox = shape.fill !== null && spanOfPaint(shape.fill) === "shape";
+	// Facets shade the shape's own fill, a plain colour, on each surface by where it lies; a
+	// surface with a fill of its own keeps it.
+	const facetShades =
+		shape.facets.enabled && shape.fill?.kind === "solid"
+			? facetShadesOf(topology.surfaces, index, shapeBox, shape.facets)
+			: null;
 	for (const surface of topology.surfaces) {
 		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.
 		const hasOwn = surface.key in shape.surfaces;
-		const paint = hasOwn ? shape.surfaces[surface.key] : shape.fill;
+		const facetShade = hasOwn ? undefined : facetShades?.get(surface.key);
+		const paint: TPaint | null = hasOwn
+			? shape.surfaces[surface.key]
+			: facetShade !== undefined && shape.fill?.kind === "solid"
+				? { kind: "solid", color: shade(shape.fill.color, facetShade) }
+				: shape.fill;
 		if (!paint) {
 			continue;
 		}
@@ -1086,7 +1098,7 @@ const itemsOfShape = (
 			continue;
 		}
 		const path = pathOfSurface(surface, index);
-		if (!hasOwn && sharesOneBox) {
+		if (!hasOwn && sharesOneBox && facetShade === undefined) {
 			together.push(...path);
 			continue;
 		}

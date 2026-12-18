@@ -2,6 +2,7 @@ import { newDoc } from "../makers";
 import type { TDoc } from "../schema";
 
 import { createKaleidoscopeDoc } from "./kaleidoscope";
+import { createLitGemDoc } from "./litGem";
 import { createMonaLisaDoc } from "./monaLisa";
 import { createPrismDoc } from "./prism";
 import { createSolarDoc } from "./solar";
@@ -41,6 +42,13 @@ export const STARTERS: IStarter[] = [
 		description:
 			"The portrait as a low-poly mesh of light: facets, glowing wires, a scan that lights them.",
 		create: createMonaLisaDoc,
+	},
+	{
+		id: "lit-gem",
+		name: "Lit Gem",
+		description:
+			"One gem in one color, shaded by a light that goes round it: facets with a keyframed light angle.",
+		create: createLitGemDoc,
 	},
 	{
 		id: "solar-system",

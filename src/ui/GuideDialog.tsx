@@ -404,8 +404,9 @@ const LookChapter = () => (
 				</li>
 
 				<li>
-					<b>Facets</b> shades each surface slightly differently, as if lit from one side. This
-					makes a flat drawing look cut and folded.
+					<b>Facets</b> (Style tab) shades each surface of a shape slightly differently, as if lit
+					from one side, so a flat drawing looks cut and folded. Keyframe the light angle and the
+					light moves round it. Surfaces given a fill of their own keep it.
 				</li>
 			</ul>
 		</Topic>

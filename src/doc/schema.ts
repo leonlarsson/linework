@@ -146,6 +146,18 @@ export const StrokeSchema = z.object({
 });
 export type TStroke = z.output<typeof StrokeSchema>;
 
+/** Surfaces shaded as the faces of one lit solid, whenever the shape is drawn (`doc/facets.ts`). */
+export const FacetsSchema = z.object({
+	enabled: z.boolean().default(false),
+	/** Where the light comes from, in degrees: 0 from the right, -90 from above. */
+	lightAngle: z.number().default(-120),
+	/** How far apart the lightest and darkest surfaces are, in lightness. */
+	contrast: z.number().min(0).max(1).default(0.4),
+	/** How much each surface strays from its neighbours. */
+	variation: z.number().min(0).max(1).default(0.45),
+});
+export type TFacets = z.output<typeof FacetsSchema>;
+
 export const GlowSchema = z.object({
 	enabled: z.boolean().default(false),
 	/** The glow's colour; null glows in the shape's own colours. */
@@ -453,6 +465,7 @@ export const ShapeSchema = z.object({
 	stroke: StrokeSchema.prefault({}),
 	glow: GlowSchema.prefault({}),
 	dots: DotsSchema.prefault({}),
+	facets: FacetsSchema.prefault({}),
 	stamps: StampsSchema.prefault({}),
 	opacity: z.number().min(0).max(1).default(1),
 	blend: BlendSchema.default("normal"),

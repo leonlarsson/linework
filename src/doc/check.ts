@@ -112,6 +112,11 @@ const checkShape = (doc: TDoc, shape: TShape, usedIds: Set<string>, warnings: st
 	if (shape.stroke.dashLength === 0 && shape.effects.some((effect) => effect.kind === "flow")) {
 		say('the "flow" effect moves dashes, and its stroke has none (dashLength is 0).');
 	}
+	if (shape.facets.enabled && shape.fill?.kind !== "solid") {
+		say(
+			'its facets shade a plain color, and its fill isn\'t one (fill must be { "kind": "solid" }).',
+		);
+	}
 	if (!shape.isHidden && !draws(shape) && !usedIds.has(shape.id)) {
 		say(
 			"it draws nothing: no stroke, no fill, no dots, no stamps, and nothing rides or is masked by it.",
@@ -202,7 +207,7 @@ const checkTracks = (doc: TDoc, warnings: string[], notes: string[]) => {
 		const last = values[values.length - 1];
 		// A whole number of turns ends where it began.
 		const isWholeTurns =
-			property === "transform.rotation" &&
+			/(rotation|angle)$/i.test(property) &&
 			typeof first === "number" &&
 			typeof last === "number" &&
 			Math.abs((last - first) / 360 - Math.round((last - first) / 360)) < 1e-6;

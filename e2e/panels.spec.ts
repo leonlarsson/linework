@@ -198,7 +198,7 @@ test("the New screen draws every template's thumbnail, and keeps them for the ne
 }) => {
 	await openEditor(page, "/", true);
 	const thumbnails = page.getByRole("dialog").locator("canvas");
-	await expect(thumbnails).toHaveCount(5);
+	await expect(thumbnails).toHaveCount(6);
 	// Each is drawn in turn after the screen shows: a canvas not drawn yet keeps its default size.
 	const drawn = () =>
 		thumbnails.evaluateAll(
@@ -209,7 +209,7 @@ test("the New screen draws every template's thumbnail, and keeps them for the ne
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await act(page, (s) => s.setDialog("new"));
 	// Already drawn: they show at once.
-	await expect(thumbnails).toHaveCount(5);
+	await expect(thumbnails).toHaveCount(6);
 	expect(await drawn()).toBe(5);
 });
 

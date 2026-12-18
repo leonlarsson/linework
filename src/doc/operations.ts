@@ -3,9 +3,6 @@ import {
 	applyMatrix,
 	applyToDirection,
 	centerOf,
-	degToRad,
-	hashToUnit,
-	type IBounds,
 	isEmptyBounds,
 	scaleOf,
 	type TMatrix,
@@ -14,9 +11,10 @@ import {
 
 import { pointInsidePolygons } from "./bezier";
 import { localBoundsOf, matrixOfShape } from "./displayList";
+import { facetShadesOf } from "./facets";
 import { newId } from "./ids";
 import { addEdge, addPoint, splitEdge } from "./network";
-import type { TShape } from "./schema";
+import type { TFacets, TShape } from "./schema";
 import { freshTopologyOf, indexShape, polygonsOfSurface } from "./topology";
 
 /**
@@ -174,50 +172,20 @@ const isConvexAround = (polygon: TVec[], p: TVec) => {
 	return sign !== 0;
 };
 
-export interface IFacetLight {
+export interface IFacetLight extends Pick<TFacets, "lightAngle" | "contrast" | "variation"> {
 	color: string;
-	/** Where the light comes from, in degrees: 0 from the right, -90 from above. */
-	lightAngle: number;
-	/** How far apart the lightest and darkest facets are, in lightness (0 to 1). */
-	contrast: number;
-	/** How much each facet strays from its neighbours, 0 to 1. */
-	variation: number;
 }
 
 /**
- * Colours every surface as a facet of one lit solid: those facing the light lighter, those
- * facing away darker, each a little different. Only `surfaceKeys` when given.
+ * Colours every surface as a facet of one lit solid, as fills that stay (`doc/facets.ts`; a
+ * shape's own `facets` shades them anew whenever it's drawn instead). Only `surfaceKeys` when given.
  */
 export const shadeFacets = (shape: TShape, light: IFacetLight, surfaceKeys?: string[]) => {
-	const index = indexShape(shape);
 	const surfaces = freshTopologyOf(shape).surfaces;
-	if (surfaces.length === 0) {
-		return;
+	const shades = facetShadesOf(surfaces, indexShape(shape), localBoundsOf(shape), light);
+	for (const [key, amount] of shades) {
+		if (!surfaceKeys || surfaceKeys.includes(key)) {
+			shape.surfaces[key] = { kind: "solid", color: shade(light.color, amount) };
+		}
 	}
-	const centers = surfaces.map((surface) => {
-		const polygon = polygonsOfSurface(surface, index)[0] ?? [];
-		const sum: TVec = [0, 0];
-		for (const [x, y] of polygon) {
-			sum[0] += x / polygon.length;
-			sum[1] += y / polygon.length;
-		}
-		return sum;
-	});
-	const box: IBounds = localBoundsOf(shape);
-	const middle = centerOf(box);
-	const reach = Math.max(box.maxX - box.minX, box.maxY - box.minY) / 2 || 1;
-	const towards: TVec = [
-		Math.cos(degToRad(light.lightAngle)),
-		Math.sin(degToRad(light.lightAngle)),
-	];
-	surfaces.forEach((surface, i) => {
-		if (surfaceKeys && !surfaceKeys.includes(surface.key)) {
-			return;
-		}
-		const facing =
-			((centers[i][0] - middle[0]) * towards[0] + (centers[i][1] - middle[1]) * towards[1]) / reach;
-		const stray = (hashToUnit(surface.key) - 0.5) * light.variation;
-		const amount = (Math.min(Math.max(facing, -1), 1) * 0.5 + stray) * light.contrast;
-		shape.surfaces[surface.key] = { kind: "solid", color: shade(light.color, amount) };
-	});
 };
