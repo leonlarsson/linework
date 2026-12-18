@@ -757,7 +757,12 @@ test("a fill is keyframed whole: a color at one keyframe, a gradient at the next
 	);
 
 	await openTab(page, "Style");
-	await page.getByRole("button", { name: "Animate fill", exact: true }).click();
+	// The fill's keyframe button is beside the paint and beside each of its settings that
+	// blend: any of them sets the one keyframe.
+	const fillKeys = page.getByRole("button", { name: "Animate fill", exact: true });
+	await expect(fillKeys).toHaveCount(2);
+	await fillKeys.last().click();
+	await expect(page.getByRole("button", { name: "Remove fill keyframe" })).toHaveCount(2);
 	await act(page, (s) => s.setTime(1));
 	await page.getByRole("combobox", { name: "Paint" }).last().click();
 	await page.getByRole("option", { name: "Linear gradient" }).click();
@@ -770,7 +775,7 @@ test("a fill is keyframed whole: a color at one keyframe, a gradient at the next
 	]);
 	// The shape's own fill is untouched: the keyframes hold the change.
 	expect(await read(page, (s) => s.doc.shapes[0].fill?.kind)).toBe("solid");
-	await expect(page.getByRole("button", { name: "Remove fill keyframe" })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Remove fill keyframe" }).first()).toBeVisible();
 
 	// No fill takes the keyframes away with it.
 	await page.getByRole("combobox", { name: "Paint" }).last().click();

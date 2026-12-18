@@ -91,7 +91,11 @@ interface IPaintFieldProps {
 	/** The colour a fill starts with when switched on from None. */
 	fallbackColor?: string;
 	swatches?: string[];
-	/** Shown next to the kind of paint: its keyframe button. */
+	/**
+	 * The paint's keyframe button. A paint is keyframed whole, and two of a kind blend, so the
+	 * same button is shown beside the kind and beside every setting that blends: it's seen where
+	 * the setting is changed that it can move.
+	 */
 	action?: ReactNode;
 	/** What it paints is switched off: the kind and the colour are shown greyed. */
 	disabled?: boolean;
@@ -139,6 +143,7 @@ export const PaintField = ({
 			{value?.kind === "solid" && (
 				<ColorField
 					label="Color"
+					action={action}
 					value={value.color}
 					swatches={swatches}
 					disabled={disabled}
@@ -158,6 +163,7 @@ export const PaintField = ({
 				<>
 					<SliderField
 						label="Angle"
+						action={action}
 						value={value.gradientAngle}
 						min={-180}
 						max={180}
@@ -188,6 +194,7 @@ export const PaintField = ({
 				<>
 					<VectorField
 						label="Center"
+						action={action}
 						value={[
 							Math.round(value.gradientCenter[0] * 100),
 							Math.round(value.gradientCenter[1] * 100),
@@ -199,6 +206,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Radius"
+						action={action}
 						value={Math.round(value.gradientRadius * 100)}
 						min={1}
 						max={200}
@@ -221,6 +229,7 @@ export const PaintField = ({
 						}
 						value={value.color}
 						swatches={swatches}
+						action={action}
 						onChange={(color) => onChange({ ...value, color })}
 					/>
 
@@ -233,6 +242,7 @@ export const PaintField = ({
 					{value.backgroundColor !== null && (
 						<ColorField
 							label="Background color"
+							action={action}
 							value={value.backgroundColor}
 							swatches={swatches}
 							onChange={(backgroundColor) => onChange({ ...value, backgroundColor })}
@@ -245,6 +255,7 @@ export const PaintField = ({
 				<>
 					<SliderField
 						label="Dot spacing"
+						action={action}
 						value={value.dotSpacing}
 						min={2}
 						max={60}
@@ -254,6 +265,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Largest dots"
+						action={action}
 						value={Math.round(value.dotSizeShare * 100)}
 						min={2}
 						max={150}
@@ -264,6 +276,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Smallest dots"
+						action={action}
 						value={Math.round(value.dotSizeShareAtEnd * 100)}
 						min={0}
 						max={150}
@@ -274,6 +287,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Shrink direction"
+						action={action}
 						value={value.fadeAngle}
 						min={-180}
 						max={180}
@@ -284,6 +298,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Grid angle"
+						action={action}
 						value={value.gridAngle}
 						min={0}
 						max={90}
@@ -298,6 +313,7 @@ export const PaintField = ({
 				<>
 					<SliderField
 						label="Line spacing"
+						action={action}
 						value={value.lineSpacing}
 						min={1}
 						max={60}
@@ -307,6 +323,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Line width"
+						action={action}
 						value={value.lineWidth}
 						min={0.25}
 						max={20}
@@ -316,6 +333,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Line angle"
+						action={action}
 						value={value.hatchAngle}
 						min={-90}
 						max={90}
@@ -336,6 +354,7 @@ export const PaintField = ({
 				<>
 					<SliderField
 						label="Grain size"
+						action={action}
 						value={value.grainSize}
 						min={0.25}
 						max={16}
@@ -345,6 +364,7 @@ export const PaintField = ({
 
 					<SliderField
 						label="Strength"
+						action={action}
 						hint="How strong the strongest specks are. Most are fainter."
 						value={Math.round(value.grainStrength * 100)}
 						min={0}
