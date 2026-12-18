@@ -204,13 +204,13 @@ test("the New screen draws every template's thumbnail, and keeps them for the ne
 		thumbnails.evaluateAll(
 			(canvases) => canvases.filter((canvas) => (canvas as HTMLCanvasElement).width !== 300).length,
 		);
-	await expect.poll(drawn, { timeout: 10_000 }).toBe(5);
+	await expect.poll(drawn, { timeout: 10_000 }).toBe(6);
 	await act(page, (s) => s.setDialog(null));
 	await expect(page.getByRole("dialog")).toBeHidden();
 	await act(page, (s) => s.setDialog("new"));
 	// Already drawn: they show at once.
 	await expect(thumbnails).toHaveCount(6);
-	expect(await drawn()).toBe(5);
+	expect(await drawn()).toBe(6);
 });
 
 test("several documents are kept: starting another loses nothing", async ({ page }) => {
