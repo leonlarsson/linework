@@ -851,6 +851,88 @@ test("a grain fill draws seeded specks, the same in SVG, and a new seed gives ne
 	expect(second.filter((value, i) => value !== first[i]).length).toBeGreaterThan(second.length / 2);
 });
 
+test("a gradient with many stops is zoomed into, stepped through and dragged stop by stop", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	// Forty stops, crowded into the first tenth, in no particular order.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			const stops = Array.from({ length: 40 }, (_, i) => ({
+				offset: ((i * 7) % 40) / 400,
+				color: `#${(i * 6).toString(16).padStart(2, "0")}8040`,
+			}));
+			stops.push({ offset: 1, color: "#ffffff" });
+			doc.shapes[0].fill = { kind: "linear", stops, gradientAngle: 0, span: "surface" };
+		}),
+	);
+	await openTab(page, "Style");
+	const strip = page.locator("[data-gradient-stops]");
+	const stopsOf = () =>
+		read(page, (s) => (s.doc.shapes[0].fill as { stops: { offset: number }[] }).stops);
+
+	// Crowded stops are slim ticks; zoomed in, they're far enough apart for swatches.
+	const swatches = strip.getByRole("button", { name: /^Stop \d+ at/ });
+	expect(await swatches.count()).toBeLessThan(5);
+	for (let i = 0; i < 6; i++) {
+		await page.getByRole("button", { name: "Zoom in" }).click();
+	}
+	await expect(strip.getByText("64×")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+	const shown = await strip.locator("[data-stop]").count();
+	expect(shown).toBeGreaterThan(2);
+	expect(await swatches.count()).toBe(shown);
+
+	// The arrows step along the strip in order, whatever order the stops are kept in.
+	await act(page, (s) => s.setPickedStop(0));
+	await expect(strip.getByText("Stop 1 of 41")).toBeVisible();
+	await page.getByRole("button", { name: "Next stop" }).click();
+	await expect(strip.getByText("Stop 2 of 41")).toBeVisible();
+	const second = await read(page, (s) => s.pickedStop);
+	expect((await stopsOf())[second].offset).toBeCloseTo(0.0025, 4);
+
+	// Dragged at 64×, a stop moves finely, as one undo step.
+	const thumb = strip.locator(`[data-stop="${second}"]`);
+	const box = await thumb.boundingBox();
+	if (!box) {
+		throw new Error("no thumb");
+	}
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2, { steps: 6 });
+	await page.mouse.up();
+	const moved = (await stopsOf())[second].offset;
+	expect(moved).toBeGreaterThan(0.0025);
+	expect(moved).toBeLessThan(0.01);
+	await page.keyboard.press("Control+z");
+	expect((await stopsOf())[second].offset).toBeCloseTo(0.0025, 4);
+
+	// A double click on the strip adds a stop there, in the gradient's own colour.
+	const zoomOut = page.getByRole("button", { name: "Zoom out" });
+	while (await zoomOut.isEnabled()) {
+		await zoomOut.click();
+	}
+	await expect(strip.getByText("1×")).toBeVisible();
+	const stripBox = await strip.locator("div").first().boundingBox();
+	if (!stripBox) {
+		throw new Error("no strip");
+	}
+	await page.mouse.dblclick(stripBox.x + stripBox.width * 0.9, stripBox.y + stripBox.height / 2);
+	await expect.poll(async () => (await stopsOf()).length).toBe(42);
+	// It lies before the stop at the end, so it's 41st along the strip.
+	await expect(strip.getByText("Stop 41 of 42")).toBeVisible();
+	expect(await read(page, (s) => s.pickedStop)).toBe(41);
+});
+
 test("keyframes are boxed, copied, given a custom curve and fitted to a shorter loop", async ({
 	page,
 }) => {

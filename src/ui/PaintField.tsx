@@ -1,26 +1,21 @@
 import type { ReactNode } from "react";
 
-import { mainColorOf, paintToCss } from "#/doc/paint";
+import { mainColorOf } from "#/doc/paint";
 import type { TGradientStop, TPaint, TPaintKind } from "#/doc/schema";
-import { useEditor } from "#/editor/store";
-import { mixColors, withAlpha } from "#/lib/color";
+import { withAlpha } from "#/lib/color";
 
+import { GradientStops } from "./GradientStops";
 import {
 	Button,
 	ColorField,
-	ColorSwatch,
 	Field,
-	IconButton,
 	NumberField,
 	SegmentedField,
 	SelectField,
 	SliderField,
 	SwitchField,
-	useFieldFilter,
 	VectorField,
 } from "./kit";
-
-import styles from "./PaintField.module.css";
 
 type TChoice = TPaintKind | "none";
 
@@ -85,109 +80,6 @@ const paintOfKind = (kind: TPaintKind, from: TPaint | null, fallback: string): T
 				grainSeed: 1,
 			};
 	}
-};
-
-interface IGradientStopsProps {
-	stops: TGradientStop[];
-	onChange: (stops: TGradientStop[]) => void;
-	swatches?: string[];
-}
-
-/** A gradient's colours: a strip with a swatch per stop; the picked stop's colour and place below. */
-const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps) => {
-	// The same stop is picked here and on the canvas, where the Gradient tool drags them.
-	const picked = useEditor((s) => s.pickedStop);
-	const setPicked = useEditor((s) => s.setPickedStop);
-	const index = Math.min(picked, stops.length - 1);
-	const stop = stops[index];
-	const setStop = (changes: Partial<TGradientStop>) =>
-		onChange(stops.map((other, i) => (i === index ? { ...other, ...changes } : other)));
-	const add = () => {
-		// In the widest gap, halfway between its two colours.
-		const sorted = stops.map((one, i) => ({ ...one, i })).sort((a, b) => a.offset - b.offset);
-		let widest = 0;
-		for (let i = 1; i < sorted.length - 1; i++) {
-			if (
-				sorted[i + 1].offset - sorted[i].offset >
-				sorted[widest + 1].offset - sorted[widest].offset
-			) {
-				widest = i;
-			}
-		}
-		const before = sorted[widest];
-		const after = sorted[widest + 1] ?? before;
-		onChange([
-			...stops,
-			{
-				offset: (before.offset + after.offset) / 2,
-				color: mixColors(before.color, after.color, 0.5),
-			},
-		]);
-		setPicked(stops.length);
-	};
-	// Searched, the strip shows only when the stops are what's looked for, as a field would.
-	const filter = useFieldFilter("Gradient stops");
-	return (
-		<>
-			<div className={styles.stops} hidden={filter.hidden}>
-				<div
-					className={styles.strip}
-					style={{
-						background: paintToCss({ kind: "linear", stops, gradientAngle: 0, span: "surface" }),
-					}}
-				/>
-
-				<div className={styles.thumbs}>
-					{stops.map((one, i) => (
-						<span
-							// biome-ignore lint/suspicious/noArrayIndexKey: stops have no ids, and their order only changes by adding and removing
-							key={i}
-							className={styles.thumb}
-							style={{ left: `${one.offset * 100}%` }}
-						>
-							<ColorSwatch
-								color={one.color}
-								size={14}
-								isSelected={i === index}
-								label={`Stop ${i + 1} at ${Math.round(one.offset * 100)}%`}
-								onClick={() => setPicked(i)}
-							/>
-						</span>
-					))}
-				</div>
-
-				<IconButton icon="plus" label="Add stop" size="sm" onClick={add} />
-
-				<IconButton
-					icon="trash"
-					label="Remove stop"
-					size="sm"
-					disabled={stops.length <= 2}
-					onClick={() => {
-						onChange(stops.filter((_, i) => i !== index));
-						setPicked(Math.max(index - 1, 0));
-					}}
-				/>
-			</div>
-
-			<ColorField
-				label="Stop color"
-				value={stop.color}
-				swatches={swatches}
-				onChange={(color) => setStop({ color })}
-			/>
-
-			<SliderField
-				label="Stop position"
-				value={Math.round(stop.offset * 100)}
-				min={0}
-				max={100}
-				step={1}
-				suffix="%"
-				onChange={(value) => setStop({ offset: value / 100 })}
-			/>
-		</>
-	);
 };
 
 interface IPaintFieldProps {
