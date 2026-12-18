@@ -485,7 +485,12 @@ const AnimateChapter = () => (
 				<b>Start</b> sets where it begins, <b>Turn with path</b> faces it where it's going,{" "}
 				<b>Back and forth</b> sends it to the end and home again. A shape rides by its origin, a
 				group as one by its middle. No keyframes are made: reshape, move or animate the line and
-				what rides it goes along. Hide the line to show only the motion.
+				what rides it goes along. Hide the line to show only the motion. <b>Speed</b> is <b>Even</b>{" "}
+				all along the line, or <b>By points</b>: the same time between each pair of the line's
+				points, so points set closer together slow it down. <b>Offset</b> rides it beside the line,
+				and dragging it on the canvas slides it along the line. <b>Path</b> lists every line by
+				name, with a search, to choose one without clicking it. To take it off its line, hold{" "}
+				<Kbd>Ctrl</Kbd> while dragging it, or press <b>Release</b>: it stays where it is.
 			</p>
 
 			<p>

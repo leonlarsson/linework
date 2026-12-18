@@ -13,10 +13,13 @@ import type { TShape, TText } from "./schema";
 export type TOnPath = NonNullable<TText["onPath"]>;
 
 /** A line to set letters along: its length, and the place and direction at a distance along it. */
+/** How many straight pieces each curve of a measured line is taken as. */
+export const PIECES_PER_CURVE = 24;
+
 export const measurePath = (onPath: Pick<TOnPath, "curves" | "isClosed">) => {
 	const spots: TVec[] = [];
 	for (const curve of onPath.curves) {
-		const flat = flattenCurve(curve as TCurve, 24);
+		const flat = flattenCurve(curve as TCurve, PIECES_PER_CURVE);
 		spots.push(...(spots.length > 0 ? flat.slice(1) : flat));
 	}
 	const lengths = [0];
@@ -40,7 +43,7 @@ export const measurePath = (onPath: Pick<TOnPath, "curves" | "isClosed">) => {
 			angle: Math.atan2(to[1] - from[1], to[0] - from[0]),
 		};
 	};
-	return { total, at, spots };
+	return { total, at, spots, lengths };
 };
 
 export type TMeasuredPath = ReturnType<typeof measurePath>;

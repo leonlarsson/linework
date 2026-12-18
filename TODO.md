@@ -32,14 +32,17 @@ Built since (2026-12-18), each tried in a real browser:
 
 Left over from those, in order:
 
-- [ ] **Dragging something that rides a line does nothing you can see:** its own position changes but the line still decides where it is. Wanted: the drag slides it along the line (changing Start), or says why it won't move.
-- [ ] **The Solar System template still moves its planets by keyframes.** It could ride its orbit lines instead (49 tracks → a setting per planet), which is also what a person would do. It changes an approved template, so it waits for a yes.
+- [ ] **Speed along a path is even or by points, nothing between.** The Solar System now rides its orbit lines (no orbit keyframes; 49 tracks became 27), and a rider dragged on the canvas slides along its line. To hurry the comet past the sun its path has 96 points set where it is after equal times, which no one would place by hand. Wanted: an ease per lap, or a speed curve along the line.
 - [ ] **Linked copies share shapes, not groups.** A linked group's copies each change with their own counterpart (a planet's bands follow the first planet's bands), but a shape added to one group isn't added to the others, and keyframes are each copy's own. Wanted later: a group as one linked thing.
 - [ ] **Repeat is made once.** The count can't be changed after; a repeat that stays live until expanded is the next step, along a line as well as round a point.
 - [ ] **A scatter is made once too:** no brush that sprays dots while dragging, and the dots' sizes are a few steps, not a range.
 - [ ] **A track can't repeat by itself:** Repeat keyframes copies them to the loop's end; a switch on the track that does it without the copies would stay right when the loop's length changes.
 
 Not found wanting at this size: finding and selecting among 252 layers (search, groups that fold, pointing at a row outlines it, Zoom to selection, Alt+click and the right-click list for what's underneath), and changing the look of many shapes at once.
+
+## Drawing
+
+- [ ] **Paint with a shape (owner's idea, 2026-12-18):** an imported SVG, or any shape or group made here, as a brush. Pick it as the brush's stamp, then drag on the canvas to lay copies of it along the stroke. Settings to decide: spacing along the stroke, size and its variation, turning each stamp to the stroke's direction or by a random angle, scatter to either side, and whether the stamps are linked copies of the original (change it once, every stamp changes) or shapes of their own. A click places one. It should also work as a stroke style on an existing line (the shape repeated along it, staying live as the line is reshaped), which is the same thing as Repeat along a line. Builds on what's there: linked copies, Repeat, Scatter and moving along a path.
 
 ## Starting and saving
 

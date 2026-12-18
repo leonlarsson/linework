@@ -900,3 +900,55 @@
 .field[hidden] {
 	display: none;
 }
+
+/* ---------------------------------------------------------- PickField */
+
+/* A select's popup with a search box on top: the box stays, the list scrolls under it. */
+.pickPopup {
+	composes: selectPopup;
+	display: flex;
+	flex-direction: column;
+	max-height: min(320px, var(--available-height));
+	overflow: hidden;
+}
+
+.pickSearch {
+	all: unset;
+	box-sizing: border-box;
+	flex: none;
+	height: 24px;
+	margin-bottom: 4px;
+	padding: 0 6px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+	color: var(--text);
+	font-size: 12px;
+}
+
+.pickSearch:focus {
+	border-color: var(--accent);
+}
+
+.pickSearch::placeholder {
+	color: var(--text-faint);
+}
+
+.pickList {
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.pickEmpty {
+	padding: 4px 6px;
+	color: var(--text-muted);
+	font-size: 12px;
+}
+
+.pickEmpty:empty {
+	display: none;
+}
+
+.selectValue[data-empty] {
+	color: var(--text-muted);
+}

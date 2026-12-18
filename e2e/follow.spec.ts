@@ -57,11 +57,18 @@ test("a shape is set to move along a line by clicking the line", async ({ page }
 	await page.waitForTimeout(200);
 
 	// The panel names the line, and the line can be let go of.
-	await expect(
-		page.locator("[data-shape-link]").getByRole("button", { name: "Ellipse" }),
-	).toBeVisible();
+	await expect(page.getByRole("combobox", { name: "Path" })).toHaveText(/Ellipse/);
+	// Let go of, it stays where the line had it: its own place takes that up.
+	const onPage = () =>
+		read(page, (s) => {
+			const shape = s.doc.shapes[1];
+			return [shape.origin[0] + shape.transform.x, shape.origin[1] + shape.transform.y];
+		});
+	const before = await onPage();
 	await page.getByRole("button", { name: "Release", exact: true }).click();
 	expect(await read(page, (s) => s.doc.shapes[1].follow)).toBeNull();
+	const after = await onPage();
+	expect(Math.hypot(after[0] - before[0], after[1] - before[1])).toBeGreaterThan(50);
 });
 
 test("a group rides a line as one", async ({ page }) => {
@@ -101,4 +108,112 @@ test("a group rides a line as one", async ({ page }) => {
 	expect(await read(page, (s) => s.doc.shapes.every((shape) => shape.follow === null))).toBe(true);
 	await act(page, (s) => s.setTime(s.doc.animation.duration / 2));
 	await page.waitForTimeout(200);
+});
+
+test("dragging what rides a line slides it along the line", async ({ page }) => {
+	await openEditor(page, "/template/solar-system");
+	// The planets ride their orbits: no keyframes carry them.
+	const earth = await read(page, (s) => {
+		const group = s.doc.groups.find((each) => each.name === "Earth");
+		return {
+			pace: group?.follow?.pace,
+			line: s.doc.shapes.find((shape) => shape.id === group?.follow?.lineId)?.name,
+			tracks: s.doc.animation.tracks.filter((track) => track.shapeId === group?.id).length,
+		};
+	});
+	expect(earth).toEqual({ pace: "byPoints", line: "Earth's orbit", tracks: 0 });
+
+	const startBefore = await read(
+		page,
+		(s) => s.doc.groups.find((each) => each.name === "Earth")?.follow?.startShare,
+	);
+	const disc = await read(page, (s) => {
+		const shape = s.doc.shapes.find((each) => each.name === "Earth");
+		return shape
+			? [shape.origin[0] + shape.transform.x, shape.origin[1] + shape.transform.y]
+			: null;
+	});
+	expect(disc).not.toBe(null);
+	const from = await onCanvas(page, disc as [number, number]);
+	await page.keyboard.press("v");
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(from.x + 40, from.y + 4, { steps: 6 });
+	await page.mouse.up();
+	const after = await read(page, (s) => {
+		const group = s.doc.groups.find((each) => each.name === "Earth");
+		const shape = s.doc.shapes.find((each) => each.name === "Earth");
+		return {
+			start: group?.follow?.startShare,
+			// Its own place hasn't changed: the line carries it.
+			moved: shape ? [shape.transform.x, shape.transform.y] : null,
+		};
+	});
+	expect(after.start).not.toBe(startBefore);
+	expect(Math.abs((after.start ?? 0) - (startBefore ?? 0))).toBeLessThan(0.1);
+	expect(after.moved).toEqual([0, 0]);
+	// One undo puts it back.
+	await page.keyboard.press("Control+z");
+	expect(
+		await read(page, (s) => s.doc.groups.find((each) => each.name === "Earth")?.follow?.startShare),
+	).toBe(startBefore);
+});
+
+test("a path is chosen by name, and Ctrl while dragging takes a rider off its path", async ({
+	page,
+}) => {
+	await openEditor(page, "/template/solar-system");
+	await page
+		.locator("[data-layer-row]")
+		.filter({ hasText: /^Earth/ })
+		.first()
+		.click();
+	const lineOf = () =>
+		read(page, (s) => {
+			const follow = s.doc.groups.find((each) => each.name === "Earth")?.follow;
+			return follow
+				? (s.doc.shapes.find((shape) => shape.id === follow.lineId)?.name ?? null)
+				: null;
+		});
+	// By name: the list is searched as you type.
+	const path = page.getByRole("combobox", { name: "Path" });
+	await expect(path).toHaveText(/Earth's orbit/);
+	await path.click();
+	await expect(page.getByRole("option").first()).toBeVisible();
+	await page.keyboard.type("mars's or");
+	await expect(page.getByRole("option")).toHaveCount(1);
+	await page.getByRole("option", { name: "Mars's orbit" }).click();
+	expect(await lineOf()).toBe("Mars's orbit");
+	// The list closes, and the keys are the editor's again.
+	await expect(page.getByRole("option")).toHaveCount(0);
+	await page.keyboard.press("Control+z");
+	expect(await lineOf()).toBe("Earth's orbit");
+
+	// Ctrl while dragging: off the path, and to where the pointer goes.
+	const disc = await read(page, (s) => {
+		const shape = s.doc.shapes.find((each) => each.name === "Earth");
+		return shape ? [shape.origin[0], shape.origin[1]] : [0, 0];
+	});
+	const from = await onCanvas(page, disc as [number, number]);
+	const steps = await read(page, (s) => s.past.length);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.keyboard.down("Control");
+	await page.mouse.move(from.x + 60, from.y - 90, { steps: 6 });
+	await page.mouse.up();
+	await page.keyboard.up("Control");
+	const freed = await read(page, (s) => {
+		const shape = s.doc.shapes.find((each) => each.name === "Earth");
+		return {
+			follow: s.doc.groups.find((each) => each.name === "Earth")?.follow ?? null,
+			moved: shape ? [shape.transform.x, shape.transform.y] : null,
+			zoom: s.view.zoom,
+			steps: s.past.length,
+		};
+	});
+	expect(freed.follow).toBeNull();
+	// It went with the pointer, 60 across and 90 up on screen, give or take the first few pixels.
+	expect((freed.moved?.[0] ?? 0) * freed.zoom).toBeGreaterThan(45);
+	expect((freed.moved?.[1] ?? 0) * freed.zoom).toBeLessThan(-70);
+	expect(freed.steps).toBe(steps + 1);
 });

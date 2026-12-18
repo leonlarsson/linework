@@ -615,12 +615,35 @@ test("pointing at a layer outlines it on the canvas", async ({ page }) => {
 
 test("a duplicated group keeps its own keyframes", async ({ page }) => {
 	await openEditor(page, "/template/solar-system");
+	// Earth rides its orbit without keyframes: give its group some of its own.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			const group = doc.groups.find((one) => one.name === "Earth");
+			doc.animation.tracks.push({
+				id: "earth-fade",
+				shapeId: group?.id ?? "",
+				property: "opacity",
+				keys: [
+					{ id: "fade-a", time: 0, value: 1, ease: "linear" },
+					{ id: "fade-b", time: 10, value: 0.5, ease: "linear" },
+				],
+			});
+		}),
+	);
 	await page
 		.locator("[data-layer-row]")
 		.filter({ hasText: /^Earth/ })
 		.first()
 		.click();
 	await page.keyboard.press("Control+d");
+	// The copy rides the same orbit.
+	expect(
+		await read(page, (s) =>
+			s.doc.groups
+				.filter((one) => one.name === "Earth" || one.name.startsWith("Earth copy"))
+				.map((group) => group.follow?.lineId),
+		),
+	).toHaveLength(2);
 	// Each group named after the planet, with how many keyframes each of its own tracks holds.
 	const earths = () =>
 		read(page, (s) =>

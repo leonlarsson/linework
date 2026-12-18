@@ -1,5 +1,6 @@
-import { TAU, type TVec } from "#/lib/math";
+import { applyMatrix, boundsOf, TAU, type TVec } from "#/lib/math";
 
+import { matrixOfShape } from "../displayList";
 import { newEffect } from "../effects";
 import { newId } from "../ids";
 import {
@@ -11,7 +12,15 @@ import {
 	newShape,
 	polygonShape,
 } from "../makers";
-import type { TDoc, TGroup, TPaint, TShape, TTrack } from "../schema";
+import {
+	FollowSchema,
+	type TDoc,
+	type TFollow,
+	type TGroup,
+	type TPaint,
+	type TShape,
+	type TTrack,
+} from "../schema";
 
 import {
 	along,
@@ -20,6 +29,7 @@ import {
 	CY,
 	cutOut,
 	distanceAt,
+	evenTimeAngles,
 	fading,
 	HEIGHT,
 	halfRing,
@@ -27,7 +37,6 @@ import {
 	LOOP,
 	onOrbit,
 	orbitPath,
-	orbitTracks,
 	profile,
 	TILT,
 	tidy,
@@ -566,6 +575,10 @@ const WORLDS: IWorld[] = [
 	},
 ];
 
+/** The comet's orbit: long and thin, in close to the sun and far back out. And where on it it starts. */
+const COMET: IOrbit = { reach: 520, stretch: 0.8, turn: 3.6 };
+const COMET_START = 1.9;
+
 /** The ones too small to count: a rock in the belt, and one far out on a long, leaning orbit. */
 const DWARFS: IWorld[] = [
 	{
@@ -594,19 +607,66 @@ const DWARFS: IWorld[] = [
 	},
 ];
 
-/** A world as a group that keyframes carry around its orbit, with everything that goes with it. */
+/** How many points a stretched orbit's path has: the more it's stretched, the more it takes to speed its rider up smoothly. */
+const pointCountOf = (orbit: IOrbit) => ((orbit.stretch ?? 0) > 0.5 ? 96 : 24);
+
+/** The angles an orbit's path has its points at: quarters, or equal times apart when stretched. */
+const pathAngles = (orbit: IOrbit, start: number) =>
+	orbit.stretch ? evenTimeAngles(orbit, start, pointCountOf(orbit)) : undefined;
+
+/**
+ * How a group rides its orbit's path, `turnCount` times a loop, with `center` on the line. It
+ * takes the same time between each pair of the path's points: a round orbit's four quarters
+ * give it one speed around, and a stretched orbit's points lie where it is after equal times,
+ * so it hurries past the sun. Which path it is, is filled in once all are made (`rideOrbits`).
+ */
+const alongOrbit = (
+	orbit: IOrbit,
+	start: number,
+	turnCount: number,
+	center: TVec,
+	members: TShape[],
+): TFollow => {
+	// A group is carried by the middle of everything in it, which isn't the globe's.
+	const box = boundsOf(
+		members.flatMap((shape) => {
+			const matrix = matrixOfShape(shape);
+			return shape.points.map((point) => applyMatrix(matrix, [point.x, point.y]));
+		}),
+	);
+	const turns = start / TAU;
+	return FollowSchema.parse({
+		lineId: "",
+		lapCount: turnCount,
+		pace: "byPoints",
+		// A stretched orbit's path starts where its rider does and runs the way it goes; a round
+		// one's starts at the right and runs the other way.
+		startShare: orbit.stretch ? 0 : turns - Math.floor(turns),
+		isReversed: !orbit.stretch,
+		offset: [
+			tidy((box.minX + box.maxX) / 2 - center[0]),
+			tidy((box.minY + box.maxY) / 2 - center[1]),
+		],
+	});
+};
+
+/** Gives each group that rides an orbit the path of that name: "Earth" rides "Earth's orbit". */
+const rideOrbits = (made: IMade) => {
+	for (const group of made.groups ?? []) {
+		if (group.follow) {
+			const path = made.shapes.find((shape) => shape.name === `${group.name}'s orbit`);
+			group.follow = path ? { ...group.follow, lineId: path.id } : null;
+		}
+	}
+	return made;
+};
+
+/** A world as a group that rides its orbit's path, with everything that goes with it. */
 const worldOf = (world: IWorld): IMade => {
 	const center = onOrbit(world.orbit, world.start);
 	const group = makeGroup(world.name);
 	const groups: TGroup[] = [group];
-	const keysPerTurn = world.orbit.stretch ? 16 : 8;
-	const tracks: TTrack[] = orbitTracks(
-		group.id,
-		world.orbit,
-		world.start,
-		world.turnCount,
-		keysPerTurn,
-	);
+	const tracks: TTrack[] = [];
 	const shapes: TShape[] = [];
 	const take = (made: IMade | undefined) => {
 		for (const shape of made?.shapes ?? []) {
@@ -655,6 +715,7 @@ const worldOf = (world: IWorld): IMade => {
 		...caption(group.id, [center[0], top], world.name.toUpperCase(), isSmall ? 12 : 15, `${INK}e6`),
 		...caption(group.id, [center[0], top + (isSmall ? 13 : 15)], world.note, 9, `${INK}88`),
 	);
+	group.follow = alongOrbit(world.orbit, world.start, world.turnCount, center, shapes);
 	return { shapes, groups, tracks };
 };
 
@@ -965,14 +1026,30 @@ const plane = (): IMade => {
 		);
 	}
 	shapes.push(
-		orbitPath("Pluto's orbit", DWARFS[1].orbit, {
+		// Ceres keeps to the belt, which is drawn as rocks: its own path is there but not shown.
+		orbitPath("Ceres's orbit", DWARFS[0].orbit, {
 			groupId: paths.id,
-			stroke: stroke("#c49a7866", 1.2, { dashLength: 7, dashGap: 7 }),
+			isHidden: true,
+			stroke: stroke("#c9bfb466", 1),
 		}),
-		orbitPath("Comet's orbit", COMET, {
-			groupId: paths.id,
-			stroke: stroke(`${CYAN}40`, 1, { dashLength: 2, dashGap: 7, cap: "round" }),
-		}),
+		orbitPath(
+			"Pluto's orbit",
+			DWARFS[1].orbit,
+			{
+				groupId: paths.id,
+				stroke: stroke("#c49a7866", 1.2, { dashLength: 7, dashGap: 7 }),
+			},
+			pathAngles(DWARFS[1].orbit, DWARFS[1].start),
+		),
+		orbitPath(
+			"Comet's orbit",
+			COMET,
+			{
+				groupId: paths.id,
+				stroke: stroke(`${CYAN}40`, 1, { dashLength: 2, dashGap: 7, cap: "round" }),
+			},
+			pathAngles(COMET, COMET_START),
+		),
 	);
 
 	// Rocks between Mars and Jupiter, and ice past Neptune: dashes short enough to be dots,
@@ -1176,14 +1253,11 @@ const sun = (): IMade => {
 
 // ---------------------------------------------------------------- the comet
 
-/** A long, thin orbit that comes in close to the sun and swings far back out. */
-const COMET: IOrbit = { reach: 520, stretch: 0.8, turn: 3.6 };
-
 const comet = (): IMade => {
-	const start = 1.9;
+	const start = COMET_START;
 	const [x, y] = onOrbit(COMET, start);
 	const group = makeGroup("Comet");
-	const tracks: TTrack[] = orbitTracks(group.id, COMET, start, 1, 32);
+	const tracks: TTrack[] = [];
 	// Two tails left behind along its path, longer the closer it comes to the sun.
 	const tail = (name: string, length: number, width: number, bend: number, colors: string[]) => {
 		const a = makePoint([x, y]);
@@ -1234,6 +1308,7 @@ const comet = (): IMade => {
 		}),
 		...caption(group.id, [x, y + 34], "COMET", 12, `${INK}cc`),
 	];
+	group.follow = alongOrbit(COMET, start, 1, [x, y], shapes);
 	return { shapes, groups: [group], tracks };
 };
 
@@ -1289,16 +1364,18 @@ const meteors = (): IMade => {
  * under it, and whatever it has of bands, rings and moons.
  */
 export const createSolarDoc = (): TDoc => {
-	const made = join(
-		sky(),
-		plane(),
-		sun(),
-		...WORLDS.slice(0, 4).map(worldOf),
-		worldOf(DWARFS[0]),
-		...WORLDS.slice(4).map(worldOf),
-		worldOf(DWARFS[1]),
-		comet(),
-		meteors(),
+	const made = rideOrbits(
+		join(
+			sky(),
+			plane(),
+			sun(),
+			...WORLDS.slice(0, 4).map(worldOf),
+			worldOf(DWARFS[0]),
+			...WORLDS.slice(4).map(worldOf),
+			worldOf(DWARFS[1]),
+			comet(),
+			meteors(),
+		),
 	);
 	return newDoc({
 		name: "Solar System",

@@ -7,7 +7,7 @@ import { wholeGroupOf } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { groupValueAt, poseShape, type TGroupProperty } from "#/doc/pose";
-import type { TBlend, TDoc, TGroup, TShape, TText } from "#/doc/schema";
+import type { TBlend, TDoc, TFollow, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { keyStateOf } from "#/editor/animate";
 import {
@@ -42,6 +42,7 @@ import {
 	changeFollow,
 	followLine,
 	followOfRiders,
+	linesToRide,
 	releaseFollow,
 	ridersOf,
 } from "#/editor/follow";
@@ -82,6 +83,7 @@ import {
 	IconButtonGroup,
 	NumberField,
 	PanelFilter,
+	PickField,
 	SearchField,
 	Section,
 	SegmentedField,
@@ -386,6 +388,11 @@ const LinkSection = ({ shapes }: { shapes: TShape[] }) => {
 	);
 };
 
+const PACES: { value: TFollow["pace"]; label: string }[] = [
+	{ value: "even", label: "Even" },
+	{ value: "byPoints", label: "By points" },
+];
+
 /** Riding a line: which one, how many times a loop, from where, and which way it faces. */
 const FollowSection = () => {
 	const doc = useEditor((s) => s.doc);
@@ -394,9 +401,26 @@ const FollowSection = () => {
 	const follow = followOfRiders(riders);
 	const line = follow ? doc.shapes.find((shape) => shape.id === follow.lineId) : undefined;
 	const pick = () => pickLine(FOLLOW_STATUS, canBeFollowed, (lineId) => void followLine(lineId));
+	// Every line it could ride, by name, the top of the layer list first.
+	const lines = linesToRide({ doc, selection })
+		.map((shape) => ({ value: shape.id, label: shape.name }))
+		.reverse();
+	const path = (
+		<PickField
+			label="Path"
+			hint="The line it rides: choose one by name here, or click one on the canvas. Moving or reshaping that line moves what rides it."
+			value={line?.id ?? null}
+			placeholder={follow ? "Line deleted" : "None"}
+			options={lines}
+			onChange={(lineId) => void followLine(lineId)}
+			onHighlight={(lineId) => setOverlay({ pointedIds: lineId ? [lineId] : [] })}
+		/>
+	);
 	if (!follow) {
 		return (
 			<Section title="Motion path" id="follow">
+				{path}
+
 				<FieldRow>
 					<Tooltip label="Then click a line: this rides along it once per loop, and keeps to the line when you reshape it.">
 						<Button size="sm" onClick={pick}>
@@ -409,9 +433,7 @@ const FollowSection = () => {
 	}
 	return (
 		<Section title="Motion path" id="follow">
-			<Field label="Path" hint="The line it rides. Moving or reshaping that line moves it.">
-				{line ? <ShapeLink shape={line} /> : <span className={styles.gone}>Line deleted</span>}
-			</Field>
+			{path}
 
 			<NumberField
 				label="Laps"
@@ -432,6 +454,22 @@ const FollowSection = () => {
 				step={1}
 				suffix="%"
 				onChange={(value) => changeFollow({ startShare: value / 100 }, "follow-start")}
+			/>
+
+			<SegmentedField
+				label="Speed"
+				hint="Even keeps one speed all along the line. By points takes the same time between each pair of the line's points, so points set closer together slow it down."
+				value={follow.pace}
+				options={PACES}
+				onChange={(pace) => changeFollow({ pace })}
+			/>
+
+			<VectorField
+				label="Offset"
+				hint="How far from the line it rides, across and down."
+				value={follow.offset}
+				step={1}
+				onChange={([x, y]) => changeFollow({ offset: [x, y] }, "follow-offset")}
 			/>
 
 			<SwitchField
@@ -456,13 +494,17 @@ const FollowSection = () => {
 			/>
 
 			<FieldRow>
-				<Button size="sm" onClick={pick}>
-					Pick another path
-				</Button>
+				<Tooltip label="Then click a line on the canvas.">
+					<Button size="sm" onClick={pick}>
+						Pick on canvas
+					</Button>
+				</Tooltip>
 
-				<Button size="sm" onClick={releaseFollow}>
-					Release
-				</Button>
+				<Tooltip label="Takes it off the line, where it is now. Ctrl while dragging it does the same.">
+					<Button size="sm" onClick={() => releaseFollow()}>
+						Release
+					</Button>
+				</Tooltip>
 			</FieldRow>
 		</Section>
 	);

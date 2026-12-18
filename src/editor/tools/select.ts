@@ -18,6 +18,7 @@ import {
 
 import { valueAt, writeAnimated } from "../animate";
 import { copiesWithTracks, exitGroup, selectUnderPointer } from "../commands";
+import { isRiding, releaseFollow, slideRidersTo } from "../follow";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
 import { boundsOfShape } from "../hitTest";
 import { reachScale } from "../pointer";
@@ -490,6 +491,21 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 				drag.toOwn = moveThroughGroups(drag.starts);
 			}
 			drag.hasMoved = true;
+			// What rides a line is slid along it: the line decides where it is, so its own place
+			// changing would show nothing.
+			if (!drag.isAlt && isRiding()) {
+				if (!pointer.mod) {
+					slideRidersTo(pointer.doc, drag.key);
+					state.setStatus("Sliding along its path · Ctrl: take it off the path");
+					return;
+				}
+				// With Ctrl it comes off its line where it is, and moves freely from there.
+				releaseFollow(drag.key);
+				drag.starts = startsOf(editor().selection.shapeIds);
+				drag.from = pointer.doc;
+				drag.toOwn = moveThroughGroups(drag.starts);
+				state.setStatus(null);
+			}
 			if (pointer.shift) {
 				if (Math.abs(dx) > Math.abs(dy)) {
 					dy = 0;

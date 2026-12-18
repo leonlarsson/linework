@@ -133,29 +133,52 @@ export const onOrbit = (orbit: IOrbit, angle: number): TVec => {
 	];
 };
 
-/** An orbit's path as a shape: four curves, exact however the orbit lies. */
-export const orbitPath = (name: string, orbit: IOrbit, look: Partial<TShape>) => {
+/** The four quarters of a turn: where a round orbit's path has its points. */
+const QUARTERS = [0, 1, 2, 3].map((quarter) => (quarter * TAU) / 4);
+
+/**
+ * An orbit's path as a shape: a curve from each angle to the next and back to the first, exact
+ * however the orbit lies. Four quarters by default; a stretched orbit is given the angles its
+ * rider is at after equal times (`evenTimeAngles`), so the points lie closer where it's slow.
+ */
+export const orbitPath = (
+	name: string,
+	orbit: IOrbit,
+	look: Partial<TShape>,
+	angles: number[] = QUARTERS,
+) => {
 	const { x, y } = partsOf(orbit);
-	const spots = [0, 1, 2, 3].map((quarter) => {
-		const angle = (quarter * TAU) / 4;
+	const spots = angles.map((angle, i) => {
+		const next = angles[(i + 1) % angles.length];
+		// How far round the next point is, the short way in the direction the path runs.
+		const first = angles[1] - angles[0];
+		let sweep = next - angle;
+		if (first > 0 && sweep <= 0) {
+			sweep += TAU;
+		} else if (first < 0 && sweep >= 0) {
+			sweep -= TAU;
+		}
 		return {
 			point: makePoint(onOrbit(orbit, angle)),
-			// The way it's heading there, a quarter circle's handle long.
+			// The way it's heading there, for a quarter turn's handle this is `QUARTER` long.
 			heading: [
-				(-x.cos * Math.sin(angle) + x.sin * Math.cos(angle)) * QUARTER + 0,
-				(-y.cos * Math.sin(angle) + y.sin * Math.cos(angle)) * QUARTER + 0,
+				-x.cos * Math.sin(angle) + x.sin * Math.cos(angle),
+				-y.cos * Math.sin(angle) + y.sin * Math.cos(angle),
 			] as TVec,
+			handle: Math.abs(sweep - TAU / 4) < 1e-9 ? QUARTER : (4 / 3) * Math.tan(sweep / 4),
 		};
 	});
 	return newShape({
 		name,
 		points: spots.map((spot) => spot.point),
 		edges: spots.map((spot, i) => {
-			const next = spots[(i + 1) % 4];
-			return makeEdge(spot.point.id, next.point.id, spot.heading, [
-				-next.heading[0] + 0,
-				-next.heading[1] + 0,
-			]);
+			const next = spots[(i + 1) % spots.length];
+			return makeEdge(
+				spot.point.id,
+				next.point.id,
+				[spot.heading[0] * spot.handle + 0, spot.heading[1] * spot.handle + 0],
+				[-next.heading[0] * spot.handle + 0, -next.heading[1] * spot.handle + 0],
+			);
 		}),
 		origin: [CX + x.middle, CY + y.middle],
 		...look,
@@ -168,6 +191,25 @@ const timeAt = (orbit: IOrbit, start: number, angle: number, turnCount: number) 
 	// It sweeps equal areas in equal times: fast near the sun, slow far from it.
 	const swept = (at: number) => at - stretch * Math.sin(at);
 	return ((swept(start) - swept(angle)) / (TAU * turnCount)) * LOOP;
+};
+
+/**
+ * The angles something on an orbit is at after equal times, `count` of them in one turn from
+ * `start`: fast near the sun, so further apart there. A path with its points at these carries
+ * a rider paced by its points at the speed an orbit that shape has.
+ */
+export const evenTimeAngles = (orbit: IOrbit, start: number, count: number) => {
+	const stretch = orbit.stretch ?? 0;
+	const swept = (at: number) => at - stretch * Math.sin(at);
+	let angle = start;
+	return Array.from({ length: count }, (_, i) => {
+		const wanted = swept(start) - (TAU * i) / count;
+		// Newton's way to the angle that has swept that much.
+		for (let step = 0; step < 12; step++) {
+			angle -= (swept(angle) - wanted) / (1 - stretch * Math.cos(angle));
+		}
+		return angle;
+	});
 };
 
 /** The angles keyframes are set at, from the start to the end of the loop, `count` to a turn. */
@@ -184,58 +226,6 @@ const anglesOf = (start: number, turnCount: number, count: number, from = 0) => 
 	}
 	angles.push(end);
 	return angles;
-};
-
-/**
- * Keyframes that take a group around an orbit, from `start`, `turnCount` times a loop. Its
- * place across and its place down the page each swing like a pendulum, so each gets keyframes
- * at its own turning points and evenly between, with a custom ease that follows the swing:
- * the group stays on the drawn orbit, and keeps to the speed an orbit that shape has.
- */
-export const orbitTracks = (
-	groupId: string,
-	orbit: IOrbit,
-	start: number,
-	turnCount: number,
-	keysPerTurn = 8,
-): TTrack[] => {
-	const { x, y, stretch } = partsOf(orbit);
-	return [
-		{ property: "x", swing: x },
-		{ property: "y", swing: y },
-	].map(({ property, swing }) => {
-		const at = (angle: number) => swing.cos * Math.cos(angle) + swing.sin * Math.sin(angle);
-		// How fast the value changes, in units a second.
-		const speed = (angle: number) =>
-			((-swing.cos * Math.sin(angle) + swing.sin * Math.cos(angle)) * -(TAU * turnCount)) /
-			LOOP /
-			(1 - stretch * Math.cos(angle));
-		const turning = Math.atan2(swing.sin, swing.cos);
-		const angles = anglesOf(start, turnCount, keysPerTurn, turning);
-		const keys: TKeyframe[] = angles.map((angle, i) => {
-			const time = i === angles.length - 1 ? LOOP : timeAt(orbit, start, angle, turnCount);
-			const next = angles[i + 1] ?? angle - TAU / keysPerTurn;
-			const change = at(next) - at(angle);
-			const length = timeAt(orbit, start, next, turnCount) - timeAt(orbit, start, angle, turnCount);
-			const key: TKeyframe = {
-				id: newId(),
-				time: Math.max(time, 0) + 0,
-				value: tidy(at(angle) - at(start)),
-				ease: "linear",
-			};
-			if (Math.abs(change) > 1e-6) {
-				key.ease = "custom";
-				key.easeCurve = [
-					1 / 3,
-					(speed(angle) * length) / 3 / change + 0,
-					2 / 3,
-					1 - (speed(next) * length) / 3 / change + 0,
-				];
-			}
-			return key;
-		});
-		return { id: newId(), shapeId: groupId, property, keys };
-	});
 };
 
 /**

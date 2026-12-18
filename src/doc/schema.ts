@@ -254,6 +254,13 @@ export const FollowSchema = z.object({
 	isReversed: z.boolean().default(false),
 	/** Goes to the end and comes back, instead of starting over from the start. */
 	goesBackAndForth: z.boolean().default(false),
+	/**
+	 * How its speed is set: `even` is the same speed all along the line; `byPoints` takes the
+	 * same time between each pair of the line's points, so points set closer slow it down.
+	 */
+	pace: z.enum(["even", "byPoints"]).default("even"),
+	/** How far from the line it rides, across and down the page. */
+	offset: z.tuple([z.number(), z.number()]).default([0, 0]),
 });
 export type TFollow = z.output<typeof FollowSchema>;
 

@@ -13,6 +13,7 @@ import {
 	FieldRow,
 	Hint,
 	NumberField,
+	PickField,
 	SegmentedField,
 	SelectField,
 	SliderField,
@@ -52,6 +53,12 @@ type TAlign = "left" | "center" | "right";
 type TTool = "select" | "edit" | "pen" | "line" | "dot";
 type TPanel = "shape" | "effects" | "document";
 type TSnap = "grid" | "points" | "off";
+
+/** A long list, for the dropdown that's searched. */
+const PICK_OPTIONS = Array.from({ length: 24 }, (_, i) => ({
+	value: `orbit-${i + 1}`,
+	label: `Orbit ${i + 1}`,
+}));
 
 const SWATCHES = [
 	"#2ff0b4",
@@ -575,6 +582,7 @@ const InspectorBlock = () => {
 	const [strokeWidth, setStrokeWidth] = useState(2.5);
 	const [cap, setCap] = useState<TCap>("round");
 	const [join, setJoin] = useState<TJoin>("round");
+	const [picked, setPicked] = useState<string | null>("orbit-3");
 	const [dashLength, setDashLength] = useState(0);
 	const [paintKind, setPaintKind] = useState<TPaintKind>("solid");
 	const [fillColor, setFillColor] = useState("#ff4d3d80");
@@ -712,6 +720,14 @@ const InspectorBlock = () => {
 										{ value: "round", label: "Round" },
 										{ value: "bevel", label: "Bevel" },
 									]}
+								/>
+
+								<PickField
+									label="Path"
+									hint="A dropdown for a long list: type to narrow it by name."
+									value={picked}
+									onChange={setPicked}
+									options={PICK_OPTIONS}
 								/>
 
 								<NumberField

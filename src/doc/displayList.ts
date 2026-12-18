@@ -29,7 +29,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
-import { isHeadingBack, shareAlong } from "./follow";
+import { distanceOfShare, isHeadingBack, shareAlong } from "./follow";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
@@ -283,10 +283,17 @@ const poseFollowers = (
 		if (!path || path.total <= 0) {
 			return;
 		}
-		const along = shareAlong(follow, time, doc.animation.duration) * path.total;
+		const along = distanceOfShare(
+			path,
+			shareAlong(follow, time, doc.animation.duration),
+			follow.pace,
+		);
 		const here = path.at(along);
 		const spot = applyMatrix(line.matrix, here.spot);
-		let by = translation(spot[0] - anchor[0], spot[1] - anchor[1]);
+		let by = translation(
+			spot[0] + follow.offset[0] - anchor[0],
+			spot[1] + follow.offset[1] - anchor[1],
+		);
 		if (follow.turnsWithLine) {
 			// The way the line runs on the page, a short step ahead of here.
 			const ahead = applyMatrix(line.matrix, [
@@ -308,10 +315,14 @@ const poseFollowers = (
 			const members = shapes.filter((posed) =>
 				pathOfGroup(doc, posed.base.groupId).includes(group),
 			);
-			const corners = members.flatMap((posed) =>
-				posed.shape.points.map((point) => applyMatrix(posed.matrix, [point.x, point.y])),
+			// Its middle as the document has it, not as it's posed: what moves inside the group
+			// (a moon going round) mustn't shake the whole of it on its line.
+			const box = boundsOf(
+				members.flatMap((posed) => {
+					const matrix = matrixOfShape(posed.base);
+					return posed.base.points.map((point) => applyMatrix(matrix, [point.x, point.y]));
+				}),
 			);
-			const box = boundsOf(corners);
 			if (group.follow && !isEmptyBounds(box)) {
 				carry(group.follow, members, [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]);
 			}
