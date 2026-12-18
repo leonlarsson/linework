@@ -310,8 +310,18 @@ const onDown = (pointer: IPointer) => {
 		};
 		return;
 	}
-	const inside = enteredGroupOf(state);
-	const [hit] = pickableAt(pointer.doc);
+	let inside = enteredGroupOf(state);
+	let [hit] = pickableAt(pointer.doc);
+	if (!hit && inside !== null && !pointer.shift && pointer.clickCount < 2) {
+		// A press on a shape outside the group being worked in steps out and takes that shape.
+		const [outside] = pickableAt(pointer.doc, undefined, true);
+		if (outside) {
+			state.select(NO_SELECTION);
+			state.enterGroup(null);
+			inside = null;
+			hit = outside;
+		}
+	}
 	if (!hit && !pointer.shift && pointer.clickCount < 2 && isInSelectionBox(pointer)) {
 		// Nothing under the press, but it's inside the box around what's selected: that moves
 		// it, so a shape with nothing filled can be dragged by its middle. A click alone deselects.

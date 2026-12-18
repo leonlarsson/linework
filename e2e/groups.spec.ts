@@ -365,11 +365,10 @@ test("a double click steps into a group, where only its shapes are picked and ne
 	expect(await now()).toEqual({ inside: "Group 2", selected: ["A", "B"], isEditing: false });
 	await expect(page.getByRole("button", { name: "Exit group" })).toBeVisible();
 
-	// What's outside can't be picked from in here: a click there, as on nothing, lets go of
-	// everything and steps out, so nothing stays faint with nothing selected.
+	// A click on what's outside steps out and takes it.
 	await page.waitForTimeout(700);
 	await page.mouse.click(d.x, d.y);
-	expect(await now()).toEqual({ inside: null, selected: [], isEditing: false });
+	expect(await now()).toEqual({ inside: null, selected: ["D"], isEditing: false });
 	await page.waitForTimeout(700);
 	await page.mouse.dblclick(a.x, a.y);
 	expect((await now()).inside).toBe("Group 2");

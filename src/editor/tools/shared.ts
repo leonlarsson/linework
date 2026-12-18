@@ -25,9 +25,14 @@ export const posedNow = (shapeId: string | null): IPosedShape | null =>
  * The shapes under a spot that can be picked, topmost first: all of them at the top of the
  * document, only those in the group being worked inside otherwise.
  */
-export const pickableAt = (at: TVec, reach = pickReach()): IPosedShape[] => {
+export const pickableAt = (
+	at: TVec,
+	reach = pickReach(),
+	/** Also what's outside the group being worked in. */
+	isEverywhere = false,
+): IPosedShape[] => {
 	const state = editor();
-	const inside = enteredGroupOf(state);
+	const inside = isEverywhere ? null : enteredGroupOf(state);
 	// Picked as the canvas shows it (Solo, Outline view), then handed on as the document has it.
 	const shown = shownDocOf(state);
 	const scene = sceneNow();
