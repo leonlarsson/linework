@@ -209,24 +209,23 @@ test("the Mona Lisa opens as a mesh whose scan sweeps down it", async ({ page })
 		return Object.values(shape?.surfaces ?? {}).filter(Boolean).length;
 	});
 	expect(facets).toBeGreaterThan(2000);
-	// The lit wires show only through the scan's window, which travels down over the loop.
-	expect(
-		await read(page, (s) => s.doc.groups.find((group) => group.name === "Scan")?.isClipped),
-	).toBe(true);
-	const windowY = (time: number) =>
+	// The wires light up where a gradient in their stroke is, and it slides down over the loop.
+	const lineOf = (time: number) =>
 		act(page, (s, at) => s.setTime(at), time).then(() =>
 			read(page, (s) => {
-				const id = s.doc.shapes.find((shape) => shape.name === "Scan window")?.id;
-				const track = s.doc.animation.tracks.find(
-					(each) => each.shapeId === id && each.property === "y",
-				);
-				const keys = track?.keys ?? [];
+				const id = s.doc.shapes.find((shape) => shape.name === "Lit wires")?.id;
+				const keys =
+					s.doc.animation.tracks.find(
+						(each) => each.shapeId === id && each.property === "strokePaint",
+					)?.keys ?? [];
 				const [from, to] = [keys[0], keys[keys.length - 1]];
-				const [start, end] = [Number(from.value), Number(to.value)];
-				return start + ((end - start) * (s.time - from.time)) / (to.time - from.time);
+				const yOf = (value: unknown) =>
+					(value as { gradientLine: [number, number][] }).gradientLine[1][1];
+				const share = (s.time - from.time) / (to.time - from.time);
+				return yOf(from.value) + (yOf(to.value) - yOf(from.value)) * share;
 			}),
 		);
-	expect(await windowY(4)).toBeGreaterThan(await windowY(1));
+	expect(await lineOf(4)).toBeGreaterThan(await lineOf(1));
 });
 
 test("a still export shows the frame picked in the dialog", async ({ page }) => {
