@@ -612,3 +612,32 @@ test("pointing at a layer outlines it on the canvas", async ({ page }) => {
 	await page.waitForTimeout(200);
 	expect((await canvas.screenshot()).toString("base64")).toBe(plain);
 });
+
+test("a duplicated group keeps its own keyframes", async ({ page }) => {
+	await openEditor(page, "/template/solar-system");
+	await page
+		.locator("[data-layer-row]")
+		.filter({ hasText: /^Earth/ })
+		.first()
+		.click();
+	await page.keyboard.press("Control+d");
+	// Each group named after the planet, with how many keyframes each of its own tracks holds.
+	const earths = () =>
+		read(page, (s) =>
+			s.doc.groups
+				.filter((one) => one.name === "Earth" || one.name.startsWith("Earth copy"))
+				.map((group) =>
+					s.doc.animation.tracks
+						.filter((track) => track.shapeId === group.id)
+						.map((track) => `${track.property}:${track.keys.length}`)
+						.join(),
+				),
+		);
+	const [original, copy] = await earths();
+	expect(original).not.toBe("");
+	expect(copy).toBe(original);
+	// Copy and paste carries them too.
+	await page.keyboard.press("Control+c");
+	await page.keyboard.press("Control+v");
+	expect(await earths()).toEqual([original, original, original]);
+});

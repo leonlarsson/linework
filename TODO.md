@@ -15,7 +15,22 @@ Planned work that has been discussed but not built yet, roughly in order within 
 
 ## Making something big by hand
 
-- [ ] **Could a person make the largest template by hand? (owner's question, 2026-12-17):** go through building something of that size with only the editor, with no code, and write down every place it's slow or can't be done: working with hundreds of layers and nested groups, selecting what's under other things, dragging curves, moving one thing around a path by keyframes, repeating a part (a moon system, a row of bands) and changing all copies at once, scattering many points, timing many tracks together. Then order what's missing for a power user and for a newcomer, and build from the top.
+Reviewed 2026-12-18 by building the Solar System's kinds of parts with only the editor (mouse and keys, in a real browser). The template is 252 shapes in 44 groups (11 of them clipping masks), 4,803 points, 23 texts, 96 effects, and 49 tracks holding 2,143 keyframes, 972 of them with an ease curve worked out by code. Verdict: the drawing can be made by hand, slowly; the motion can't.
+
+What already works by hand: a planet (a disc, bands across it, grouped, masked by the disc) took 12 actions; gradients, glow, width profiles, text on a line, clipping masks, group effects (the sun's spin) and group opacity are all within reach of the panels. A duplicated or pasted group now keeps its own keyframes (it lost them until this review).
+
+In order of what to build:
+
+- [ ] **Move along a path.** The one thing the template is made of that a person can't do. Each orbit is two tracks (across, down) with a keyframe at every turning point and a custom ease between, repeated for every turn: Earth alone is 4 turns. By hand, eight drags a turn with Auto-key gives a path of straight pieces that stops at each keyframe, and there's no way to say "again, 3 more times". Wanted: pick a shape or group and a line, and it rides the line a whole number of times per loop, at an even speed or the line's own, upright or turned to face where it's going (the comet's tail needs that), with a start offset. Stored as one thing on the shape (like an effect), not as keyframes, so the line can be reshaped after.
+- [ ] **A selected shape moves when dragged from inside its box.** Found in the first minute: a small circle with no fill can't be moved by dragging. Its inside is empty, so the press starts a selection box; its edge at that size is under the resize handles, so the press resizes it. Wanted: with one or more shapes selected, a press inside their box that hits nothing else moves them (a press outside still boxes), and handles of a shape smaller than about 40px on screen sit outside its box.
+- [ ] **Work on many keyframes at once.** Selected keyframes can be moved, copied and given an ease, but not stretched (make these 2 seconds into 3), reversed, or repeated to the end of the loop. A track also can't repeat by itself. Wanted: a stretch handle on a box of selected keyframes, Reverse, Repeat to fill the loop, and a per-track "repeats" switch.
+- [ ] **Scatter.** The asteroid belt, the Kuiper belt and the stars are several hundred dots. The Dot tool places one per click, each its own undo step (30 clicks, 30 steps, one shape). Wanted: scatter a count of dots along a selected line or inside a selected shape, with spread, size variation and a seed to reshuffle; and a drag with the Dot tool that sprays.
+- [ ] **Repeat a group.** Radial symmetry repeats one shape, not a group, and nothing repeats along a line. The sun's ten beams, a ring's bands and a planet's moons were each placed by code. Wanted: Repeat (count, around a point or along a line or by an offset) for whatever is selected, live until expanded.
+- [ ] **Linked copies.** Eight planets share a build (disc, shading, bands, label, period) but each is its own shapes; changing the shading means doing it eight times. Wanted later: a group used many times, changed once.
+- [ ] **Names that tell shapes apart.** Three rectangles drawn in a row are all "Rectangle". Wanted: "Rectangle 2", "Rectangle 3", and renaming several selected layers at once (a base name and a number).
+- [ ] **Alt+drag copies leave keyframes behind (seen in the code, not tried by hand):** Duplicate and Paste copy a shape's tracks, a copy dragged out with Alt doesn't. Decide which is meant and make them agree.
+
+Not found wanting at this size: finding and selecting among 252 layers (search, groups that fold, pointing at a row outlines it, Zoom to selection, Alt+click and the right-click list for what's underneath), and changing the look of many shapes at once.
 
 ## Starting and saving
 

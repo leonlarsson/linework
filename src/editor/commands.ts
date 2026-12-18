@@ -10,6 +10,7 @@ import {
 	membersOf,
 	nextGroupName,
 	pathOfGroup,
+	tracksForCopiedGroups,
 	unitOf,
 } from "#/doc/groups";
 import { newId } from "#/doc/ids";
@@ -263,10 +264,11 @@ export const duplicateSelection = () => {
 	}
 	const { copies, copiedTracks } = copiesWithTracks(shapes, state.doc.animation.tracks, 12);
 	const groups = groupsForCopies(state.doc, shapes, copies);
+	const groupTracks = tracksForCopiedGroups(state.doc.animation.tracks, copies, groups);
 	state.commit((doc) => {
 		doc.groups.push(...groups);
 		doc.shapes.push(...copies);
-		doc.animation.tracks.push(...copiedTracks);
+		doc.animation.tracks.push(...copiedTracks, ...groupTracks);
 	});
 	state.select({ ...NO_SELECTION, shapeIds: copies.map((copy) => copy.id) });
 };
@@ -378,12 +380,13 @@ export const pasteClipboard = () => {
 	}
 	// Judged by the document as it was when copied: what was copied may have been cut since.
 	const groups = groupsForCopies(clipboard.from, clipboard.shapes, copies);
+	const groupTracks = tracksForCopiedGroups(clipboard.from.animation.tracks, copies, groups);
 	state.commit((doc) => {
 		doc.groups.push(
 			...groups.map((group) => ({ ...group, name: group.name.replace(/ copy$/, "") })),
 		);
 		doc.shapes.push(...copies);
-		doc.animation.tracks.push(...copiedTracks);
+		doc.animation.tracks.push(...copiedTracks, ...groupTracks);
 	});
 	state.select({ ...NO_SELECTION, shapeIds: copies.map((copy) => copy.id) });
 	if (state.tool !== "select") {

@@ -1,5 +1,6 @@
 import { worksOnGroupAsOne } from "./effects";
-import type { TDoc, TEffect, TGroup, TShape } from "./schema";
+import { newId } from "./ids";
+import type { TDoc, TEffect, TGroup, TShape, TTrack } from "./schema";
 
 /**
  * Groups: shapes that belong together in the layer list (a sign's board, tubes and halo),
@@ -288,3 +289,26 @@ export const inheritedEffects = (doc: TGrouped, shape: Pick<TShape, "groupId">):
 			);
 
 const NO_EFFECTS: TEffect[] = [];
+
+/**
+ * Copies of the keyframes that groups made by `groupsForCopies()` had as the groups they were
+ * copied from: a copied group moves, turns and fades as its original does.
+ */
+export const tracksForCopiedGroups = (
+	tracks: TTrack[],
+	copies: TShape[],
+	made: TGroup[],
+): TTrack[] => {
+	const ending = `-${copies[0]?.id ?? "copy"}`;
+	return made.flatMap((group) => {
+		const fromId = group.id.endsWith(ending) ? group.id.slice(0, -ending.length) : null;
+		return tracks
+			.filter((track) => track.shapeId === fromId)
+			.map((track) => ({
+				...track,
+				id: newId(),
+				shapeId: group.id,
+				keys: track.keys.map((key) => ({ ...key, id: newId() })),
+			}));
+	});
+};
