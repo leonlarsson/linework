@@ -499,6 +499,17 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.8);
 			ctx.lineWidth = 1;
 			ctx.stroke();
+		} else if (hover.isTarget) {
+			// Over any line, whatever its color or width: a dark edge under a solid accent line.
+			edgePath(ctx, state, hovered, undefined, true);
+			ctx.lineCap = "round";
+			ctx.strokeStyle = tokens.bg;
+			ctx.lineWidth = 6;
+			ctx.stroke();
+			ctx.strokeStyle = tokens.accent;
+			ctx.lineWidth = 3;
+			ctx.stroke();
+			ctx.lineCap = "butt";
 		} else if (!state.selection.shapeIds.includes(hover.shapeId)) {
 			edgePath(ctx, state, hovered, undefined, true);
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.6);

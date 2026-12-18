@@ -60,10 +60,6 @@ export const textWaitingForLine = () => waitingTextId;
 const lineAt = (at: TVec) => {
 	const reach = pickReach();
 	for (const posed of pickableAt(at)) {
-		if (posed.base.text) {
-			// A text on top is what the click means.
-			return null;
-		}
 		if (
 			canCarryText(posed.base) &&
 			posed.base.id !== waitingTextId &&
@@ -73,6 +69,20 @@ const lineAt = (at: TVec) => {
 		}
 	}
 	return null;
+};
+
+/** The text a click would change: one the pointer is right on, or one near it with no line there. */
+const textAt = (at: TVec) => {
+	const right = shapeAt(sceneNow(), at, 0);
+	if (right?.base.text) {
+		return right.base.id;
+	}
+	if (lineAt(at)) {
+		// Letters standing on a line are within reach of it: on the line itself, the line is meant.
+		return null;
+	}
+	const near = shapeAt(sceneNow(), at, pickReach());
+	return near?.base.text ? near.base.id : null;
 };
 
 const stopWaiting = () => {
@@ -90,10 +100,11 @@ export const textTool: ITool = {
 	cursor: "text",
 	onMove: (pointer) => {
 		// A line that would take the text lights up.
-		const line = lineAt(pointer.doc);
+		const line =
+			waitingTextId === null && textAt(pointer.doc) !== null ? null : lineAt(pointer.doc);
 		const before = toolOverlay().hover?.shapeId ?? null;
 		if ((line?.id ?? null) !== before) {
-			setOverlay({ hover: line ? { shapeId: line.id } : null });
+			setOverlay({ hover: line ? { shapeId: line.id, isTarget: true } : null });
 		}
 	},
 	onUp: (pointer) => {
@@ -115,8 +126,7 @@ export const textTool: ITool = {
 		}
 		// After the click has run its course: a dialog opened in the middle of one loses the
 		// keyboard to the click's own change of focus.
-		const under = shapeAt(sceneNow(), at, pickReach());
-		const text = under?.base.text && !under.base.isLocked ? under.base.id : null;
+		const text = textAt(at);
 		setOverlay({ hover: null });
 		setTimeout(() => (text ? editText(text) : askForText(line ? null : at, line?.id ?? null)), 0);
 	},

@@ -58,7 +58,14 @@ export interface IToolOverlay {
 	/** Handles shown while dragging a curve out. */
 	handles: [TVec, TVec][];
 	/** A point, an edge or a surface the pointer is over, to light up. */
-	hover: { shapeId: string; pointId?: string; edgeId?: string; surfaceKey?: string } | null;
+	hover: {
+		shapeId: string;
+		pointId?: string;
+		edgeId?: string;
+		surfaceKey?: string;
+		/** The shape is what a click would take (a line for text to follow): drawn to stand out. */
+		isTarget?: boolean;
+	} | null;
 	/** Shapes pointed at somewhere other than the canvas (a row of the layers list), to outline. */
 	pointedIds: string[];
 	/** A cursor for the moment, over the tool's own: a resize arrow over a handle. */
