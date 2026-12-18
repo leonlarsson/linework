@@ -1,5 +1,6 @@
 import { makeGroup, rectShape } from "#/doc/makers";
 import { mainColorOf } from "#/doc/paint";
+import { pdfToSvg } from "#/doc/pdf";
 import type { TGroup, TShape } from "#/doc/schema";
 import { svgInText } from "#/doc/svgText";
 
@@ -12,7 +13,8 @@ import { notify } from "./toasts";
 import { toolOf } from "./tools";
 
 /**
- * Bringing files in: an SVG becomes shapes that can be edited and animated, a picture (PNG,
+ * Bringing files in: an SVG becomes shapes that can be edited and animated (and so does a PDF's
+ * first page, or an .ai file's, which holds its artwork as a PDF), a picture (PNG,
  * JPEG, WebP, GIF) becomes one shape that can be moved, resized, faded and traced over, and
  * a document file is opened.
  */
@@ -51,7 +53,13 @@ const nameOfFile = (file: File) => file.name.replace(/\.[^.]+$/, "") || "Picture
  * Brings SVG code in as shapes. `from` is what to call where it came from: a file's name, or
  * "the pasted SVG". Returns whether anything was added.
  */
-export const importSvgText = (text: string, from: string, groupName: string) => {
+export const importSvgText = (
+	text: string,
+	from: string,
+	groupName: string,
+	/** What was left out before the SVG was made (a PDF's text and pictures). */
+	skippedBefore = 0,
+) => {
 	const state = editor();
 	const svg = svgInText(text);
 	const imported =
@@ -66,11 +74,12 @@ export const importSvgText = (text: string, from: string, groupName: string) => 
 		notify(`Couldn't read ${from}`, "Nothing was changed.", "error");
 		return false;
 	}
+	const skipped = imported.skippedCount + skippedBefore;
 	const left =
-		imported.skippedCount === 1
+		skipped === 1
 			? " Skipped 1 unsupported element (text or image)."
-			: imported.skippedCount > 1
-				? ` Skipped ${imported.skippedCount} unsupported elements (text or images).`
+			: skipped > 1
+				? ` Skipped ${skipped} unsupported elements (text or images).`
 				: "";
 	if (imported.shapes.length === 0) {
 		notify(`Nothing to import from ${from}`, `It has no paths or shapes.${left}`, "error");
@@ -88,6 +97,23 @@ export const importSvgText = (text: string, from: string, groupName: string) => 
 
 const importSvg = async (file: File) =>
 	importSvgText(await file.text(), file.name, nameOfFile(file));
+
+const importPdf = async (file: File) => {
+	const artwork = await pdfToSvg(new Uint8Array(await file.arrayBuffer()));
+	if (!artwork) {
+		notify(
+			`Couldn't read ${file.name}`,
+			file.name.toLowerCase().endsWith(".ai")
+				? "Only .ai files saved with PDF content can be read."
+				: "Nothing was changed.",
+			"error",
+		);
+		return;
+	}
+	importSvgText(artwork.svg, file.name, nameOfFile(file), artwork.skippedCount);
+};
+
+const isPdfFile = (file: File) => file.type === "application/pdf" || /\.(pdf|ai)$/i.test(file.name);
 
 /**
  * Takes what a paste brought from outside: copied files (SVGs, pictures, a screenshot) or SVG
@@ -191,22 +217,31 @@ export const importFiles = async (files: File[], handles: (IFileHandle | null)[]
 		const name = file.name.toLowerCase();
 		if (file.type === "image/svg+xml" || name.endsWith(".svg")) {
 			await importSvg(file);
+		} else if (isPdfFile(file)) {
+			await importPdf(file);
 		} else if (file.type.startsWith("image/")) {
 			await importPicture(file);
 		} else if (name.endsWith(FILE_ENDING) || name.endsWith(".json")) {
 			await openDocFile(file, handles[at] ?? null);
 		} else {
-			notify(`Can't import ${file.name}`, "Supported files: SVG, PNG, JPEG, WebP, GIF.", "error");
+			notify(
+				`Can't import ${file.name}`,
+				name.endsWith(".eps")
+					? "EPS can't be read. Save it as SVG or PDF instead."
+					: "Supported files: SVG, PDF, AI, PNG, JPEG, WebP, GIF.",
+				"error",
+			);
 		}
 	}
 };
 
-/** Asks for SVGs and pictures and brings them in. */
+/** Asks for SVGs, PDFs and pictures and brings them in. */
 export const pickFilesToImport = () => {
 	const input = document.createElement("input");
 	input.type = "file";
 	input.multiple = true;
-	input.accept = ".svg,image/svg+xml,image/png,image/jpeg,image/webp,image/gif";
+	input.accept =
+		".svg,image/svg+xml,.pdf,application/pdf,.ai,image/png,image/jpeg,image/webp,image/gif";
 	input.addEventListener("change", () => {
 		void importFiles([...(input.files ?? [])]);
 	});

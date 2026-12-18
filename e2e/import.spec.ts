@@ -105,6 +105,44 @@ test("an SVG comes in as shapes that can be edited and animated", async ({ page 
 	expect(await read(page, (s) => s.doc.shapes.length)).toBe(0);
 });
 
+/** A one-page PDF: a ring with a hole in CMYK black, a red line, and a line of text. */
+const pdfOf = () => {
+	const content =
+		"0 0 0 1 k 10 10 m 90 10 l 90 90 l 10 90 l h 30 30 m 70 30 l 70 70 l 30 70 l h f* 1 0 0 RG 4 w 0 0 m 100 100 l S BT /F1 12 Tf (Hi) Tj ET";
+	const objects = [
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 4 0 R >>",
+		`<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+	];
+	return Buffer.from(
+		`%PDF-1.5\n${objects.map((object, i) => `${i + 1} 0 obj\n${object}\nendobj\n`).join("")}trailer\n<< /Root 1 0 R >>\n%%EOF\n`,
+	);
+};
+
+test("a PDF, or an .ai file holding one, comes in as shapes", async ({ page }) => {
+	await openEditor(page);
+	await startBlank(page);
+	await importFile(page, { name: "mark.ai", mimeType: "application/postscript", buffer: pdfOf() });
+	await expect.poll(() => read(page, (s) => s.doc.shapes.length)).toBe(2);
+	const [ring, line] = await read(page, (s) => s.doc.shapes);
+	expect(ring.fill).toEqual({ kind: "solid", color: "#000000" });
+	expect(Object.values(ring.surfaces)).toEqual([null]);
+	expect(line.stroke.enabled).toBe(true);
+	expect(line.stroke.paint).toEqual({ kind: "solid", color: "#ff0000" });
+	// The text is left out, and the notice says so.
+	await expect(page.getByText("Skipped 1 unsupported element")).toBeVisible();
+
+	// An EPS can't be read, and is told apart from other files.
+	await importFile(page, {
+		name: "mark.eps",
+		mimeType: "application/postscript",
+		buffer: Buffer.from("%!PS-Adobe-3.0 EPSF-3.0"),
+	});
+	await expect(page.getByText("EPS can't be read")).toBeVisible();
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(2);
+});
+
 test("a picture comes in as one shape that moves and exports", async ({ page }) => {
 	await openEditor(page);
 	await startBlank(page);

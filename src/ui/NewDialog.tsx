@@ -344,7 +344,7 @@ export const NewDialog = () => {
 									<Icon name="upload" size={14} />
 								</span>
 
-								<span className={styles.sizeName}>Import SVG or image…</span>
+								<span className={styles.sizeName}>Import SVG, PDF or image…</span>
 							</button>
 
 							<button

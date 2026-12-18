@@ -623,6 +623,22 @@ const ImportChapter = () => (
 			</ul>
 		</Topic>
 
+		<Topic title="PDF and AI files">
+			<p>
+				The first page of a PDF comes in the same way as an SVG: each path a shape, with its fill,
+				stroke and colors. An .ai file comes in too when it was saved with PDF content, which is the
+				usual way to save one. EPS files can't be read: save them as SVG or PDF first.
+			</p>
+
+			<ul>
+				<li>
+					Text, images and smooth shadings on the page are skipped, and a message says how many.
+				</li>
+
+				<li>Clipping masks in the file aren't applied, so what they hid shows.</li>
+			</ul>
+		</Topic>
+
 		<Topic title="Images">
 			<p>
 				A PNG, JPEG, WebP or GIF becomes one shape that holds the image. You can move, rotate, scale
