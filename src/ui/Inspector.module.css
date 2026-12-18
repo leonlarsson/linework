@@ -73,15 +73,8 @@
 	gap: 8px;
 	height: 24px;
 	padding: 0 10px;
-	border-top: 4px solid var(--divider);
 	border-bottom: 1px solid var(--border);
-	background: var(--panel-header);
 	box-sizing: content-box;
-}
-
-/* First in its tab, there's nothing above to part it from. */
-.body > .subheader:first-child {
-	border-top: 0;
 }
 
 /* What a search found in one tab, under that tab's name. */
@@ -150,5 +143,6 @@
 .buttonSets {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
+	/* Six buttons in two sets just fit the field's column at the panel's usual width. */
+	gap: 2px;
 }
