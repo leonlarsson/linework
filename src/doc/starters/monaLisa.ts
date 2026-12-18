@@ -13,7 +13,7 @@ import {
 	polylineShape,
 	rectShape,
 } from "../makers";
-import { ShapeSchema, type TDoc, type TShape, type TTrack } from "../schema";
+import { ShapeSchema, type TDoc, type TEdge, type TShape, type TTrack } from "../schema";
 import { topologyOf } from "../topology";
 
 const WIDTH = 1080;
@@ -751,6 +751,14 @@ const triangulate = (points: TVec[]): [number, number, number][] => {
 };
 
 const STROKE = ShapeSchema.shape.stroke.parse({});
+
+/** How often each set of facets flashes in a loop, and for how much of each flash it's lit. */
+const FLICKER_RATES = [
+	{ count: 23, on: 0.3 },
+	{ count: 31, on: 0.25 },
+	{ count: 41, on: 0.35 },
+	{ count: 53, on: 0.2 },
+];
 const strokeOf = (color: string, width: number) => ({
 	...STROKE,
 	enabled: true,
@@ -763,14 +771,15 @@ const strokeOf = (color: string, width: number) => ({
 /**
  * A portrait in light and glass: the famous half-length sitter as a low-poly mesh, each facet
  * the color of the painting beneath it turned to blue light, its wires glowing, a scan sweeping
- * down that lights them as it passes, and the whole mesh trembling a little.
+ * down that lights them and makes the facets flicker as it passes, and the whole mesh
+ * trembling a little.
  */
 export const createMonaLisaDoc = (): TDoc => {
 	const spots = meshPoints();
 	const corners = triangulate(spots);
 	const points = spots.map((spot) => makePoint(spot));
 	const edgeIds = new Map<string, string>();
-	const edges = [];
+	const edges: TEdge[] = [];
 	for (const [a, b, c] of corners) {
 		for (const [p, q] of [
 			[a, b],
@@ -800,6 +809,12 @@ export const createMonaLisaDoc = (): TDoc => {
 	// Each facet the painting's color under it, as light: sampled at its corners and middle.
 	const byId = new Map(points.map((point) => [point.id, point]));
 	const light = randomFrom(77);
+	// Each facet also belongs to one of the sets that flicker under the scan, lit brighter there.
+	const flickerSets = FLICKER_RATES.map(() => ({
+		edgeIds: new Set<string>(),
+		surfaces: {} as TShape["surfaces"],
+	}));
+	const pickSet = randomFrom(31);
 	for (const surface of topologyOf(facets).surfaces) {
 		const around = surface.boundary.flatMap((half) => byId.get(half.from) ?? []);
 		if (around.length === 0) {
@@ -815,6 +830,14 @@ export const createMonaLisaDoc = (): TDoc => {
 		const glint = (light() - 0.5) * 0.07;
 		const color = glassOf(brightness + glint);
 		facets.surfaces[surface.key] = { kind: "solid", color: hexOf(color) };
+		const set = flickerSets[Math.floor(pickSet() * flickerSets.length)];
+		for (const half of surface.boundary) {
+			set.edgeIds.add(half.edgeId);
+		}
+		set.surfaces[surface.key] = {
+			kind: "solid",
+			color: hexOf(mixRgb(glassOf(brightness + 0.22), [232, 251, 255], 0.18)),
+		};
 	}
 
 	const wires = newShape({
@@ -836,6 +859,31 @@ export const createMonaLisaDoc = (): TDoc => {
 		groupId: scanGroup.id,
 		stroke: { ...STROKE, enabled: false },
 		// No fill: it shows nothing itself, only where the lit wires may be seen.
+	});
+	// Under the band, the facets flash brighter and back, each set at its own beat, so the scan
+	// seems to stir the glass as it passes.
+	const flickers = flickerSets.map((set, i) => {
+		const ownEdges = edges.filter((edge) => set.edgeIds.has(edge.id));
+		const ownPointIds = new Set(ownEdges.flatMap((edge) => [edge.a, edge.b]));
+		return newShape({
+			name: `Flicker ${i + 1}`,
+			groupId: scanGroup.id,
+			points: points.filter((point) => ownPointIds.has(point.id)).map((point) => ({ ...point })),
+			edges: ownEdges.map((edge) => ({ ...edge })),
+			surfaces: set.surfaces,
+			origin: middle,
+			opacity: 0.9,
+			stroke: { ...STROKE, enabled: false },
+			effects: [
+				tremble(),
+				{
+					...newEffect("blink"),
+					amount: FLICKER_RATES[i].on,
+					cycleCount: FLICKER_RATES[i].count,
+					phase: i / FLICKER_RATES.length,
+				},
+			],
+		});
 	});
 	const litWires = newShape({
 		name: "Lit wires",
@@ -1039,6 +1087,7 @@ export const createMonaLisaDoc = (): TDoc => {
 			facets,
 			wires,
 			window,
+			...flickers,
 			litWires,
 			glowBand,
 			scanLine,
