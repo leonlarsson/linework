@@ -19,16 +19,25 @@ Reviewed 2026-12-18 by building the Solar System's kinds of parts with only the 
 
 What already works by hand: a planet (a disc, bands across it, grouped, masked by the disc) took 12 actions; gradients, glow, width profiles, text on a line, clipping masks, group effects (the sun's spin) and group opacity are all within reach of the panels. A duplicated or pasted group now keeps its own keyframes (it lost them until this review).
 
-In order of what to build:
+Built since (2026-12-18), each tried in a real browser:
 
-- [ ] **Move along a path.** The one thing the template is made of that a person can't do. Each orbit is two tracks (across, down) with a keyframe at every turning point and a custom ease between, repeated for every turn: Earth alone is 4 turns. By hand, eight drags a turn with Auto-key gives a path of straight pieces that stops at each keyframe, and there's no way to say "again, 3 more times". Wanted: pick a shape or group and a line, and it rides the line a whole number of times per loop, at an even speed or the line's own, upright or turned to face where it's going (the comet's tail needs that), with a start offset. Stored as one thing on the shape (like an effect), not as keyframes, so the line can be reshaped after.
-- [ ] **A selected shape moves when dragged from inside its box.** Found in the first minute: a small circle with no fill can't be moved by dragging. Its inside is empty, so the press starts a selection box; its edge at that size is under the resize handles, so the press resizes it. Wanted: with one or more shapes selected, a press inside their box that hits nothing else moves them (a press outside still boxes), and handles of a shape smaller than about 40px on screen sit outside its box.
-- [ ] **Work on many keyframes at once.** Selected keyframes can be moved, copied and given an ease, but not stretched (make these 2 seconds into 3), reversed, or repeated to the end of the loop. A track also can't repeat by itself. Wanted: a stretch handle on a box of selected keyframes, Reverse, Repeat to fill the loop, and a per-track "repeats" switch.
-- [ ] **Scatter.** The asteroid belt, the Kuiper belt and the stars are several hundred dots. The Dot tool places one per click, each its own undo step (30 clicks, 30 steps, one shape). Wanted: scatter a count of dots along a selected line or inside a selected shape, with spread, size variation and a seed to reshuffle; and a drag with the Dot tool that sprays.
-- [ ] **Repeat a group.** Radial symmetry repeats one shape, not a group, and nothing repeats along a line. The sun's ten beams, a ring's bands and a planet's moons were each placed by code. Wanted: Repeat (count, around a point or along a line or by an offset) for whatever is selected, live until expanded.
-- [ ] **Linked copies.** Eight planets share a build (disc, shading, bands, label, period) but each is its own shapes; changing the shading means doing it eight times. Wanted later: a group used many times, changed once.
-- [ ] **Names that tell shapes apart.** Three rectangles drawn in a row are all "Rectangle". Wanted: "Rectangle 2", "Rectangle 3", and renaming several selected layers at once (a base name and a number).
-- [ ] **Alt+drag copies leave keyframes behind (seen in the code, not tried by hand):** Duplicate and Paste copy a shape's tracks, a copy dragged out with Alt doesn't. Decide which is meant and make them agree.
+- [x] **Move along a path.** A shape or a group rides a line a whole number of times per loop (Motion path in the inspector: laps, start, turn with path, reverse, back and forth). No keyframes; the line can be reshaped or animated after.
+- [x] **A selected shape moves when dragged from inside its box**, and a small box drops its side handles so there's room to grab it.
+- [x] **Work on many keyframes at once.** Reverse keyframes, Repeat keyframes to loop end, and Alt while dragging stretches the selected ones.
+- [x] **Scatter.** Object → Scatter dots: a count of dots along a line (with a spread) or inside a shape, shown before it's made, reshuffled, in several sizes.
+- [x] **Repeat.** Object → Repeat: the selection, groups and keyframes included, round a point or in a row, optionally as linked copies.
+- [x] **Linked copies.** Edit → Duplicate linked (Ctrl+Alt+D): one drawing in several places. Points, paints, stroke, glow and effects are shared; name, place, turn, size and group are each copy's own. Unlink sets one free.
+- [x] **Names that tell shapes apart.** Drawn shapes are numbered, and one name typed for several selected layers numbers them.
+- [x] **Alt+drag copies keep their keyframes**, like Duplicate and Paste.
+
+Left over from those, in order:
+
+- [ ] **Dragging something that rides a line does nothing you can see:** its own position changes but the line still decides where it is. Wanted: the drag slides it along the line (changing Start), or says why it won't move.
+- [ ] **The Solar System template still moves its planets by keyframes.** It could ride its orbit lines instead (49 tracks → a setting per planet), which is also what a person would do. It changes an approved template, so it waits for a yes.
+- [ ] **Linked copies share shapes, not groups.** A linked group's copies each change with their own counterpart (a planet's bands follow the first planet's bands), but a shape added to one group isn't added to the others, and keyframes are each copy's own. Wanted later: a group as one linked thing.
+- [ ] **Repeat is made once.** The count can't be changed after; a repeat that stays live until expanded is the next step, along a line as well as round a point.
+- [ ] **A scatter is made once too:** no brush that sprays dots while dragging, and the dots' sizes are a few steps, not a range.
+- [ ] **A track can't repeat by itself:** Repeat keyframes copies them to the loop's end; a switch on the track that does it without the copies would stay right when the loop's length changes.
 
 Not found wanting at this size: finding and selecting among 252 layers (search, groups that fold, pointing at a row outlines it, Zoom to selection, Alt+click and the right-click list for what's underneath), and changing the look of many shapes at once.
 

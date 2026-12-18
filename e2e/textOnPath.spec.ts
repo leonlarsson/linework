@@ -96,16 +96,10 @@ test("a text's Put on path button waits for a click on a line", async ({ page })
 	const on = await onCanvas(page, [256, 200]);
 	await page.mouse.move(on.x, on.y - 2);
 	await page.mouse.move(on.x, on.y);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/top5-waiting.png",
-	});
 	await page.mouse.click(on.x, on.y);
 	await expect.poll(async () => (await textOf(page))?.lineId).toBe(lineId);
 	expect(await read(page, (s) => s.tool)).toBe("select");
 	await page.waitForTimeout(300);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/top6-text-selected.png",
-	});
 	// No second text was asked for.
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	expect(await read(page, (s) => s.doc.shapes.length)).toBe(2);
@@ -129,9 +123,6 @@ test("a text's Put on path button waits for a click on a line", async ({ page })
 	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
 	await page.keyboard.press("Control+a");
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/top7-both.png",
-	});
 	await page.getByRole("button", { name: "Put text on path" }).click();
 	await expect.poll(async () => (await textOf(page))?.lineId).toBe(lineId);
 });

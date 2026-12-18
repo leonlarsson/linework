@@ -34,9 +34,6 @@ test("dots are scattered inside a shape and along a line, shown before they're m
 	await dialog.getByRole("textbox", { name: "Sizes" }).fill("3");
 	await page.keyboard.press("Tab");
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/sc1.png",
-	});
 	const steps = await read(page, (s) => s.past.length);
 	await dialog.getByRole("button", { name: "Scatter", exact: true }).click();
 	const inside = await read(page, (s) => ({
@@ -78,9 +75,6 @@ test("dots are scattered inside a shape and along a line, shown before they're m
 	await dialog.getByRole("textbox", { name: "Spread" }).fill("10");
 	await page.keyboard.press("Tab");
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/sc2.png",
-	});
 	await dialog.getByRole("button", { name: "Scatter", exact: true }).click();
 	const ring = await read(page, (s) => {
 		const shape = s.doc.shapes[s.doc.shapes.length - 1];

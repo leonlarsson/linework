@@ -45,6 +45,7 @@ import {
 	releaseFollow,
 	ridersOf,
 } from "#/editor/follow";
+import { selectLinked, unlinkSelection } from "#/editor/links";
 import {
 	editedShape,
 	type ISelection,
@@ -350,6 +351,40 @@ const TEXT_ALIGNMENTS: { value: TText["align"]; label: string }[] = [
 
 /** A text shape's words and how they're set. Its outline is drawn again as they change. */
 const FOLLOW_STATUS = "Click the line to move along · Esc: cancel";
+
+/** Linked copies: how many places this drawing is in, and the way out. */
+const LinkSection = ({ shapes }: { shapes: TShape[] }) => {
+	const all = useEditor((s) => s.doc.shapes);
+	const links = new Set(shapes.flatMap((shape) => (shape.linkId === null ? [] : [shape.linkId])));
+	const linkedCount = all.filter(
+		(shape) => shape.linkId !== null && links.has(shape.linkId),
+	).length;
+	if (linkedCount < 2) {
+		return null;
+	}
+	return (
+		<Section title="Linked copies" id="links">
+			<Field
+				label="Copies"
+				hint="This drawing is in several places. A change to its points, colors, stroke or effects shows in all of them; each keeps its own name, position, rotation and scale."
+			>
+				<span data-linked-count="">{linkedCount}</span>
+			</Field>
+
+			<FieldRow>
+				<Button size="sm" onClick={selectLinked}>
+					Select all
+				</Button>
+
+				<Tooltip label="The selected copies become shapes of their own: they keep their look and stop following.">
+					<Button size="sm" onClick={unlinkSelection}>
+						Unlink
+					</Button>
+				</Tooltip>
+			</FieldRow>
+		</Section>
+	);
+};
 
 /** Riding a line: which one, how many times a loop, from where, and which way it faces. */
 const FollowSection = () => {
@@ -1475,6 +1510,8 @@ export const Inspector = () => {
 				<TransformSection {...props} />
 
 				{!editing && <FollowSection />}
+
+				<LinkSection shapes={shapes} />
 
 				<AppearanceSection {...props} />
 

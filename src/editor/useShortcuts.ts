@@ -40,6 +40,7 @@ import {
 	unlockAll,
 	weldSelection,
 } from "./commands";
+import { duplicateLinked } from "./links";
 import { openDocFromFile, saveDocAs, saveDocToFile } from "./persistence";
 import { editor, type TToolId } from "./store";
 import { TOOLS, toolOf } from "./tools";
@@ -109,6 +110,11 @@ const shortcuts = (): IShortcut[] => [
 		hotkey: "Mod+D",
 		callback: duplicateSelection,
 		options: { meta: { name: "Duplicate", group: "Edit" } },
+	},
+	{
+		hotkey: "Mod+Alt+D",
+		callback: duplicateLinked,
+		options: { meta: { name: "Duplicate linked", group: "Edit" } },
 	},
 	{
 		hotkey: "Delete",

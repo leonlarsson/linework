@@ -38,9 +38,6 @@ test("an animated export plays slower or faster without changing the document", 
 	await page.getByRole("combobox", { name: "Speed" }).click();
 	await page.getByRole("option", { name: "0.5×" }).click();
 	await expect(page.getByText("144 frames at 24 fps, 6 s")).toBeVisible();
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/export-speed.png",
-	});
 	const download = page.waitForEvent("download");
 	await page.getByRole("button", { name: "Export Animated SVG" }).click();
 	const file = await (await download).path();

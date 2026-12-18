@@ -20,6 +20,7 @@ import {
 	setShapeHidden,
 	setShapeLocked,
 } from "#/editor/commands";
+import { linkCounts } from "#/editor/links";
 import { enteredGroupOf, NO_SELECTION, useEditor } from "#/editor/store";
 import { setOverlay } from "#/editor/toolOverlay";
 import { zoomToSelection } from "#/editor/view";
@@ -36,6 +37,8 @@ interface ILayerRowProps {
 	depth: number;
 	/** The bottom shape of a clipped group: what's above it shows only inside it. */
 	isMask: boolean;
+	/** One of several linked copies of the same drawing. */
+	isLinked: boolean;
 	isSelected: boolean;
 	isEditing: boolean;
 	isAnimated: boolean;
@@ -198,6 +201,7 @@ const LayerRow = ({
 	top,
 	depth,
 	isMask,
+	isLinked,
 	isSelected,
 	isEditing,
 	isAnimated,
@@ -300,6 +304,12 @@ const LayerRow = ({
 
 			{isMask && !isEditing && <span className={styles.note}>mask</span>}
 
+			{isLinked && !isEditing && (
+				<span className={styles.note} data-layer-linked="">
+					linked
+				</span>
+			)}
+
 			{isAnimated ? (
 				<span className={styles.animated} role="img" aria-label="Animated">
 					<Icon name="keyframeFilled" size={8} />
@@ -334,7 +344,7 @@ const LayerRow = ({
 
 type TLayerRow =
 	| { kind: "group"; group: TGroup; members: TShape[]; isUnfolded: boolean; depth: number }
-	| { kind: "shape"; shape: TShape; depth: number; isMask: boolean };
+	| { kind: "shape"; shape: TShape; depth: number; isMask: boolean; isLinked: boolean };
 
 /**
  * The list's rows, the top one first: a row for each group over the rows of what's in it,
@@ -372,6 +382,7 @@ const layerRows = (
 			members.set(group.id, [...(members.get(group.id) ?? []), shapes[at]]);
 		}
 	}
+	const links = linkCounts(shapes);
 	for (const group of groups) {
 		const inside = members.get(group.id);
 		if (group.isClipped && inside) {
@@ -410,7 +421,13 @@ const layerRows = (
 		}
 		open = path;
 		if (isShown) {
-			rows.push({ kind: "shape", shape, depth: path.length, isMask: maskIds.has(shape.id) });
+			rows.push({
+				kind: "shape",
+				shape,
+				depth: path.length,
+				isMask: maskIds.has(shape.id),
+				isLinked: shape.linkId !== null && (links.get(shape.linkId) ?? 0) > 1,
+			});
 		}
 	}
 	return rows;
@@ -670,6 +687,7 @@ export const LayersPanel = () => {
 									top={top}
 									depth={row.depth}
 									isMask={row.isMask}
+									isLinked={row.isLinked}
 									isSelected={selection.shapeIds.includes(shape.id)}
 									isEditing={selection.editingId === shape.id}
 									isAnimated={isShapeAnimated({ animation }, shape)}

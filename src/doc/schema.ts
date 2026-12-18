@@ -352,6 +352,11 @@ export const ShapeSchema = z.object({
 	effects: z.array(EffectSchema).default([]),
 	/** The line it rides, if any: its origin is carried along that line. */
 	follow: FollowSchema.nullable().default(null),
+	/**
+	 * Shapes with the same one are linked copies: one drawing in several places, each with its
+	 * own name, place and group (`doc/links.ts`). Null for a shape that's only itself.
+	 */
+	linkId: z.string().nullable().default(null),
 });
 export type TShape = z.output<typeof ShapeSchema>;
 

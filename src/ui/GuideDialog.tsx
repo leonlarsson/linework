@@ -330,6 +330,14 @@ const DrawChapter = () => (
 			</p>
 
 			<p>
+				<b>Linked copies</b> are one drawing in several places. <b>Edit → Duplicate linked</b>{" "}
+				<Kbd>Ctrl+Alt+D</Kbd> makes one, and <b>Repeat</b> can with <b>Link copies</b> on. Change
+				the points, colors, stroke, glow or effects of any of them and all change; each keeps its
+				own name, position, rotation and scale. Their rows say <b>linked</b> in the layers list, and{" "}
+				<b>Unlink</b> makes the selected ones shapes of their own again.
+			</p>
+
+			<p>
 				<b>Object → Scatter dots</b> strews many dots at once: along the selected shape's line, to
 				either side of it within a <b>Spread</b>, or inside the area it encloses. The dots show on
 				the canvas before they're made, <b>Shuffle</b> throws them again, and <b>Sizes</b> makes

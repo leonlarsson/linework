@@ -3,6 +3,7 @@ import { create } from "zustand";
 
 import { surfaceOfProperty, surfaceTrackRenames } from "#/doc/animatable";
 import { deepestGroupHolding, tidyGroups } from "#/doc/groups";
+import { syncLinked } from "#/doc/links";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
 import { numberDrawnNames } from "#/doc/names";
 import type { TDoc, TShape } from "#/doc/schema";
@@ -389,6 +390,8 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 				return;
 			}
 			next = withSurfaceTracksFollowing(doc, next);
+			// Linked copies take what was changed in one of them.
+			next = syncLinked(doc, next);
 			next = following.follow(doc, next);
 			const continues = options?.coalesce !== undefined && options.coalesce === coalesceKey;
 			set({

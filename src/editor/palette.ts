@@ -3,6 +3,7 @@ import { STARTERS } from "#/doc/starters";
 
 import { repeatSelectedKeys, reverseSelectedKeys, selectSame } from "./commands";
 import { pickFilesToImport } from "./importing";
+import { selectLinked, unlinkSelection } from "./links";
 import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
 import { convertTextToShapes, putTextOnPath, releaseTextFromPath } from "./text";
@@ -32,6 +33,8 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Select linked copies", group: "Select", run: selectLinked },
+	{ name: "Unlink", group: "Arrange", run: unlinkSelection },
 	{ name: "Repeat…", group: "Arrange", run: () => editor().setDialog("repeat") },
 	{ name: "Scatter dots…", group: "Arrange", run: () => editor().setDialog("scatter") },
 	{ name: "Reverse keyframes", group: "Animation", run: reverseSelectedKeys },

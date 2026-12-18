@@ -1,4 +1,5 @@
 import { groupsForCopies, tracksForCopiedGroups } from "#/doc/groups";
+import { newId } from "#/doc/ids";
 import type { TGroup, TShape, TTrack } from "#/doc/schema";
 import { degToRad, type TVec } from "#/lib/math";
 
@@ -17,6 +18,8 @@ export interface IRepeatOptions {
 	turnsCopies: boolean;
 	/** From one to the next, in a row. */
 	step: TVec;
+	/** The copies stay linked to what they're copied from: change one, change all. */
+	linksCopies: boolean;
 }
 
 /** Where a point of the page is for copy `index` of `options.totalCount`. */
@@ -84,6 +87,8 @@ export const repeatSelection = (options: IRepeatOptions) => {
 	if (originals.length === 0 || state.selection.editingId) {
 		return;
 	}
+	// A shape that's linked to nothing yet starts a link of its own.
+	const links = new Map(originals.map((shape) => [shape.id, shape.linkId ?? newId()]));
 	const shapes: TShape[] = [];
 	const groups: TGroup[] = [];
 	const tracks: TTrack[] = [];
@@ -93,6 +98,7 @@ export const repeatSelection = (options: IRepeatOptions) => {
 		copies.forEach((copy, at) => {
 			const from = originals[at];
 			copy.name = from.name;
+			copy.linkId = options.linksCopies ? (links.get(from.id) ?? null) : null;
 			// A shape turns and resizes around its origin: that's the point that's carried.
 			const before: TVec = [from.origin[0] + from.transform.x, from.origin[1] + from.transform.y];
 			const after = move(before);
@@ -131,6 +137,11 @@ export const repeatSelection = (options: IRepeatOptions) => {
 		shapes.push(...copies);
 	}
 	state.commit((doc) => {
+		if (options.linksCopies) {
+			for (const shape of doc.shapes) {
+				shape.linkId = links.get(shape.id) ?? shape.linkId;
+			}
+		}
 		doc.groups.push(...groups);
 		doc.shapes.push(...shapes);
 		doc.animation.tracks.push(...tracks);

@@ -62,6 +62,7 @@ import {
 	weldSelection,
 } from "#/editor/commands";
 import { pickFilesToImport } from "#/editor/importing";
+import { duplicateLinked, selectLinked, unlinkSelection } from "#/editor/links";
 import { openDocFromFile, saveDocAs, saveDocToFile } from "#/editor/persistence";
 import { enteredGroupOf, selectedShapes, useEditor } from "#/editor/store";
 import {
@@ -138,6 +139,13 @@ const EditMenu = () => {
 				onClick={duplicateSelection}
 			/>
 
+			<MenuItem
+				label="Duplicate linked"
+				shortcut={keys("Mod+Alt+D")}
+				disabled={!hasSelection}
+				onClick={duplicateLinked}
+			/>
+
 			<MenuSeparator />
 
 			<MenuItem
@@ -211,6 +219,12 @@ const SelectMenu = () => {
 
 				<MenuItem label="Effects" onClick={() => selectSame("effects")} />
 			</SubMenu>
+
+			<MenuItem
+				label="Select linked copies"
+				disabled={count === 0 || isEditing}
+				onClick={selectLinked}
+			/>
 
 			<MenuSeparator />
 
@@ -406,6 +420,12 @@ const ObjectMenu = () => {
 			<MenuItem label="Offset path…" disabled={none} onClick={() => setDialog("offset")} />
 
 			<MenuItem label="Repeat…" disabled={none} onClick={() => setDialog("repeat")} />
+
+			<MenuItem
+				label="Unlink"
+				disabled={!shapes.some((shape) => shape.linkId !== null)}
+				onClick={unlinkSelection}
+			/>
 
 			<MenuItem
 				label="Scatter dots…"

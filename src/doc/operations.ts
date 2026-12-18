@@ -64,6 +64,8 @@ export const centerOrigin = (shape: TShape) => {
 /** Works the shape's move, turn and resize into its points, leaving it looking the same with a plain transform. */
 export const applyTransform = (shape: TShape) => {
 	const matrix = matrixOfShape(shape);
+	// Its points are about to hold its place: what it was a linked copy of mustn't take them.
+	shape.linkId = null;
 	transformPoints(shape, matrix);
 	// Rounded corners grow and shrink with the shape.
 	const size = scaleOf(matrix);
@@ -92,6 +94,8 @@ export const copyOfShape = (shape: TShape, name = `${shape.name} copy`): TShape 
 	id: newId(),
 	name,
 	effects: shape.effects.map((effect) => ({ ...effect, id: newId() })),
+	// A copy is a shape of its own unless it's asked to stay linked (`linkCopies()`).
+	linkId: null,
 });
 
 /** Cuts edges in half, a new point in the middle of each. Returns the new points' ids. */

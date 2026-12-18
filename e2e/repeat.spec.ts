@@ -34,9 +34,6 @@ test("a selection is repeated round a point and in a row, with its group", async
 	await dialog.getByRole("textbox", { name: "Count" }).fill("4");
 	await page.keyboard.press("Tab");
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/rp1.png",
-	});
 	const steps = await read(page, (s) => s.past.length);
 	await dialog.getByRole("button", { name: "Repeat", exact: true }).click();
 	const made = await read(page, (s) => ({
@@ -65,9 +62,6 @@ test("a selection is repeated round a point and in a row, with its group", async
 	expect(made.selected).toBe(8);
 	expect(made.steps).toBe(steps + 1);
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/rp2.png",
-	});
 
 	// In a row: three more to the right of the top one.
 	await page.keyboard.press("Control+z");

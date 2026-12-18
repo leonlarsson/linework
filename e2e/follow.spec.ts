@@ -43,9 +43,6 @@ test("a shape is set to move along a line by clicking the line", async ({ page }
 	expect(await read(page, (s) => s.doc.shapes[1].follow?.lineId)).toBe(orbit);
 	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
 	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([moon]);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/f1.png",
-	});
 
 	// How it rides is set in the panel.
 	await page.getByRole("textbox", { name: "Laps" }).fill("3");
@@ -58,9 +55,6 @@ test("a shape is set to move along a line by clicking the line", async ({ page }
 	// Halfway through one lap it's at the far side of the orbit: the box around it has moved.
 	await act(page, (s) => s.setTime(s.doc.animation.duration / 6));
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/f2.png",
-	});
 
 	// The panel names the line, and the line can be let go of.
 	await expect(
@@ -107,7 +101,4 @@ test("a group rides a line as one", async ({ page }) => {
 	expect(await read(page, (s) => s.doc.shapes.every((shape) => shape.follow === null))).toBe(true);
 	await act(page, (s) => s.setTime(s.doc.animation.duration / 2));
 	await page.waitForTimeout(200);
-	await page.screenshot({
-		path: "/tmp/claude-1001/-home-leon/8b4f9095-487f-4255-99e1-d35da9a8e5d3/scratchpad/g/f3.png",
-	});
 });

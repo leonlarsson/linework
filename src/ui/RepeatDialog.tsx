@@ -20,7 +20,15 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 	const [center, setCenter] = useState<[number, number]>([width / 2, height / 2]);
 	const [turnsCopies, setTurnsCopies] = useState(true);
 	const [step, setStep] = useState<[number, number]>([40, 0]);
-	const options: IRepeatOptions = { arrangement, totalCount, center, turnsCopies, step };
+	const [linksCopies, setLinksCopies] = useState(false);
+	const options: IRepeatOptions = {
+		arrangement,
+		totalCount,
+		center,
+		turnsCopies,
+		step,
+		linksCopies,
+	};
 	const [centerX, centerY] = center;
 	const [stepX, stepY] = step;
 	// Where the copies would go is drawn over the artwork as the settings change.
@@ -32,6 +40,7 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 				center: [centerX, centerY],
 				turnsCopies,
 				step: [stepX, stepY],
+				linksCopies: false,
 			}),
 		});
 		return () => setOverlay({ lines: [] });
@@ -90,6 +99,13 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 				value={step}
 				step={1}
 				onChange={([x, y]) => setStep([x, y])}
+			/>
+
+			<SwitchField
+				label="Link copies"
+				hint="The copies stay one drawing: a change to the points, colors, stroke or effects of one shows in all. Each keeps its own position, rotation and scale."
+				checked={linksCopies}
+				onChange={setLinksCopies}
 			/>
 		</Dialog>
 	);
