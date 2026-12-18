@@ -32,6 +32,7 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Repeat…", group: "Arrange", run: () => editor().setDialog("repeat") },
 	{ name: "Scatter dots…", group: "Arrange", run: () => editor().setDialog("scatter") },
 	{ name: "Reverse keyframes", group: "Animation", run: reverseSelectedKeys },
 	{ name: "Repeat keyframes to loop end", group: "Animation", run: repeatSelectedKeys },

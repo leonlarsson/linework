@@ -180,6 +180,7 @@ export type TDialog =
 	| "pasteSvg"
 	| "offset"
 	| "scatter"
+	| "repeat"
 	| "ease"
 	| "preferences"
 	| null;

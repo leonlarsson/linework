@@ -323,6 +323,13 @@ const DrawChapter = () => (
 			</p>
 
 			<p>
+				<b>Object → Repeat</b> makes copies of what's selected, groups and keyframes included:{" "}
+				<b>Around</b> a point, each turned a step further round (the beams of a sun, the teeth of a
+				gear), or in a <b>Row</b>, each a step further along. The boxes of the copies show on the
+				canvas before they're made.
+			</p>
+
+			<p>
 				<b>Object → Scatter dots</b> strews many dots at once: along the selected shape's line, to
 				either side of it within a <b>Spread</b>, or inside the area it encloses. The dots show on
 				the canvas before they're made, <b>Shuffle</b> throws them again, and <b>Sizes</b> makes

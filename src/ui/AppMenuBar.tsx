@@ -405,6 +405,8 @@ const ObjectMenu = () => {
 
 			<MenuItem label="Offset path…" disabled={none} onClick={() => setDialog("offset")} />
 
+			<MenuItem label="Repeat…" disabled={none} onClick={() => setDialog("repeat")} />
+
 			<MenuItem
 				label="Scatter dots…"
 				disabled={shapes.length !== 1 || shapes[0].picture !== null || shapes[0].edges.length === 0}

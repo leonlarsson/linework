@@ -1460,7 +1460,7 @@ export const Inspector = () => {
 					</Section>
 				)}
 
-				{!editing && shapes.length > 1 && <NamesSection shapes={shapes} />}
+				{!editing && !group && shapes.length > 1 && <NamesSection shapes={shapes} />}
 
 				{first.text && shapes.length === 1 && <TextSection shape={first} />}
 
