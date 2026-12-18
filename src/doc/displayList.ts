@@ -32,7 +32,7 @@ import {
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
-import { masksOf, pathOfGroup } from "./groups";
+import { masksOf, membersOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
 import { groupValueAt, poseShape, tracksOfShape } from "./pose";
@@ -48,6 +48,7 @@ import type {
 	TTrail,
 	TTransform,
 } from "./schema";
+import { looseStampSpots, stampMatrix, stampSpots } from "./stamps";
 import { measurePath, outlineAlong, sizedCurves, type TMeasuredPath } from "./textOnPath";
 import {
 	type IShapeIndex,
@@ -1195,10 +1196,126 @@ const backdropOf = (doc: TDoc): IDrawItem[] => {
 
 let lastBackdrop: { doc: TDoc; background: TBackground; items: IDrawItem[] } | null = null;
 
+/** A shape's stamps at one moment: the shapes stamped, and where each stamp puts them on the page. */
+export interface IStamped {
+	/** The stamped shape, or every shape of the stamped group, as posed at this moment. */
+	members: IPosedShape[];
+	/** For each stamp: from where the stamped shapes are on the page to where that stamp is. */
+	placements: TMatrix[];
+}
+
+const stampedOf = new WeakMap<IPosedShape, IStamped | null>();
+
+/**
+ * Where a shape's stamps are at this moment (`doc/stamps.ts`), or null when it has none to
+ * draw: stamps off, nothing chosen, or what's chosen is gone or holds the shape itself. Hidden
+ * stamped shapes still stamp: hiding the one drawn apart is how it's kept out of view.
+ */
+export const stampsOf = (scene: IScene, posed: IPosedShape): IStamped | null => {
+	const known = stampedOf.get(posed);
+	if (known !== undefined) {
+		return known;
+	}
+	const { doc, time } = scene;
+	const { stamps } = posed.shape;
+	let answer: IStamped | null = null;
+	const sourceId = stamps.enabled ? stamps.sourceId : "";
+	const bases =
+		sourceId === ""
+			? []
+			: doc.groups.some((group) => group.id === sourceId)
+				? membersOf(doc, sourceId)
+				: doc.shapes.filter((shape) => shape.id === sourceId);
+	const members = bases.flatMap((base) => scene.byId.get(base.id) ?? []);
+	if (members.length > 0 && !members.some((member) => member.base.id === posed.base.id)) {
+		// The stamped shapes' middle, as the document has them, is what goes onto the line; it's
+		// carried as they're posed now, so their own motion shows in every stamp but where they
+		// travel to doesn't.
+		const corners = members.flatMap((member) => {
+			const box = localBoundsOf(member.base);
+			if (isEmptyBounds(box)) {
+				return [];
+			}
+			const matrix = matrixOfShape(member.base);
+			const around: TVec[] = [
+				[box.minX, box.minY],
+				[box.maxX, box.minY],
+				[box.maxX, box.maxY],
+				[box.minX, box.maxY],
+			];
+			return around.map((corner) => applyMatrix(matrix, corner));
+		});
+		if (corners.length > 0) {
+			const box = boundsOf(corners);
+			const middle: TVec = [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
+			// A shape is carried as it's posed; a group as one, by what moves it as a whole (its
+			// transform, its own effects, the line it rides), so one of its shapes moving inside it
+			// doesn't drag the rest along.
+			const [first] = members;
+			const carry =
+				members.length === 1
+					? multiply(first.matrix, invert(matrixOfShape(first.base)))
+					: multiply(first.matrix, invert(matrixOfShape(first.shape)));
+			const [x, y] = applyMatrix(carry, middle);
+			const toOrigin = translation(-x, -y);
+			const chains = chainsOf(
+				posed.shape.edges.filter((edge) => !edge.isHidden),
+				posed.index,
+			);
+			const onLines = new Set(posed.shape.edges.flatMap((edge) => [edge.a, edge.b]));
+			const loose = posed.shape.points
+				.filter((point) => !onLines.has(point.id))
+				.map((point): TVec => [point.x, point.y]);
+			const spots = [
+				...stampSpots(stamps, chains, time, doc.animation.duration),
+				...looseStampSpots(loose),
+			];
+			const placements = posed.copies.flatMap((copy) =>
+				spots.map((spot) => multiply(copy, multiply(stampMatrix(stamps, spot), toOrigin))),
+			);
+			answer = { members, placements };
+		}
+	}
+	stampedOf.set(posed, answer);
+	return answer;
+};
+
 /** Everything to draw for the document at `time`, bottom first. */
 export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 	const scene = sceneOf(doc, time);
 	const groups: IDrawGroup[] = [];
+	// A shape's own items, made once even when stamps draw it again elsewhere.
+	const ownItems = new Map<string, IDrawItem[]>();
+	const itemsOf = (posed: IPosedShape) => {
+		const known = ownItems.get(posed.base.id);
+		if (known) {
+			return known;
+		}
+		const { shape } = posed;
+		const own = itemsOfShape(posed);
+		if (shape.picture) {
+			const box = localBoundsOf(shape);
+			if (!isEmptyBounds(box)) {
+				const width = box.maxX - box.minX;
+				const height = box.maxY - box.minY;
+				own.unshift({
+					path: rectPath(box.minX, box.minY, width, height),
+					matrix: IDENTITY,
+					picture: { source: shape.picture.source, x: box.minX, y: box.minY, width, height },
+				});
+			}
+		}
+		ownItems.set(posed.base.id, own);
+		return own;
+	};
+	const glowOf = (shape: TShape): IDrawGroup["glow"] =>
+		shape.glow.enabled && shape.glow.radius > 0 && shape.glow.strength > 0
+			? {
+					color: shape.glow.color ? tint(shape.glow.color, shape.hueShift) : null,
+					radius: shape.glow.radius,
+					strength: shape.glow.strength,
+				}
+			: null;
 	for (const posed of scene.shapes) {
 		const { shape } = posed;
 		// A rider's trail lies just under it.
@@ -1228,40 +1345,63 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 		if (shape.isHidden || shape.opacity <= 0 || posed.layers.some((layer) => layer.opacity <= 0)) {
 			continue;
 		}
-		const own = itemsOfShape(posed);
-		if (shape.picture) {
-			const box = localBoundsOf(shape);
-			if (!isEmptyBounds(box)) {
-				const width = box.maxX - box.minX;
-				const height = box.maxY - box.minY;
-				own.unshift({
-					path: rectPath(box.minX, box.minY, width, height),
-					matrix: IDENTITY,
-					picture: { source: shape.picture.source, x: box.minX, y: box.minY, width, height },
+		const layers = posed.layers.length > 0 ? posed.layers : undefined;
+		const clips = posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined;
+		const stamped = stampsOf(scene, posed);
+		// Stamps of a shape that's gone would leave the line invisible: it shows its stroke.
+		const isOrphan =
+			shape.stamps.enabled && shape.stamps.sourceId !== "" && !stamped && !shape.stroke.enabled;
+		const own = isOrphan
+			? itemsOfShape({ ...posed, shape: { ...shape, stroke: { ...shape.stroke, enabled: true } } })
+			: itemsOf(posed);
+		if (own.length > 0) {
+			groups.push({
+				shapeId: shape.id,
+				opacity: shape.opacity,
+				blend: shape.blend,
+				glow: glowOf(shape),
+				layers,
+				clips,
+				items: posed.copies.flatMap((matrix) => own.map((item) => ({ ...item, matrix }))),
+			});
+		}
+		// Its stamps lie over its own line, each stamped shape as it looks, in the line's
+		// opacity, groups and masks and in the stamped group's own; one draw group per stamped
+		// shape holds all its stamps, or one per stamp where a mask of its own clips it there.
+		if (stamped && stamped.placements.length > 0) {
+			for (const member of stamped.members) {
+				const theirs = itemsOf(member);
+				if (theirs.length === 0 || member.shape.opacity <= 0) {
+					continue;
+				}
+				const itemsAt = (placement: TMatrix) =>
+					member.copies.flatMap((copy) => {
+						const matrix = multiply(placement, copy);
+						return theirs.map((item) => ({ ...item, matrix }));
+					});
+				const base: Omit<IDrawGroup, "items" | "clips"> = {
+					shapeId: `${shape.id}:stamps:${member.base.id}`,
+					drawnWithId: shape.id,
+					opacity: shape.opacity * member.shape.opacity,
+					blend: member.shape.blend !== "normal" ? member.shape.blend : shape.blend,
+					glow: glowOf(member.shape) ?? glowOf(shape),
+					layers: member.layers.length > 0 ? [...(layers ?? []), ...member.layers] : layers,
+				};
+				if (member.masks.length === 0) {
+					groups.push({ ...base, clips, items: stamped.placements.flatMap(itemsAt) });
+					continue;
+				}
+				const masks = member.masks.map(maskPathOf);
+				stamped.placements.forEach((placement, index) => {
+					groups.push({
+						...base,
+						shapeId: `${base.shapeId}:${index}`,
+						clips: [...(clips ?? []), ...masks.map((mask) => transformPath(mask, placement))],
+						items: itemsAt(placement),
+					});
 				});
 			}
 		}
-		if (own.length === 0) {
-			continue;
-		}
-		const items = posed.copies.flatMap((matrix) => own.map((item) => ({ ...item, matrix })));
-		const glow = shape.glow;
-		groups.push({
-			shapeId: shape.id,
-			opacity: shape.opacity,
-			blend: shape.blend,
-			glow:
-				glow.enabled && glow.radius > 0 && glow.strength > 0
-					? {
-							color: glow.color ? tint(glow.color, shape.hueShift) : null,
-							radius: glow.radius,
-							strength: glow.strength,
-						}
-					: null,
-			layers: posed.layers.length > 0 ? posed.layers : undefined,
-			clips: posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined,
-			items,
-		});
 	}
 	// The backdrop only changes with the background or the artboard's size.
 	if (

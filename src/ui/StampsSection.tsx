@@ -1,0 +1,290 @@
+import { membersOf } from "#/doc/groups";
+import type { TDoc } from "#/doc/schema";
+import { useEditor } from "#/editor/store";
+import { setOverlay } from "#/editor/toolOverlay";
+import { pickShape } from "#/editor/tools/select";
+
+import {
+	IconButton,
+	More,
+	NumberField,
+	PickField,
+	Section,
+	SegmentedField,
+	SliderField,
+	SwitchField,
+} from "./kit";
+import type { ILookTarget } from "./StyleSections";
+
+const PICK_STATUS = "Click the shape to stamp along the line · Esc: cancel";
+
+/** Whether `id` is a shape or a group of the document. */
+const isInDoc = (doc: TDoc, id: string) =>
+	id !== "" &&
+	(doc.shapes.some((shape) => shape.id === id) || doc.groups.some((group) => group.id === id));
+
+/** The shapes a group or a shape stands for, by id: what's pointed out while choosing it. */
+const shapeIdsOf = (doc: TDoc, id: string) =>
+	doc.groups.some((group) => group.id === id) ? membersOf(doc, id).map((shape) => shape.id) : [id];
+
+/**
+ * Copies of another shape set along this one's lines (`TStamps`, drawn by `stampsOf()` in the
+ * display list). Stamps take the stroke's place: switching them on turns the stroke off once a
+ * shape is chosen, and switching them off turns it back on, so the line never goes missing.
+ */
+export const StampsSection = ({ target }: { target: ILookTarget }) => {
+	const doc = useEditor((s) => s.doc);
+	const { stamps } = target.look;
+	const hasSource = isInDoc(doc, stamps.sourceId);
+	const isOn = stamps.enabled;
+	const isReady = isOn && hasSource;
+	// What can't be stamped along these lines: themselves, or a group they're in.
+	const refuses = (id: string, shapeIds: string[]) =>
+		target.shapeIds.includes(id) || shapeIds.some((shapeId) => target.shapeIds.includes(shapeId));
+	const choose = (sourceId: string) => {
+		// Each choice is a step of its own.
+		useEditor.getState().endCoalescing();
+		target.change((look) => {
+			const isFirst = !isInDoc(useEditor.getState().doc, look.stamps.sourceId);
+			look.stamps.sourceId = sourceId;
+			look.stamps.enabled = true;
+			if (isFirst) {
+				look.stroke.enabled = false;
+			}
+		}, "stamps-source");
+	};
+	const options = [
+		...doc.groups.map((group) => ({ value: group.id, label: group.name })),
+		...doc.shapes.map((shape) => ({ value: shape.id, label: shape.name })),
+	]
+		.filter((option) => !refuses(option.value, shapeIdsOf(doc, option.value)))
+		.reverse();
+	const change = (recipe: (stamps: ILookTarget["look"]["stamps"]) => void, coalesce: string) =>
+		target.change((look) => recipe(look.stamps), `stamps-${coalesce}`);
+	return (
+		<Section
+			title="Stamps"
+			id={`${target.idPrefix}-stamps`}
+			toggle={{
+				checked: isOn,
+				onChange: (enabled) =>
+					target.change((look) => {
+						look.stamps.enabled = enabled;
+						if (enabled && isInDoc(useEditor.getState().doc, look.stamps.sourceId)) {
+							look.stroke.enabled = false;
+						} else if (!enabled) {
+							look.stroke.enabled = true;
+						}
+					}, "stamps-enabled"),
+			}}
+		>
+			<PickField
+				label="Shape"
+				hint="The shape or group copied along the line, as it looks now: change or animate it and every copy follows, or hide it to show only the copies."
+				value={hasSource ? stamps.sourceId : null}
+				placeholder={stamps.sourceId !== "" ? "Shape deleted" : "Choose a shape"}
+				options={options}
+				disabled={!isOn}
+				onChange={choose}
+				onHighlight={(id) => setOverlay({ pointedIds: id ? shapeIdsOf(doc, id) : [] })}
+				action={
+					<IconButton
+						size="sm"
+						icon="target"
+						label="Pick on canvas"
+						about="Then click the shape to stamp along the line."
+						disabled={!isOn}
+						onClick={() => pickShape(PICK_STATUS, refuses, choose)}
+					/>
+				}
+			/>
+
+			<SegmentedField
+				label="Spread"
+				hint="A distance apart, or a number of them along each line."
+				value={stamps.spread}
+				disabled={!isReady}
+				options={[
+					{ value: "bySpacing", label: "Spacing" },
+					{ value: "byCount", label: "Count" },
+				]}
+				onChange={(spread) =>
+					change((draft) => {
+						draft.spread = spread;
+					}, "spread")
+				}
+			/>
+
+			{stamps.spread === "bySpacing" ? (
+				<NumberField
+					label="Spacing"
+					hint="From one to the next along the line, rounded round a closed line so they meet evenly."
+					value={stamps.spacing}
+					min={1}
+					max={10000}
+					step={1}
+					suffix="px"
+					disabled={!isReady}
+					onChange={(spacing) =>
+						change((draft) => {
+							draft.spacing = spacing;
+						}, "spacing")
+					}
+				/>
+			) : (
+				<NumberField
+					label="Count"
+					hint="How many along each line, with one at each end of an open line."
+					value={stamps.count}
+					min={1}
+					max={500}
+					step={1}
+					disabled={!isReady}
+					onChange={(count) =>
+						change((draft) => {
+							draft.count = Math.round(count);
+						}, "count")
+					}
+				/>
+			)}
+
+			<SliderField
+				label="Size"
+				value={Math.round(stamps.size * 100)}
+				min={5}
+				max={300}
+				step={1}
+				suffix="%"
+				disabled={!isReady}
+				onChange={(size) =>
+					change((draft) => {
+						draft.size = Math.max(size, 1) / 100;
+					}, "size")
+				}
+			/>
+
+			<SwitchField
+				label="Turn with line"
+				hint="Each copy turns to the line's direction instead of keeping the shape's own way up."
+				checked={stamps.turnsWithLine}
+				disabled={!isReady}
+				onChange={(turnsWithLine) =>
+					change((draft) => {
+						draft.turnsWithLine = turnsWithLine;
+					}, "turns")
+				}
+			/>
+
+			<NumberField
+				label="Flow"
+				hint="How many times the copies travel the whole line in one loop; negative sends them back."
+				value={stamps.flowLaps}
+				min={-16}
+				max={16}
+				step={1}
+				disabled={!isReady}
+				onChange={(flowLaps) =>
+					change((draft) => {
+						draft.flowLaps = Math.round(flowLaps);
+					}, "flow")
+				}
+			/>
+
+			<More id={`${target.idPrefix}-stamps-more`}>
+				<NumberField
+					label="Offset"
+					hint="How far to the side of the line they sit: positive is to the right of its direction."
+					value={stamps.offset}
+					min={-10000}
+					max={10000}
+					step={1}
+					suffix="px"
+					disabled={!isReady}
+					onChange={(offset) =>
+						change((draft) => {
+							draft.offset = offset;
+						}, "offset")
+					}
+				/>
+
+				<NumberField
+					label="Scatter"
+					hint="How far each may stray to either side of the line, at random."
+					value={stamps.scatter}
+					min={0}
+					max={10000}
+					step={1}
+					suffix="px"
+					disabled={!isReady}
+					onChange={(scatter) =>
+						change((draft) => {
+							draft.scatter = scatter;
+						}, "scatter")
+					}
+				/>
+
+				<SliderField
+					label="Size variation"
+					hint="How much smaller each may be, at random."
+					value={Math.round(stamps.sizeVariation * 100)}
+					min={0}
+					max={100}
+					step={1}
+					suffix="%"
+					disabled={!isReady}
+					onChange={(value) =>
+						change((draft) => {
+							draft.sizeVariation = value / 100;
+						}, "size-variation")
+					}
+				/>
+
+				<SliderField
+					label="Turn variation"
+					hint="How far each may turn either way, at random."
+					value={stamps.turnVariation}
+					min={0}
+					max={180}
+					step={1}
+					suffix="°"
+					disabled={!isReady}
+					onChange={(turnVariation) =>
+						change((draft) => {
+							draft.turnVariation = turnVariation;
+						}, "turn-variation")
+					}
+				/>
+
+				<NumberField
+					label="Seed"
+					hint="Picks another throw of the random variations."
+					value={stamps.seed}
+					min={0}
+					max={1_000_000}
+					step={1}
+					disabled={!isReady}
+					action={
+						<IconButton
+							size="sm"
+							icon="dice"
+							label="New throw"
+							disabled={!isReady}
+							onClick={() => {
+								// Each throw is a step of its own.
+								useEditor.getState().endCoalescing();
+								change((draft) => {
+									draft.seed = Math.floor(Math.random() * 1_000_000);
+								}, "throw");
+							}}
+						/>
+					}
+					onChange={(seed) =>
+						change((draft) => {
+							draft.seed = Math.round(seed);
+						}, "seed")
+					}
+				/>
+			</More>
+		</Section>
+	);
+};

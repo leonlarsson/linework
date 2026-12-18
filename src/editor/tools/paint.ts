@@ -118,12 +118,13 @@ export const eyedropperTool: ITool = {
 		if (!posed) {
 			return;
 		}
-		const { stroke, fill, glow, dots } = posed.base;
+		const { stroke, fill, glow, dots, stamps } = posed.base;
 		const surface = surfaceUnder(pointer);
 		state.setBrush({
 			stroke,
 			glow,
 			dots,
+			stamps,
 			fill: surface?.shapeId === posed.base.id && surface.paint ? surface.paint : fill,
 		});
 		state.setStatus(`Copied style from ${posed.base.name}`);

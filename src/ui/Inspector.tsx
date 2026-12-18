@@ -105,6 +105,7 @@ import {
 	VectorField,
 } from "./kit";
 import { PaintField } from "./PaintField";
+import { StampsSection } from "./StampsSection";
 import {
 	DotsSection,
 	FillSection,
@@ -1712,6 +1713,8 @@ export const Inspector = () => {
 
 				<StrokeSection target={brushTarget} />
 
+				<StampsSection target={brushTarget} />
+
 				<FillSection target={brushTarget} />
 
 				<GlowSection target={brushTarget} />
@@ -1809,6 +1812,8 @@ export const Inspector = () => {
 				) : (
 					<>
 						<StrokeSection target={target} />
+
+						<StampsSection target={target} />
 
 						<FillSection target={target} />
 

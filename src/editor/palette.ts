@@ -5,6 +5,7 @@ import { repeatSelectedKeys, reverseSelectedKeys, selectSame } from "./commands"
 import { pickFilesToImport } from "./importing";
 import { selectLinked, unlinkSelection } from "./links";
 import { startDoc } from "./persistence";
+import { expandStamps, stampAlongLine } from "./stamps";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
 import { convertTextToShapes, putTextOnPath, releaseTextFromPath } from "./text";
 import { type ICommand, shortcutCommands } from "./useShortcuts";
@@ -33,6 +34,8 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Stamp along line", group: "Arrange", run: stampAlongLine },
+	{ name: "Expand stamps", group: "Arrange", run: expandStamps },
 	{ name: "Select linked copies", group: "Select", run: selectLinked },
 	{ name: "Unlink", group: "Arrange", run: unlinkSelection },
 	{ name: "Repeat…", group: "Arrange", run: () => editor().setDialog("repeat") },

@@ -279,6 +279,43 @@ export const TrailSchema = z.object({
 export type TTrail = z.output<typeof TrailSchema>;
 
 /**
+ * Copies of another shape or group set along this shape's lines: a brush that paints with a
+ * shape, and a repeat along a line that stays live. They're drawn as the stamped shape looks at
+ * each moment, so a change to it (or its animation) shows in every copy.
+ */
+export const StampsSchema = z.object({
+	enabled: z.boolean().default(false),
+	/** The shape or group stamped along the line; "" until one is chosen. */
+	sourceId: z.string().default(""),
+	/** How they're spread along each line: a distance apart, or a number of them. */
+	spread: z.enum(["bySpacing", "byCount"]).default("bySpacing"),
+	/** From one to the next along the line, in the line's own units. */
+	spacing: z.number().min(1).max(10000).default(40),
+	/** How many along each line. */
+	count: z.number().int().min(1).max(500).default(8),
+	/** Their size, as a share of the stamped shape's. */
+	size: z.number().min(0.01).max(20).default(1),
+	/** Turns each one with the line, instead of keeping the stamped shape's way up. */
+	turnsWithLine: z.boolean().default(true),
+	/** How far to the side of the line they sit: positive is to the right of its direction. */
+	offset: z.number().min(-10000).max(10000).default(0),
+	/**
+	 * How many times they travel the whole line in one loop; negative goes back. Each keeps its
+	 * random variations as it travels, and the loop stays seamless.
+	 */
+	flowLaps: z.number().int().min(-16).max(16).default(0),
+	/** How far each may stray to either side of the line, at random. */
+	scatter: z.number().min(0).max(10000).default(0),
+	/** How much smaller each may be, at random, as a share of its size. */
+	sizeVariation: z.number().min(0).max(1).default(0),
+	/** How far each may turn either way, at random, in degrees. */
+	turnVariation: z.number().min(0).max(180).default(0),
+	/** Picks one throw of the random variations from another. */
+	seed: z.number().int().min(0).max(1_000_000).default(1),
+});
+export type TStamps = z.output<typeof StampsSchema>;
+
+/**
  * Rides a line: the shape or group is carried along another shape's line a whole number of
  * times per loop, so the motion loops. The line stays a shape of its own, to reshape after.
  */
@@ -396,6 +433,7 @@ export const ShapeSchema = z.object({
 	stroke: StrokeSchema.prefault({}),
 	glow: GlowSchema.prefault({}),
 	dots: DotsSchema.prefault({}),
+	stamps: StampsSchema.prefault({}),
 	opacity: z.number().min(0).max(1).default(1),
 	blend: BlendSchema.default("normal"),
 	/** Turns every colour's hue by this many degrees. */

@@ -12,6 +12,7 @@ import {
 	type TPaint,
 	type TPoint,
 	type TShape,
+	type TStamps,
 	type TStroke,
 } from "./schema";
 
@@ -21,6 +22,7 @@ export interface IBrush {
 	fill: TPaint | null;
 	glow: TGlow;
 	dots: TDots;
+	stamps: TStamps;
 }
 
 export const DEFAULT_BRUSH: IBrush = {
@@ -28,6 +30,7 @@ export const DEFAULT_BRUSH: IBrush = {
 	fill: null,
 	glow: ShapeSchema.shape.glow.parse({}),
 	dots: ShapeSchema.shape.dots.parse({}),
+	stamps: ShapeSchema.shape.stamps.parse({}),
 };
 
 export const newDoc = (partial: Partial<TDoc> = {}): TDoc =>

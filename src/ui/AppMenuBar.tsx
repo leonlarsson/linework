@@ -64,6 +64,7 @@ import {
 import { pickFilesToImport } from "#/editor/importing";
 import { duplicateLinked, selectLinked, unlinkSelection } from "#/editor/links";
 import { openDocFromFile, saveDocAs, saveDocToFile } from "#/editor/persistence";
+import { canExpandStamps, expandStamps, stampAlongLine, stampPairOf } from "#/editor/stamps";
 import { enteredGroupOf, selectedShapes, useEditor } from "#/editor/store";
 import {
 	convertTextToShapes,
@@ -244,6 +245,8 @@ const ObjectMenu = () => {
 	const setDialog = useEditor((s) => s.setDialog);
 	const selection = useEditor((s) => s.selection);
 	const shapes = selectedShapes({ doc, selection });
+	const enteredGroupId = useEditor((s) => s.enteredGroupId);
+	const stampsState = { doc, selection, enteredGroupId };
 	const count = shapes.length;
 	const none = count === 0;
 	const areHidden = count > 0 && shapes.every((shape) => shape.isHidden);
@@ -432,6 +435,18 @@ const ObjectMenu = () => {
 				label="Scatter dots…"
 				disabled={shapes.length !== 1 || shapes[0].picture !== null || shapes[0].edges.length === 0}
 				onClick={() => setDialog("scatter")}
+			/>
+
+			<MenuItem
+				label="Stamp along line"
+				disabled={stampPairOf(stampsState) === null}
+				onClick={stampAlongLine}
+			/>
+
+			<MenuItem
+				label="Expand stamps"
+				disabled={!canExpandStamps(stampsState)}
+				onClick={expandStamps}
 			/>
 
 			<MenuItem

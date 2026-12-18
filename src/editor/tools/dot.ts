@@ -28,7 +28,8 @@ const place = (shapeId: string, pointer: IPointer, key: string) => {
 			} else {
 				addPoint(shape, local, true);
 			}
-			if (!shape.dots.enabled) {
+			// A shape that's stamped shows its stamps on its dots, not dots.
+			if (!shape.dots.enabled && !shape.stamps.enabled) {
 				shape.dots.enabled = true;
 				shape.dots.placement = shape.edges.length > 0 ? "markedPoints" : "everyPoint";
 			}
@@ -49,8 +50,13 @@ export const dotTool: ITool = {
 		const state = editor();
 		gestureCount++;
 		const key = `dot-${gestureCount}`;
-		const shapeId = drawingShape("Dots", {
-			dots: { ...state.brush.dots, enabled: true, placement: "everyPoint" },
+		// With the brush stamping a shape, each dot is a stamp of it, and shows as that alone.
+		const { stamps } = state.brush;
+		const isStamping =
+			stamps.enabled &&
+			[...state.doc.shapes, ...state.doc.groups].some((each) => each.id === stamps.sourceId);
+		const shapeId = drawingShape(isStamping ? "Stamps" : "Dots", {
+			dots: { ...state.brush.dots, enabled: !isStamping, placement: "everyPoint" },
 		});
 		const at = place(shapeId, pointer, key);
 		stroke = at ? { shapeId, last: at, key } : null;

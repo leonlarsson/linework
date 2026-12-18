@@ -5,6 +5,7 @@ import {
 	type IPosedShape,
 	type IScene,
 	localBoundsOf,
+	stampsOf,
 } from "#/doc/displayList";
 import { paintOfSurface, polygonsOfSurface } from "#/doc/topology";
 import {
@@ -15,6 +16,7 @@ import {
 	type IBounds,
 	invert,
 	isEmptyBounds,
+	multiply,
 	scaleOf,
 	type TVec,
 	unionBounds,
@@ -171,17 +173,62 @@ export const shapeAt = (scene: IScene, at: TVec, reach: number): IPosedShape | n
 		if (posed.base.isHidden || posed.base.isLocked) {
 			continue;
 		}
-		if (isOnShape(posed, at, reach)) {
+		if (isOnShape(posed, at, reach) || isOnStamps(scene, posed, at, reach)) {
 			return posed;
 		}
 	}
 	return null;
 };
 
+/** Whether a document point is on one of a shape's stamps: a click there takes the shape. */
+const isOnStamps = (scene: IScene, posed: IPosedShape, at: TVec, reach: number) => {
+	const stamped = stampsOf(scene, posed);
+	// What the line's masks cut away can't be picked.
+	if (
+		!stamped ||
+		stamped.placements.length === 0 ||
+		!posed.masks.every((mask) => isInsideMask(mask, at))
+	) {
+		return false;
+	}
+	// Only stamps whose box is under the pointer are looked at closely: there can be thousands.
+	const box = boundsOfShapes(stamped.members);
+	if (isEmptyBounds(box)) {
+		return false;
+	}
+	// Lines reach half their width past the box around their points.
+	const pad = Math.max(...stamped.members.map((member) => member.shape.stroke.width / 2));
+	return stamped.placements.some((placement) => {
+		const [x, y] = applyMatrix(invert(placement), at);
+		const near = reach / (scaleOf(placement) || 1) + pad;
+		if (x < box.minX - near || x > box.maxX + near || y < box.minY - near || y > box.maxY + near) {
+			return false;
+		}
+		return stamped.members.some((member) =>
+			member.copies.some((copy) => {
+				const matrix = multiply(placement, copy);
+				const moved = { ...member, matrix, inverse: invert(matrix), copies: [matrix], masks: [] };
+				return (
+					hitInShape(moved, at, reach, {
+						surfaces: member.shape.picture ? "all" : "filled",
+						points: false,
+						edges: member.shape.stroke.enabled,
+					}) !== null
+				);
+			}),
+		);
+	});
+};
+
 /** Every shape at a document point that can be picked, the top one first. */
 export const shapesAt = (scene: IScene, at: TVec, reach: number): IPosedShape[] =>
 	scene.shapes
-		.filter((posed) => !posed.base.isHidden && !posed.base.isLocked && isOnShape(posed, at, reach))
+		.filter(
+			(posed) =>
+				!posed.base.isHidden &&
+				!posed.base.isLocked &&
+				(isOnShape(posed, at, reach) || isOnStamps(scene, posed, at, reach)),
+		)
 		.reverse();
 
 /** The box around a shape on the page, all its symmetry's copies included. */

@@ -2,7 +2,13 @@ import { produce } from "immer";
 
 import { sceneOf } from "#/doc/displayList";
 import { worksOnGroupAsOne } from "#/doc/effects";
-import { groupsForCopies, tracksForCopiedGroups, unitOf } from "#/doc/groups";
+import {
+	groupsForCopies,
+	membersOf,
+	pathOfGroup,
+	tracksForCopiedGroups,
+	unitOf,
+} from "#/doc/groups";
 import type { TShape } from "#/doc/schema";
 import {
 	applyMatrix,
@@ -197,8 +203,14 @@ const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
 };
 
 /** A line being asked for: the next press on one hands it over, anything else calls it off. */
-let linePick: { accepts: (shape: TShape) => boolean; onPick: (lineId: string) => void } | null =
-	null;
+/**
+ * A pick waiting for a click on the canvas: `find` says what's under the pointer that it takes
+ * (its id, and the shapes to point out while hovering), `onPick` gets the id.
+ */
+let linePick: {
+	find: (at: TVec) => { id: string; shapeIds: string[] } | null;
+	onPick: (id: string) => void;
+} | null = null;
 
 /**
  * Asks for a line with the Select tool: the status bar says what for, a line under the
@@ -214,13 +226,61 @@ export const pickLine = (
 	if (state.tool !== "select") {
 		state.setTool("select");
 	}
-	linePick = { accepts, onPick };
+	linePick = {
+		find: (at) => {
+			const line = lineUnder(at, accepts);
+			return line ? { id: line.id, shapeIds: [line.id] } : null;
+		},
+		onPick,
+	};
+	state.setStatus(status);
+};
+
+/**
+ * Asks for a shape with the Select tool, as `pickLine()` asks for a line: a click takes what a
+ * click would select there, a group or a shape, outside the group being worked in too. Its id
+ * goes to `onPick`; what `refuses` says no to (by id, and its shapes) can't be picked.
+ */
+export const pickShape = (
+	status: string,
+	refuses: (id: string, shapeIds: string[]) => boolean,
+	onPick: (id: string) => void,
+) => {
+	const state = editor();
+	if (state.tool !== "select") {
+		state.setTool("select");
+	}
+	linePick = {
+		find: (at) => {
+			const state = editor();
+			const inside = enteredGroupOf(state);
+			for (const posed of pickableAt(at, undefined, true)) {
+				// What a click there selects; where that's refused (a group the line is in), the
+				// next thing in, down to the shape itself.
+				const path = pathOfGroup(state.doc, posed.base.groupId);
+				const from = inside === null ? 0 : path.findIndex((group) => group.id === inside) + 1;
+				const candidates = [
+					...path.slice(from).map((group) => ({
+						id: group.id,
+						shapeIds: membersOf(state.doc, group.id).map((shape) => shape.id),
+					})),
+					{ id: posed.base.id, shapeIds: [posed.base.id] },
+				];
+				const taken = candidates.find(({ id, shapeIds }) => !refuses(id, shapeIds));
+				if (taken) {
+					return taken;
+				}
+			}
+			return null;
+		},
+		onPick,
+	};
 	state.setStatus(status);
 };
 
 const stopPickingLine = () => {
 	linePick = null;
-	setOverlay({ hover: null, cursor: null });
+	setOverlay({ hover: null, cursor: null, pointedIds: [] });
 	editor().setStatus(null);
 };
 
@@ -234,12 +294,12 @@ const isInSelectionBox = (pointer: IPointer) => {
 const onDown = (pointer: IPointer) => {
 	const state = editor();
 	if (linePick) {
-		const line = lineUnder(pointer.doc, linePick.accepts);
+		const found = linePick.find(pointer.doc);
 		const { onPick } = linePick;
 		stopPickingLine();
 		drag = null;
-		if (line) {
-			onPick(line.id);
+		if (found) {
+			onPick(found.id);
 		}
 		return;
 	}
@@ -436,12 +496,15 @@ const copyToMove = () => {
 
 const hover = (pointer: IPointer) => {
 	if (linePick) {
-		const line = lineUnder(pointer.doc, linePick.accepts);
+		const found = linePick.find(pointer.doc);
+		const [first = null, ...rest] = found?.shapeIds ?? [];
 		const before = toolOverlay().hover?.shapeId ?? null;
-		if ((line?.id ?? null) !== before) {
+		if (first !== before) {
 			setOverlay({
 				cursor: "crosshair",
-				hover: line ? { shapeId: line.id, isTarget: true } : null,
+				hover: first ? { shapeId: first, isTarget: true } : null,
+				// The rest of a group stands out too.
+				pointedIds: rest,
 			});
 		}
 		return;

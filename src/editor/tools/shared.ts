@@ -114,8 +114,21 @@ export const drawingShape = (name: string, extra: Partial<TShape> = {}): string 
 	if (editing && !editing.isLocked) {
 		return editing.id;
 	}
-	const { stroke, fill, glow, dots } = state.brush;
-	const shape = newShape({ name, stroke, fill, glow, dots, ...extra });
+	const { stroke, fill, glow, dots, stamps } = state.brush;
+	// Stamps of a shape that isn't in this document would leave the line invisible: it's drawn
+	// with its stroke instead.
+	const stampsHere =
+		stamps.enabled &&
+		[...state.doc.shapes, ...state.doc.groups].some((each) => each.id === stamps.sourceId);
+	const shape = newShape({
+		name,
+		stroke: stamps.enabled && !stampsHere ? { ...stroke, enabled: true } : stroke,
+		fill,
+		glow,
+		dots,
+		stamps: stampsHere ? stamps : { ...stamps, enabled: false },
+		...extra,
+	});
 	state.commit((doc) => {
 		doc.shapes.push(shape);
 	});

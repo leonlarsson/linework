@@ -29,6 +29,7 @@ import {
 	CopyPlus,
 	Crop,
 	Diamond,
+	Dices,
 	Download,
 	Ellipse,
 	Ellipsis,
@@ -238,6 +239,7 @@ const ICONS = {
 	zap: Zap,
 	waves: WavesHorizontal,
 	wand: WandSparkles,
+	dice: Dices,
 	palette: Palette,
 	// Panels and status.
 	layers: Layers,

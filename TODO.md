@@ -35,7 +35,7 @@ Left over from those, in order:
 
 - [x] **An ease per lap, and trails.** A rider's trips along its line are eased (a named ease, or a curve of its own in the same graph keyframes use), and a rider can leave a trail: the stretch of its line just behind it, tapered, fading, longer with speed, with a glow and a blend. The comet's orbit went from 96 points to four, and its tails from two paths of 193 points with 388 keyframes to two trails. Left over: a trail is one flat color that fades (no gradient along it); only one trail per rider; a trail can't be picked or exported apart from its rider; the ease is one curve per trip, not a speed graph with several points.
 - [ ] **Linked copies share shapes, not groups.** A linked group's copies each change with their own counterpart (a planet's bands follow the first planet's bands), but a shape added to one group isn't added to the others, and keyframes are each copy's own. Wanted later: a group as one linked thing.
-- [ ] **Repeat is made once.** The count can't be changed after; a repeat that stays live until expanded is the next step, along a line as well as round a point.
+- [ ] **Repeat is made once.** The Repeat dialog's copies can't be recounted after. Along a line, Stamps is the live repeat (and round a point, stamps by count on a circle); the dialog could make that circle and its stamps for you when Live is chosen.
 - [ ] **A scatter is made once too:** no brush that sprays dots while dragging, and the dots' sizes are a few steps, not a range.
 - [ ] **A track can't repeat by itself:** Repeat keyframes copies them to the loop's end; a switch on the track that does it without the copies would stay right when the loop's length changes.
 
@@ -43,7 +43,7 @@ Not found wanting at this size: finding and selecting among 252 layers (search, 
 
 ## Drawing
 
-- [ ] **Paint with a shape (owner's idea, 2026-12-18):** an imported SVG, or any shape or group made here, as a brush. Pick it as the brush's stamp, then drag on the canvas to lay copies of it along the stroke. Settings to decide: spacing along the stroke, size and its variation, turning each stamp to the stroke's direction or by a random angle, scatter to either side, and whether the stamps are linked copies of the original (change it once, every stamp changes) or shapes of their own. A click places one. It should also work as a stroke style on an existing line (the shape repeated along it, staying live as the line is reshaped), which is the same thing as Repeat along a line. Builds on what's there: linked copies, Repeat, Scatter and moving along a path.
+- [x] **Paint with a shape, and a repeat along a line that stays live.** A line's Stamps set copies of another shape or group along it (by spacing or count, sized, turned with the line, flowing along it as the loop plays, scattered, varied in size and turn), drawn live from that shape, so changing or animating it changes every copy. The brush has them too: the pencil lays stamps along each stroke and each Dot click places one. Object → Stamp along line sets it up from a shape and a line, Expand stamps makes the copies linked shapes of their own.
 
 ## Starting and saving
 

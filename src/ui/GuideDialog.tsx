@@ -415,6 +415,17 @@ const LookChapter = () => (
 				</li>
 
 				<li>
+					<b>Stamps</b> sets copies of another shape or group along the line, in place of its
+					stroke: pick the shape by name or with <b>Pick on canvas</b>, then set the spacing or the
+					count, the size, and whether they turn with the line. <b>Flow</b> moves them along the
+					line as the animation loops; under <b>More</b>, scatter, size and turn variation throw
+					them about at random. The copies show the shape as it is, so change or animate it and
+					every copy follows; hide it to show only the copies. Select a shape and a line and choose{" "}
+					<b>Object → Stamp along line</b> to do it in one step, and <b>Object → Expand stamps</b>{" "}
+					to make the copies shapes of their own, linked to the original.
+				</li>
+
+				<li>
 					<b>Symmetry</b> mirrors the shape, or repeats it around its origin. Move the origin to
 					move the mirror axis.
 				</li>
@@ -430,7 +441,9 @@ const LookChapter = () => (
 			<p>
 				With nothing selected, the inspector's <b>Style</b> tab shows the brush. The brush is the
 				style of the next shape you draw. The <b>Eyedropper</b> <Kbd>I</Kbd> copies a shape's style
-				to the brush.
+				to the brush. To paint with a shape, turn on the brush's <b>Stamps</b> and choose the shape:
+				the pencil then lays copies of it along each stroke, and each click of the <b>Dot</b> tool
+				places one.
 			</p>
 		</Topic>
 	</>

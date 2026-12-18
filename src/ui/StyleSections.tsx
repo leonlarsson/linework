@@ -1,4 +1,4 @@
-import type { TDots, TGlow, TKeyValue, TPaint, TStroke } from "#/doc/schema";
+import type { TDots, TGlow, TKeyValue, TPaint, TStamps, TStroke } from "#/doc/schema";
 import { profileIdOf, type TWidthStop, WIDTH_PROFILES } from "#/doc/widthProfile";
 import { useEditor } from "#/editor/store";
 
@@ -22,6 +22,7 @@ export interface ILook {
 	fill: TPaint | null;
 	glow: TGlow;
 	dots: TDots;
+	stamps: TStamps;
 }
 
 export interface ILookTarget {
