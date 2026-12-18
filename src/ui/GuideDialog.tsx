@@ -457,6 +457,14 @@ const AnimateChapter = () => (
 			</p>
 
 			<p>
+				Drag across the lanes to select keyframes, then drag one to move them all. Hold{" "}
+				<Kbd>Alt</Kbd> while dragging and they stretch instead, about the far end of what's
+				selected: two seconds of motion become three. <b>Animation → Reverse keyframes</b> plays the
+				selected ones backwards, and <b>Repeat keyframes to loop end</b> copies them again and again
+				until the loop is full.
+			</p>
+
+			<p>
 				Fills and stroke colors are keyframed whole. Set a color at one keyframe and a gradient at
 				the next and the fill blends between them; so do two gradients or two patterns of a kind. A
 				selected surface's own fill has a keyframe button too.

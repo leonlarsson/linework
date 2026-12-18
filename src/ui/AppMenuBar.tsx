@@ -38,7 +38,9 @@ import {
 	partsOfShape,
 	pasteClipboard,
 	releaseClippingMask,
+	repeatSelectedKeys,
 	resetTransforms,
+	reverseSelectedKeys,
 	selectAll,
 	selectAllSurfaces,
 	selectConnected,
@@ -648,6 +650,7 @@ const AnimationMenu = () => {
 	const setPreferences = useEditor((s) => s.setPreferences);
 	const hasSelection = useEditor((s) => s.selection.shapeIds.length > 0);
 	const hasPickedKeys = useEditor((s) => s.selectedKeyIds.length > 0);
+	const pickedKeyCount = useEditor((s) => s.selectedKeyIds.length);
 	const doc = useEditor((s) => s.doc);
 	const pastEnd = keysPastEnd(doc);
 	const hasKeys = useEditor((s) =>
@@ -690,6 +693,20 @@ const AnimationMenu = () => {
 				disabled={!hasPickedKeys}
 				onClick={() => deleteSelectedKeys()}
 			/>
+
+			<MenuItem
+				label="Reverse keyframes"
+				disabled={pickedKeyCount < 2}
+				onClick={reverseSelectedKeys}
+			/>
+
+			<MenuItem
+				label="Repeat keyframes to loop end"
+				disabled={pickedKeyCount < 2}
+				onClick={repeatSelectedKeys}
+			/>
+
+			<MenuSeparator />
 
 			<MenuItem label="Fit keyframes to loop" disabled={pastEnd === 0} onClick={fitKeysToLoop} />
 

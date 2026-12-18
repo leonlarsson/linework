@@ -1,4 +1,4 @@
-import { expect, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, read, test } from "./editor";
 
 const lastKeyTime = (page: Parameters<typeof read>[0]) =>
 	read(page, (s) =>
@@ -116,4 +116,66 @@ test("an animated export can hold a part of the loop", async ({ page }) => {
 	await page.getByRole("textbox", { name: "From" }).fill("9");
 	await page.getByRole("textbox", { name: "From" }).press("Tab");
 	await expect(page.getByText("frames at", { exact: false })).toContainText("0.1 s");
+});
+
+test("selected keyframes repeat to the loop's end, and stretch with Alt", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.openDoc({ ...s.doc, shapes: [], animation: { ...s.doc.animation, tracks: [] } }),
+	);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [200, 200]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	await page.keyboard.press("k");
+	await act(page, (s) => s.setTime(1));
+	await page.keyboard.press("k");
+	const timesOf = () =>
+		read(page, (s) =>
+			s.doc.animation.tracks[0].keys.map((key) => Math.round(key.time * 100) / 100),
+		);
+	expect(await timesOf()).toEqual([0, 1]);
+	const animation = page.getByRole("menuitem", { name: "Animation" });
+	// Nothing selected: the commands are there, greyed out.
+	await animation.click();
+	await expect(page.getByRole("menuitem", { name: "Repeat keyframes to loop end" })).toBeDisabled();
+	await page.keyboard.press("Escape");
+
+	await act(page, (s) =>
+		s.setSelectedKeyIds(s.doc.animation.tracks.flatMap((track) => track.keys.map((key) => key.id))),
+	);
+	const steps = await read(page, (s) => s.past.length);
+	await animation.click();
+	await page.getByRole("menuitem", { name: "Repeat keyframes to loop end" }).click();
+	// A three second loop: the second of motion, three times over, as one undo step.
+	expect(await timesOf()).toEqual([0, 1, 2, 3]);
+	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
+	expect(await read(page, (s) => s.selectedKeyIds.length)).toBe(20);
+
+	// With Alt, dragging the last one back squeezes them all toward the first.
+	const marks = page.locator("[data-key-ids]");
+	const first = await marks.first().boundingBox();
+	const last = await marks.nth(3).boundingBox();
+	if (!first || !last) {
+		throw new Error("no keyframes in the timeline");
+	}
+	const y = last.y + last.height / 2;
+	const startX = last.x + last.width / 2;
+	const middleX = (first.x + first.width / 2 + startX) / 2;
+	await page.keyboard.down("Alt");
+	await page.mouse.move(startX, y);
+	await page.mouse.down();
+	await page.mouse.move(middleX, y, { steps: 6 });
+	await page.mouse.up();
+	await page.keyboard.up("Alt");
+	expect(await timesOf()).toEqual([0, 0.5, 1, 1.5]);
+
+	// Reverse keeps the times.
+	await animation.click();
+	await page.getByRole("menuitem", { name: "Reverse keyframes" }).click();
+	expect(await timesOf()).toEqual([0, 0.5, 1, 1.5]);
 });

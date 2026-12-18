@@ -41,6 +41,7 @@ import {
 import { mainColorOf } from "#/doc/paint";
 import { trackOf } from "#/doc/pose";
 import { retimed } from "#/doc/retime";
+import { repeatKeys, reverseKeys, spanOfKeys } from "#/doc/retimeKeys";
 import type { TDoc, TEase, TEaseCurve, TPaint, TShape, TTrack } from "#/doc/schema";
 import { offsetOfShape, outlineOfShapeStroke } from "#/doc/stroker";
 import { displayListToSvg } from "#/doc/svg";
@@ -1825,6 +1826,45 @@ export const keySelection = () => {
 			}
 		}
 	});
+};
+
+/** Plays the picked keyframes backwards over the stretch of time they cover. */
+export const reverseSelectedKeys = () => {
+	const state = editor();
+	const picked = new Set(state.selectedKeyIds);
+	const span = spanOfKeys(state.doc.animation.tracks, picked);
+	if (!span) {
+		notify("Select two or more keyframes", "They're played backwards over the time they cover.");
+		return;
+	}
+	state.commit((doc) => {
+		for (const track of doc.animation.tracks) {
+			reverseKeys(track, picked, span.start, span.end);
+		}
+	});
+};
+
+/** Repeats the picked keyframes again and again until the loop's end, and picks them all. */
+export const repeatSelectedKeys = () => {
+	const state = editor();
+	const picked = new Set(state.selectedKeyIds);
+	const span = spanOfKeys(state.doc.animation.tracks, picked);
+	if (!span) {
+		notify("Select two or more keyframes", "They're repeated until the end of the loop.");
+		return;
+	}
+	const { duration } = state.doc.animation;
+	if (span.end + (span.end - span.start) > duration + 1e-6) {
+		notify("No room to repeat", "The selected keyframes already reach the end of the loop.");
+		return;
+	}
+	const made: string[] = [];
+	state.commit((doc) => {
+		for (const track of doc.animation.tracks) {
+			made.push(...repeatKeys(track, picked, span.start, span.end, duration));
+		}
+	});
+	state.setSelectedKeyIds([...state.selectedKeyIds, ...made]);
 };
 
 /** Moves keyframes to new times, by id: a drag in the timeline. Finish with `settleKeys()`. */

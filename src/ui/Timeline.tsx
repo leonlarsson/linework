@@ -11,6 +11,7 @@ import { labelOfProperty, pointOfProperty } from "#/doc/animatable";
 import { EASES, nameOfEase } from "#/doc/easing";
 import { effectInfo } from "#/doc/effects";
 import { pathOfGroup } from "#/doc/groups";
+import { stretchedTimes } from "#/doc/retimeKeys";
 import type { TEase, TShape, TTrack } from "#/doc/schema";
 import {
 	fitKeysToLoop,
@@ -152,6 +153,7 @@ const KeyMark = ({ mark, ruler }: IKeyMarkProps) => {
 					}
 				}
 				const startX = event.clientX;
+				const stretches = event.altKey;
 				const width = Math.max((ruler.current?.clientWidth ?? 0) - LANE_PADDING * 2, 1);
 				let hasMoved = false;
 				// The diamond under the pointer is redrawn as its keyframes move, so the drag
@@ -163,6 +165,11 @@ const KeyMark = ({ mark, ruler }: IKeyMarkProps) => {
 					}
 					hasMoved = true;
 					const frames = Math.round((dx / width) * duration * framesPerSecond);
+					if (stretches) {
+						// With Alt the others stretch with it, about the far end of what's selected.
+						moveKeys(stretchedTimes(startTimes, mark.time, frames / framesPerSecond));
+						return;
+					}
 					const times: Record<string, number> = {};
 					for (const [id, time] of startTimes) {
 						times[id] = time + frames / framesPerSecond;

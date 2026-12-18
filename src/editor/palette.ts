@@ -1,7 +1,7 @@
 import { searchTextOf } from "#/doc/search";
 import { STARTERS } from "#/doc/starters";
 
-import { selectSame } from "./commands";
+import { repeatSelectedKeys, reverseSelectedKeys, selectSame } from "./commands";
 import { pickFilesToImport } from "./importing";
 import { startDoc } from "./persistence";
 import { editor, type IPreferences, NO_SELECTION } from "./store";
@@ -32,6 +32,8 @@ const withoutKeys = (): ICommand[] => [
 	{ name: "Convert to shapes", group: "Arrange", run: () => void convertTextToShapes() },
 	{ name: "Offset path…", group: "Arrange", run: () => editor().setDialog("offset") },
 	{ name: "Put text on path", group: "Arrange", run: putTextOnPath },
+	{ name: "Reverse keyframes", group: "Animation", run: reverseSelectedKeys },
+	{ name: "Repeat keyframes to loop end", group: "Animation", run: repeatSelectedKeys },
 	{ name: "Select same fill", group: "Select", run: () => selectSame("fill") },
 	{ name: "Select same stroke", group: "Select", run: () => selectSame("stroke") },
 	{ name: "Select same glow", group: "Select", run: () => selectSame("glow") },
