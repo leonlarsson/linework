@@ -1,7 +1,7 @@
 import { ask } from "#/editor/ask";
 import { DEFAULT_PREFERENCES, type IPreferences, useEditor } from "#/editor/store";
 
-import { type ISettingsPage, NumberField, SettingsDialog, SwitchField } from "./kit";
+import { type ISettingsPage, SettingsDialog } from "./kit";
 
 type TKey = keyof IPreferences;
 
@@ -47,31 +47,31 @@ export const PreferencesDialog = () => {
 	const reset = (keys: TKey[]) =>
 		setPreferences(Object.fromEntries(keys.map((key) => [key, DEFAULT_PREFERENCES[key]])));
 	const pageReset = (keys: TKey[]) => ({ isChanged: isChanged(keys), onReset: () => reset(keys) });
-	const toggle = (key: TKey, label: string, hint: string, keywords?: string) => ({
+	const toggle = (key: TKey, label: string, description: string, keywords?: string) => ({
+		kind: "switch" as const,
 		label,
+		description,
 		keywords,
-		field: (
-			<SwitchField
-				label={label}
-				checked={preferences[key] === true}
-				hint={hint}
-				onChange={(checked) => setPreferences({ [key]: checked })}
-			/>
-		),
+		checked: preferences[key] === true,
+		onChange: (checked: boolean) => setPreferences({ [key]: checked }),
 	});
-	const size = (key: TKey, label: string, min: number, max: number, keywords?: string) => ({
+	const size = (
+		key: TKey,
+		label: string,
+		min: number,
+		max: number,
+		description: string,
+		keywords?: string,
+	) => ({
+		kind: "number" as const,
 		label,
+		description,
 		keywords,
-		field: (
-			<NumberField
-				label={label}
-				value={Number(preferences[key])}
-				min={min}
-				max={max}
-				suffix="px"
-				onChange={(value) => setPreferences({ [key]: Math.round(value) })}
-			/>
-		),
+		value: Number(preferences[key]),
+		min,
+		max,
+		suffix: "px",
+		onChange: (value: number) => setPreferences({ [key]: Math.round(value) }),
 	});
 
 	const pages: ISettingsPage[] = [
@@ -86,7 +86,7 @@ export const PreferencesDialog = () => {
 						toggle(
 							"opensNewOnStart",
 							"Show New document",
-							"Opens the New document window every time the app starts, instead of going straight to the last document.",
+							"Opens the New document window every time the app starts. Off, it goes straight to the last document.",
 							"start launch open welcome recent templates",
 						),
 					],
@@ -118,7 +118,14 @@ export const PreferencesDialog = () => {
 							"Draws the grid over the canvas.",
 							"dots lines guides",
 						),
-						size("gridSize", "Grid size", 1, 512, "spacing step cell"),
+						size(
+							"gridSize",
+							"Grid size",
+							1,
+							512,
+							"The distance between grid lines.",
+							"spacing step cell",
+						),
 					],
 				},
 				{
@@ -206,17 +213,53 @@ export const PreferencesDialog = () => {
 				{
 					title: "Shown",
 					rows: [
-						toggle("showsLayers", "Layers", "Shows the layers list.", "show hide panel list"),
-						toggle("showsInspector", "Inspector", "Shows the settings panel.", "show hide panel"),
-						toggle("showsTimeline", "Timeline", "Shows the timeline.", "show hide panel animation"),
+						toggle(
+							"showsLayers",
+							"Layers",
+							"The list of shapes and groups.",
+							"show hide panel list",
+						),
+						toggle(
+							"showsInspector",
+							"Inspector",
+							"The settings of what's selected.",
+							"show hide panel",
+						),
+						toggle(
+							"showsTimeline",
+							"Timeline",
+							"Keyframes and playback, under the canvas.",
+							"show hide panel animation",
+						),
 					],
 				},
 				{
 					title: "Sizes",
 					rows: [
-						size("sidePanelWidth", "Side panel width", 220, 640, "resize layers inspector"),
-						size("layersHeight", "Layers height", 80, 900, "resize"),
-						size("timelineHeight", "Timeline height", 80, 700, "resize"),
+						size(
+							"sidePanelWidth",
+							"Side panel width",
+							220,
+							640,
+							"The layers and the inspector share it.",
+							"resize layers inspector",
+						),
+						size(
+							"layersHeight",
+							"Layers height",
+							80,
+							900,
+							"The inspector takes the rest of the side panel.",
+							"resize",
+						),
+						size(
+							"timelineHeight",
+							"Timeline height",
+							80,
+							700,
+							"Also set by dragging the timeline's top edge.",
+							"resize",
+						),
 					],
 				},
 			],

@@ -1,22 +1,42 @@
-import { type ReactNode, useState } from "react";
+import { NumberField as BaseNumberField } from "@base-ui/react/number-field";
+import { useId, useState } from "react";
 
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
-import { SearchField } from "./fields";
+import { SearchField, Switch } from "./fields";
+import { NUMBER_FORMAT, NUMBER_LOCALE, NumberBox } from "./fields/NumberBox";
 
 import styles from "./SettingsDialog.module.css";
 
-/** One setting: a field from the kit, with its label repeated here so it can be searched. */
-export interface ISettingsRow {
+interface ISettingsRowBase {
 	label: string;
-	field: ReactNode;
+	/** One or two plain sentences under the label: what it does, and what off means. */
+	description?: string;
 	/** More words that find it. */
 	keywords?: string;
 }
 
+interface ISettingsSwitch extends ISettingsRowBase {
+	kind: "switch";
+	checked: boolean;
+	onChange: (checked: boolean) => void;
+}
+
+interface ISettingsNumber extends ISettingsRowBase {
+	kind: "number";
+	value: number;
+	min?: number;
+	max?: number;
+	suffix?: string;
+	onChange: (value: number) => void;
+}
+
+/** One setting: its name and what it does on the left, its control on the right. */
+export type TSettingsRow = ISettingsSwitch | ISettingsNumber;
+
 export interface ISettingsGroup {
 	title: string;
-	rows: ISettingsRow[];
+	rows: TSettingsRow[];
 }
 
 export interface ISettingsPage {
@@ -40,9 +60,59 @@ interface ISettingsDialogProps {
 	resetAll?: { label: string; onReset: () => void; isChanged: boolean };
 }
 
-const matches = (row: ISettingsRow, words: string[]) => {
-	const text = `${row.label} ${row.keywords ?? ""}`.toLowerCase();
+const matches = (row: TSettingsRow, words: string[]) => {
+	const text = `${row.label} ${row.description ?? ""} ${row.keywords ?? ""}`.toLowerCase();
 	return words.every((word) => text.includes(word));
+};
+
+/**
+ * A setting's row. Unlike a panel's field, it has the room to say its whole name and what it
+ * does in the open, so nothing is cut short or kept in a tooltip.
+ */
+const SettingsRow = ({ row }: { row: TSettingsRow }) => {
+	const id = useId();
+	const text = (
+		<div className={styles.rowText}>
+			<label htmlFor={id} className={styles.rowLabel}>
+				{row.label}
+			</label>
+
+			{row.description && <p className={styles.rowDescription}>{row.description}</p>}
+		</div>
+	);
+	if (row.kind === "switch") {
+		return (
+			<div className={styles.row}>
+				{text}
+
+				<div className={styles.rowSwitch}>
+					<Switch id={id} label={row.label} checked={row.checked} onChange={row.onChange} />
+				</div>
+			</div>
+		);
+	}
+	return (
+		<BaseNumberField.Root
+			id={id}
+			className={styles.row}
+			value={row.value}
+			min={row.min}
+			max={row.max}
+			format={NUMBER_FORMAT}
+			locale={NUMBER_LOCALE}
+			onValueChange={(next) => {
+				if (next !== null) {
+					row.onChange(next);
+				}
+			}}
+		>
+			{text}
+
+			<div className={styles.rowNumber}>
+				<NumberBox suffix={row.suffix} />
+			</div>
+		</BaseNumberField.Root>
+	);
 };
 
 /**
@@ -128,9 +198,7 @@ export const SettingsDialog = ({
 									<h4 className={styles.groupTitle}>{group.title}</h4>
 
 									{group.rows.map((row) => (
-										<div key={row.label} className={styles.row}>
-											{row.field}
-										</div>
+										<SettingsRow key={row.label} row={row} />
 									))}
 								</div>
 							))}
