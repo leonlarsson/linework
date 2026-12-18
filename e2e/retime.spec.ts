@@ -176,3 +176,16 @@ test("selected keyframes repeat to the loop's end, and stretch with Alt", async 
 	await page.getByRole("menuitem", { name: "Reverse keyframes" }).click();
 	expect(await timesOf()).toEqual([0, 0.5, 1, 1.5]);
 });
+
+test("the status bar says what works on the timeline while the pointer is there", async ({
+	page,
+}) => {
+	await openEditor(page);
+	const hint = page.locator("footer");
+	await expect(hint).toContainText("Alt+drag: duplicate");
+	await page.getByRole("region", { name: "Timeline" }).hover();
+	await expect(hint).toContainText("Alt+drag: stretch two or more");
+	await expect(hint).not.toContainText("Double-click");
+	await page.locator("canvas").first().hover();
+	await expect(hint).toContainText("Alt+drag: duplicate");
+});

@@ -75,17 +75,24 @@ const ZoomMenu = () => {
 	);
 };
 
+/** What the pointer does on the timeline, said while it's there instead of what the tool does. */
+const TIMELINE_HINT =
+	"Click: move the playhead · Drag: select keyframes · Shift+click: add · Drag a keyframe: move the selected ones · Alt+drag: stretch two or more";
+
 /** The line along the bottom: what the tool does, what's selected, the artboard and the zoom. */
 export const StatusBar = () => {
 	const tool = useEditor((s) => s.tool);
 	const status = useEditor((s) => s.status);
+	const isOverTimeline = useEditor((s) => s.isOverTimeline);
 	const width = useEditor((s) => s.doc.width);
 	const height = useEditor((s) => s.doc.height);
 	return (
 		<footer className={styles.bar}>
 			<SelectionSummary />
 
-			<span className={styles.hint}>{status ?? toolOf(tool).hint}</span>
+			<span className={styles.hint}>
+				{status ?? (isOverTimeline ? TIMELINE_HINT : toolOf(tool).hint)}
+			</span>
 
 			<Tooltip label="Artboard size">
 				<span className={styles.size}>

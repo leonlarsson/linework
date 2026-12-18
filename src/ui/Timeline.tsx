@@ -693,7 +693,13 @@ export const Timeline = () => {
 	};
 
 	return (
-		<section className={styles.timeline} aria-label="Timeline" data-folded={isFolded || undefined}>
+		<section
+			className={styles.timeline}
+			aria-label="Timeline"
+			data-folded={isFolded || undefined}
+			onPointerEnter={() => useEditor.getState().setOverTimeline(true)}
+			onPointerLeave={() => useEditor.getState().setOverTimeline(false)}
+		>
 			<Transport query={query} onQueryChange={setQuery} />
 
 			<div

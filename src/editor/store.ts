@@ -259,6 +259,9 @@ export interface IEditorState {
 	setToolOptions: (options: Partial<IToolOptions>) => void;
 	setPreferences: (preferences: Partial<IPreferences>) => void;
 	setDialog: (dialog: TDialog) => void;
+	/** Whether the pointer is over the timeline: the status bar then says what works there. */
+	isOverTimeline: boolean;
+	setOverTimeline: (isOverTimeline: boolean) => void;
 	setGroupUnfolded: (groupId: string, isUnfolded: boolean) => void;
 	/** Solo: the only shapes the canvas shows, or null for all of them. Read it with `soloOf()`. */
 	soloIds: string[] | null;
@@ -504,6 +507,8 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			set({ unfoldedGroupIds: isUnfolded ? [...others, groupId] : others });
 		},
 		setDialog: (dialog) => set({ dialog }),
+		isOverTimeline: false,
+		setOverTimeline: (isOverTimeline) => set({ isOverTimeline }),
 		setStatus: (status) => {
 			if (get().status !== status) {
 				set({ status });
