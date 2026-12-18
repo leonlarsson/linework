@@ -2,6 +2,7 @@ import { newDoc } from "../makers";
 import type { TDoc } from "../schema";
 
 import { createKaleidoscopeDoc } from "./kaleidoscope";
+import { createMonaLisaDoc } from "./monaLisa";
 import { createPrismDoc } from "./prism";
 import { createSolarDoc } from "./solar";
 import { createStreetDoc } from "./street";
@@ -33,6 +34,13 @@ export const STARTERS: IStarter[] = [
 		name: "Neon Street",
 		description: "A rainy street at night with animated neon.",
 		create: createStreetDoc,
+	},
+	{
+		id: "mona-lisa",
+		name: "Mona Lisa",
+		description:
+			"The portrait as a low-poly mesh of light: facets, glowing wires, a scan that lights them.",
+		create: createMonaLisaDoc,
 	},
 	{
 		id: "solar-system",

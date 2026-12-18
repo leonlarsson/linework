@@ -202,6 +202,33 @@ test("a link to a template opens it, and a wrong one opens the editor as usual",
 	expect(await read(page, (s) => s.doc.name)).toBe("Prism");
 });
 
+test("the Mona Lisa opens as a mesh whose scan sweeps down it", async ({ page }) => {
+	await openEditor(page, "/template/mona-lisa");
+	const facets = await read(page, (s) => {
+		const shape = s.doc.shapes.find((each) => each.name === "Facets");
+		return Object.values(shape?.surfaces ?? {}).filter(Boolean).length;
+	});
+	expect(facets).toBeGreaterThan(2000);
+	// The lit wires show only through the scan's window, which travels down over the loop.
+	expect(
+		await read(page, (s) => s.doc.groups.find((group) => group.name === "Scan")?.isClipped),
+	).toBe(true);
+	const windowY = (time: number) =>
+		act(page, (s, at) => s.setTime(at), time).then(() =>
+			read(page, (s) => {
+				const id = s.doc.shapes.find((shape) => shape.name === "Scan window")?.id;
+				const track = s.doc.animation.tracks.find(
+					(each) => each.shapeId === id && each.property === "y",
+				);
+				const keys = track?.keys ?? [];
+				const [from, to] = [keys[0], keys[keys.length - 1]];
+				const [start, end] = [Number(from.value), Number(to.value)];
+				return start + ((end - start) * (s.time - from.time)) / (to.time - from.time);
+			}),
+		);
+	expect(await windowY(4)).toBeGreaterThan(await windowY(1));
+});
+
 test("a still export shows the frame picked in the dialog", async ({ page }) => {
 	await openEditor(page);
 	await act(page, (s) => s.setDialog("export"));

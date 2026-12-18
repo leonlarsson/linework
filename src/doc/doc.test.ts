@@ -122,10 +122,19 @@ describe("starters", () => {
 			expect(DocSchema.safeParse(doc).success).toBe(true);
 			expect(repairDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
 			const list = buildDisplayList(doc, 0.4);
-			// Everything is drawn, except what's hidden (a path that's only there to be ridden) and
-			// what its keyframes have faded out at that moment; and so is each rider's trail.
+			// Everything is drawn, except what's hidden (a path that's only there to be ridden), what
+			// its keyframes have faded out at that moment and what has nothing to draw (a mask that
+			// only cuts); and so is each rider's trail.
+			const drawsSomething = (shape: (typeof doc.shapes)[number]) =>
+				shape.fill !== null ||
+				shape.stroke.enabled ||
+				shape.dots.enabled ||
+				shape.stamps.enabled ||
+				shape.picture !== null ||
+				Object.values(shape.surfaces).some(Boolean);
 			const shown = doc.shapes.filter(
-				(shape) => !shape.isHidden && poseShape(doc, { ...shape }, 0.4).opacity > 0,
+				(shape) =>
+					!shape.isHidden && drawsSomething(shape) && poseShape(doc, { ...shape }, 0.4).opacity > 0,
 			);
 			const trails = [...doc.shapes, ...doc.groups].filter((rider) => rider.follow?.trail.enabled);
 			expect(list.groups.length).toBe(shown.length + trails.length);
