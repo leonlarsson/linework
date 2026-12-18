@@ -321,6 +321,13 @@ const DrawChapter = () => (
 				points of its own. <b>Object → Offset path</b> makes a copy of a shape's outline moved out
 				or in by a distance, with round or sharp corners.
 			</p>
+
+			<p>
+				<b>Object → Scatter dots</b> strews many dots at once: along the selected shape's line, to
+				either side of it within a <b>Spread</b>, or inside the area it encloses. The dots show on
+				the canvas before they're made, <b>Shuffle</b> throws them again, and <b>Sizes</b> makes
+				them in several sizes, each a layer of its own. Their look is the brush's.
+			</p>
 		</Topic>
 
 		<Topic title="Snapping">

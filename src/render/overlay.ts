@@ -341,6 +341,17 @@ const drawToolOverlay = (ctx: TContext, state: TState, overlay: IToolOverlay) =>
 	});
 	ctx.stroke();
 
+	if (overlay.dots.length > 0) {
+		ctx.fillStyle = tokens.accent;
+		ctx.beginPath();
+		for (const dot of overlay.dots) {
+			const [x, y] = onScreen(dot);
+			ctx.moveTo(x + 2, y);
+			ctx.arc(x, y, 2, 0, Math.PI * 2);
+		}
+		ctx.fill();
+	}
+
 	for (const [from, to] of overlay.handles) {
 		const a = onScreen(from);
 		const b = onScreen(to);

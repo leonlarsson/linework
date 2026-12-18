@@ -179,6 +179,7 @@ export type TDialog =
 	| "commands"
 	| "pasteSvg"
 	| "offset"
+	| "scatter"
 	| "ease"
 	| "preferences"
 	| null;

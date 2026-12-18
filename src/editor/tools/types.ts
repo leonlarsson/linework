@@ -66,6 +66,8 @@ export interface IToolOverlay {
 		/** The shape is what a click would take (a line for text to follow): drawn to stand out. */
 		isTarget?: boolean;
 	} | null;
+	/** Dots that would be made, shown before they are (a scatter being set up). */
+	dots: TVec[];
 	/** Shapes pointed at somewhere other than the canvas (a row of the layers list), to outline. */
 	pointedIds: string[];
 	/** A cursor for the moment, over the tool's own: a resize arrow over a handle. */

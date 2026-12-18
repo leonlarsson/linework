@@ -13,7 +13,8 @@ interface ISegmentedFieldProps<TValue extends string> {
 	label: string;
 	value: TValue;
 	/** With an `icon` the option shows just the icon; its label is the tooltip and accessible name. */
-	options: { value: TValue; label: string; icon?: TIconName }[];
+	/** An option with `disabled` is shown greyed out: there, but not to be had right now. */
+	options: { value: TValue; label: string; icon?: TIconName; disabled?: boolean }[];
 	onChange: (value: TValue) => void;
 	disabled?: boolean;
 	action?: ReactNode;
@@ -53,12 +54,18 @@ export const SegmentedField = <TValue extends string>({
 								className={styles.segment}
 								value={option.value}
 								aria-label={option.label}
+								disabled={option.disabled}
 							>
 								<Icon name={option.icon} size={14} />
 							</Toggle>
 						</Tooltip>
 					) : (
-						<Toggle<TValue> key={option.value} className={styles.segment} value={option.value}>
+						<Toggle<TValue>
+							key={option.value}
+							className={styles.segment}
+							value={option.value}
+							disabled={option.disabled}
+						>
 							<span className={styles.segmentLabel}>{option.label}</span>
 						</Toggle>
 					),

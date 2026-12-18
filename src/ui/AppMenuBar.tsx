@@ -406,6 +406,12 @@ const ObjectMenu = () => {
 			<MenuItem label="Offset path…" disabled={none} onClick={() => setDialog("offset")} />
 
 			<MenuItem
+				label="Scatter dots…"
+				disabled={shapes.length !== 1 || shapes[0].picture !== null || shapes[0].edges.length === 0}
+				onClick={() => setDialog("scatter")}
+			/>
+
+			<MenuItem
 				label="Put text on path"
 				disabled={textAndLineOf(shapes) === null}
 				onClick={putTextOnPath}
