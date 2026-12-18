@@ -146,3 +146,19 @@
 	/* Six buttons in two sets just fit the field's column at the panel's usual width. */
 	gap: 2px;
 }
+
+/* Group or the shapes in it: small, so the name keeps the row. */
+.scope {
+	display: flex;
+	flex: none;
+	margin-right: 4px;
+}
+
+.scope > div {
+	height: 20px;
+}
+
+.scope button {
+	flex: none;
+	padding: 0 6px;
+}

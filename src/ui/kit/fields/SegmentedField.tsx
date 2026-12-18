@@ -21,6 +21,67 @@ interface ISegmentedFieldProps<TValue extends string> {
 	hint?: ReactNode;
 }
 
+interface ISegmentedProps<TValue extends string> {
+	/** The accessible name, or `labelledBy` for the id of the element that names it. */
+	label?: string;
+	labelledBy?: string;
+	value: TValue;
+	options: { value: TValue; label: string; icon?: TIconName; disabled?: boolean }[];
+	onChange: (value: TValue) => void;
+	disabled?: boolean;
+}
+
+/** The strip of buttons alone, e.g. in a panel's header. In a row with a label, use SegmentedField. */
+export const Segmented = <TValue extends string>({
+	label,
+	labelledBy,
+	value,
+	options,
+	onChange,
+	disabled,
+}: ISegmentedProps<TValue>) => {
+	return (
+		<ToggleGroup<TValue>
+			className={styles.segments}
+			aria-label={label}
+			aria-labelledby={labelledBy}
+			value={[value]}
+			disabled={disabled}
+			onValueChange={(next) => {
+				// Pressing the chosen one again leaves nothing pressed: it stays chosen.
+				const picked = next[0];
+				if (picked !== undefined) {
+					onChange(picked);
+				}
+			}}
+		>
+			{options.map((option) =>
+				option.icon ? (
+					<Tooltip key={option.value} label={option.label}>
+						<Toggle<TValue>
+							className={styles.segment}
+							value={option.value}
+							aria-label={option.label}
+							disabled={option.disabled}
+						>
+							<Icon name={option.icon} size={14} />
+						</Toggle>
+					</Tooltip>
+				) : (
+					<Toggle<TValue>
+						key={option.value}
+						className={styles.segment}
+						value={option.value}
+						disabled={option.disabled}
+					>
+						<span className={styles.segmentLabel}>{option.label}</span>
+					</Toggle>
+				),
+			)}
+		</ToggleGroup>
+	);
+};
+
 /** A choice of a few options, all visible at once as one strip of buttons. */
 export const SegmentedField = <TValue extends string>({
 	label,
@@ -34,43 +95,13 @@ export const SegmentedField = <TValue extends string>({
 	const labelId = useId();
 	return (
 		<Field label={label} labelId={labelId} action={action} hint={hint} disabled={disabled}>
-			<ToggleGroup<TValue>
-				className={styles.segments}
-				aria-labelledby={labelId}
-				value={[value]}
+			<Segmented
+				labelledBy={labelId}
+				value={value}
+				options={options}
 				disabled={disabled}
-				onValueChange={(next) => {
-					// Pressing the chosen one again leaves nothing pressed: it stays chosen.
-					const picked = next[0];
-					if (picked !== undefined) {
-						onChange(picked);
-					}
-				}}
-			>
-				{options.map((option) =>
-					option.icon ? (
-						<Tooltip key={option.value} label={option.label}>
-							<Toggle<TValue>
-								className={styles.segment}
-								value={option.value}
-								aria-label={option.label}
-								disabled={option.disabled}
-							>
-								<Icon name={option.icon} size={14} />
-							</Toggle>
-						</Tooltip>
-					) : (
-						<Toggle<TValue>
-							key={option.value}
-							className={styles.segment}
-							value={option.value}
-							disabled={option.disabled}
-						>
-							<span className={styles.segmentLabel}>{option.label}</span>
-						</Toggle>
-					),
-				)}
-			</ToggleGroup>
+				onChange={onChange}
+			/>
 		</Field>
 	);
 };

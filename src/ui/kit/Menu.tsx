@@ -39,6 +39,8 @@ interface IMenuTriggerProps {
 	chevron?: boolean;
 	/** Just an icon (the children), as a square the size of a medium IconButton. */
 	iconOnly?: boolean;
+	/** With `iconOnly`: "sm" is the 20px square of a row's own button (a section header's). */
+	size?: "md" | "sm";
 	/** A tooltip on hover, for a trigger that is just an icon. */
 	tooltip?: string;
 	/** Shown greyed, and doesn't open: there's nothing for its menu to act on. */
@@ -50,6 +52,7 @@ export const MenuTrigger = ({
 	label,
 	chevron = true,
 	iconOnly = false,
+	size = "md",
 	tooltip,
 	disabled,
 }: IMenuTriggerProps) => {
@@ -59,6 +62,7 @@ export const MenuTrigger = ({
 			aria-label={label}
 			disabled={disabled}
 			data-icon-only={iconOnly || undefined}
+			data-size={size}
 		>
 			{children}
 

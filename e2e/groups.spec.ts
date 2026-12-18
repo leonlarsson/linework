@@ -423,8 +423,11 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("Control+g");
 	// The whole group is selected: the inspector is about the group.
-	await openTab(page, "Effects");
-	await expect(page.getByText("Group effects")).toBeVisible();
+	const scope = page.locator("aside").getByRole("group", { name: "Settings of" });
+	await expect(scope.getByRole("button", { name: "Group" })).toHaveAttribute(
+		"aria-pressed",
+		"true",
+	);
 	await openTab(page, "Style");
 	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();
 	await opacity.fill("40");
@@ -444,9 +447,24 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 		await read(page, (s) => s.doc.shapes.slice(-2).map((shape) => shape.effects.length)),
 	).toEqual([0, 0]);
 
-	// One shape of it selected: the group's section gives way to the shape's.
+	// The other side of the switch is the shapes in it: their own effects, none yet, and a symmetry.
+	await expect(page.locator("aside").getByText("Symmetry", { exact: true })).toBeHidden();
+	await scope.getByRole("button", { name: "2 shapes" }).click();
+	await expect(page.locator("aside").getByText("Symmetry", { exact: true })).toBeVisible();
+	await expect(page.locator("aside").getByRole("tab", { name: "Motion" })).toBeDisabled();
+	const counts = () =>
+		read(page, (s) =>
+			s.doc.shapes.filter((shape) => shape.groupId !== null).map((shape) => shape.effects.length),
+		);
+	const before = await counts();
+	await page.getByRole("button", { name: "Add effect" }).first().click();
+	await page.getByRole("menuitem", { name: /Pulse/ }).click();
+	expect(await counts()).toEqual(before.map((count) => count + 1));
+	expect((await read(page, (s) => s.doc.groups))[0].effects).toHaveLength(1);
+
+	// One shape of it selected: the switch is gone.
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes.at(-1)?.id ?? ""] }));
-	await expect(page.getByText("Group effects")).toHaveCount(0);
+	await expect(scope).toHaveCount(0);
 });
 
 test("outline view, solo, hiding and locking by key, and selecting what shapes share", async ({

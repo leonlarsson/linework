@@ -81,13 +81,13 @@ const StartChapter = () => (
 			</p>
 
 			<p>
-				With a whole group selected, each tab of the inspector starts with the group's own settings,
-				then its members' under <b>Members</b>. Its opacity fades the group as one, so its shapes
-				don't show through each other, and its blend mixes the whole group with what's under it.{" "}
-				<b>Group effects</b> spin, pulse, float or fade the group around its own middle.{" "}
-				<b>Group transform</b> moves, turns and resizes the whole group around its middle. The
-				diamonds beside these and the group's opacity set keyframes, so a whole group can fly in,
-				spin or fade as one.
+				With a whole group selected, the switch beside its name chooses what the inspector is about:
+				the <b>Group</b> as one thing, or the shapes in it. The group's opacity fades it as one, so
+				its shapes don't show through each other, and its blend mixes the whole group with what's
+				under it. Its effects spin, pulse, float or fade the group around its own middle, and its
+				transform moves, turns and resizes the whole group around its middle. The diamonds beside
+				these and the group's opacity set keyframes, so a whole group can fly in, spin or fade as
+				one.
 			</p>
 		</Topic>
 

@@ -56,7 +56,7 @@ export const EffectsSection = ({
 			isHeaderOnly={effects.length === 0}
 			action={
 				<Menu>
-					<MenuTrigger iconOnly chevron={false} label="Add effect" tooltip="Add effect">
+					<MenuTrigger iconOnly size="sm" chevron={false} label="Add effect" tooltip="Add effect">
 						<Icon name="plus" size={14} />
 					</MenuTrigger>
 

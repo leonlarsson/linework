@@ -93,6 +93,7 @@ import {
 	PickField,
 	SearchField,
 	Section,
+	Segmented,
 	SegmentedField,
 	SelectField,
 	SliderField,
@@ -867,7 +868,7 @@ const GroupLookSection = ({ group }: { group: TGroup }) => {
 	const at = useGroupValue(group);
 	const opacity = at("opacity");
 	return (
-		<Section title="Group" id="group-look">
+		<Section title="Appearance" id="group-look">
 			<SliderField
 				label="Opacity"
 				hint="Fades the group as one: its shapes don't show through each other."
@@ -900,7 +901,7 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 	const at = useGroupValue(group);
 	const [x, y, scaleX, scaleY] = [at("x"), at("y"), at("scaleX"), at("scaleY")];
 	return (
-		<Section title="Group" id="group-transform">
+		<Section title="Transform" id="group-transform">
 			<VectorField
 				label="Position"
 				hint="How far the whole group is moved from where its shapes are. Set keyframes to animate it."
@@ -948,19 +949,10 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 	);
 };
 
-interface ITransformSectionProps extends IShapeSectionsProps {
-	isOfMembers?: boolean;
-}
-
-const TransformSection = ({ shown, shapeIds, isOfMembers }: ITransformSectionProps) => {
+const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	const { transform } = shown;
 	return (
-		<Section
-			title="Transform"
-			// Under a group it's the members' own, and starts folded: the group's is the one above.
-			id={isOfMembers ? "member-transform" : "shape-transform"}
-			defaultOpen={!isOfMembers}
-		>
+		<Section title="Transform" id="shape-transform">
 			<VectorField
 				label="Position"
 				value={[transform.x, transform.y]}
@@ -1564,12 +1556,22 @@ interface IPanelHeaderProps {
 	onRename?: (name: string) => void;
 	/** What the rename box starts with, when that isn't the name as shown ("3 shapes"). */
 	renameFrom?: string;
+	/** A choice of what the panel is about (a group, or the shapes in it), before the search. */
+	scope?: ReactNode;
 	query: string;
 	onQuery: (query: string) => void;
 }
 
 /** The panel's first row: what's selected, by kind and name, and the search over every tab. */
-const PanelHeader = ({ kind, name, onRename, renameFrom, query, onQuery }: IPanelHeaderProps) => {
+const PanelHeader = ({
+	kind,
+	name,
+	onRename,
+	renameFrom,
+	scope,
+	query,
+	onQuery,
+}: IPanelHeaderProps) => {
 	const [isRenaming, setRenaming] = useState(false);
 	const [isSearching, setSearching] = useState(false);
 	const box = useRef<HTMLInputElement>(null);
@@ -1597,7 +1599,7 @@ const PanelHeader = ({ kind, name, onRename, renameFrom, query, onQuery }: IPane
 	}
 	return (
 		<header className={styles.header}>
-			<span className={styles.kind}>{kind}</span>
+			{kind !== "" && <span className={styles.kind}>{kind}</span>}
 
 			{isRenaming && onRename ? (
 				<InlineText
@@ -1618,6 +1620,8 @@ const PanelHeader = ({ kind, name, onRename, renameFrom, query, onQuery }: IPane
 			)}
 
 			<span className={styles.headerEnd}>
+				{scope}
+
 				<IconButton
 					size="sm"
 					icon="search"
@@ -1646,6 +1650,8 @@ export const Inspector = () => {
 	const remembered = useEditor((s) => s.preferences.inspectorTab);
 	const setPreferences = useEditor((s) => s.setPreferences);
 	const [query, setQuery] = useState("");
+	// A group selected whole: the panel is about the group, or about the shapes in it.
+	const [scope, setScope] = useState<"group" | "members">("group");
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
 	const first = shapes[0];
@@ -1713,22 +1719,32 @@ export const Inspector = () => {
 		const props = { shown, shapeIds, doc };
 		// The name several shapes share, numbers aside: what renaming them starts from.
 		const bases = new Set(shapes.map((shape) => shape.name.replace(/ \d+$/, "")));
-		const members = group ? (
-			<Subheader
-				kind="Members"
-				title={`${shapes.length} ${shapes.length === 1 ? "shape" : "shapes"}`}
-			/>
-		) : null;
+		const isOfGroup = group !== undefined && scope === "group";
 		header = (
 			<PanelHeader
 				kind={
 					editing
 						? "Editing"
 						: group
-							? "Group"
+							? "" // The switch beside the name says it.
 							: shapes.every((shape) => shape.text)
 								? "Text"
 								: "Shape"
+				}
+				scope={
+					group && (
+						<span className={styles.scope}>
+							<Segmented
+								label="Settings of"
+								value={scope}
+								options={[
+									{ value: "group", label: "Group" },
+									{ value: "members", label: `${shapes.length} shapes` },
+								]}
+								onChange={setScope}
+							/>
+						</span>
+					)
 				}
 				name={group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
 				renameFrom={
@@ -1771,36 +1787,42 @@ export const Inspector = () => {
 					<CarriedTextSection texts={textsOnLine(doc, first.id)} />
 				)}
 
-				{group && <GroupSection group={group} />}
+				{isOfGroup && group ? (
+					<GroupSection group={group} />
+				) : (
+					<>
+						<TransformSection {...props} />
 
-				{members}
-
-				<TransformSection {...props} isOfMembers={group !== undefined} />
-
-				<LinkSection shapes={shapes} />
+						<LinkSection shapes={shapes} />
+					</>
+				)}
 			</>
 		);
 		content.style = (
 			<>
-				{group && <GroupLookSection group={group} />}
+				{isOfGroup && group ? (
+					<GroupLookSection group={group} />
+				) : (
+					<>
+						<StrokeSection target={target} />
 
-				{members}
+						<FillSection target={target} />
 
-				<StrokeSection target={target} />
+						<FacetsSection {...props} />
 
-				<FillSection target={target} />
+						<AppearanceSection {...props} />
 
-				<FacetsSection {...props} />
+						<GlowSection target={target} />
 
-				<AppearanceSection {...props} />
-
-				<GlowSection target={target} />
-
-				<DotsSection target={target} />
+						<DotsSection target={target} />
+					</>
+				)}
 			</>
 		);
 		if (editing) {
 			off.motion = "Leave point editing first";
+		} else if (group && !isOfGroup) {
+			off.motion = "A group moves as one: its motion is under Group";
 		} else {
 			content.motion = (
 				<>
@@ -1812,9 +1834,8 @@ export const Inspector = () => {
 		}
 		content.effects = (
 			<>
-				{group && (
+				{isOfGroup && group ? (
 					<EffectsSection
-						title="Group effects"
 						id="group-effects"
 						effects={group.effects}
 						isForGroup
@@ -1826,26 +1847,28 @@ export const Inspector = () => {
 							)
 						}
 					/>
+				) : (
+					<>
+						<EffectsSection
+							effects={first.effects}
+							isUndashed={first.stroke.dashLength === 0}
+							onChange={(recipe, coalesce) =>
+								// Effects are edited on the first shape and copied to the rest of the selection as they are.
+								changeShapes(shapeIds, (draft) => recipe(draft.effects), coalesce)
+							}
+						/>
+
+						<SymmetrySection {...props} />
+					</>
 				)}
-
-				{members}
-
-				<EffectsSection
-					effects={first.effects}
-					isUndashed={first.stroke.dashLength === 0}
-					onChange={(recipe, coalesce) =>
-						// Effects are edited on the first shape and copied to the rest of the selection as they are.
-						changeShapes(shapeIds, (draft) => recipe(draft.effects), coalesce)
-					}
-				/>
-
-				<SymmetrySection {...props} />
 			</>
 		);
-		if (!editing && followOfRiders(ridersOf({ doc, selection }))) {
+		if (!editing && !off.motion && followOfRiders(ridersOf({ doc, selection }))) {
 			marks.motion = "On a motion path";
 		}
-		if (first.effects.length > 0 || first.symmetry.kind !== "none" || group?.effects.length) {
+		if (
+			isOfGroup ? group?.effects.length : first.effects.length > 0 || first.symmetry.kind !== "none"
+		) {
 			marks.effects = "Has effects";
 		}
 	}

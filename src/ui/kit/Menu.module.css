@@ -23,6 +23,11 @@
 	padding: 0;
 }
 
+.trigger[data-icon-only][data-size="sm"] {
+	width: 20px;
+	height: 20px;
+}
+
 .trigger:hover:not([data-disabled]),
 .trigger[data-popup-open] {
 	background: color-mix(in srgb, var(--text) 6%, transparent);

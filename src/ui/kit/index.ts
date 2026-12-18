@@ -20,6 +20,7 @@ export {
 	NumberField,
 	PickField,
 	SearchField,
+	Segmented,
 	SegmentedField,
 	SelectField,
 	SliderField,
