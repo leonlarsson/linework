@@ -2,6 +2,7 @@ import { splitAlpha } from "#/lib/color";
 import { isIdentity, multiply, round, type TMatrix } from "#/lib/math";
 
 import type { IDisplayList, IDrawGroup, IDrawItem } from "./displayList";
+import { GRAIN_TILE, grainDataUrl } from "./grain";
 import type { TResolvedPaint } from "./paint";
 import { pathToSvg } from "./path";
 import type { TBlend } from "./schema";
@@ -57,6 +58,16 @@ const paintAttribute = (
 	if (paint.kind === "solid") {
 		const { color, alpha } = splitAlpha(paint.color);
 		return `${which}="${color}"${alpha < 1 ? ` ${which}-opacity="${n(alpha)}"` : ""}`;
+	}
+	if (paint.kind === "grain") {
+		// The same tile the canvas repeats, at the same size, smoothed between specks alike.
+		const side = n(GRAIN_TILE * paint.size);
+		const id = definitions.add(
+			"pattern",
+			`patternUnits="userSpaceOnUse" width="${side}" height="${side}"`,
+			`<image href="${grainDataUrl(paint)}" width="${side}" height="${side}" preserveAspectRatio="none"/>`,
+		);
+		return `${which}="url(#${id})"`;
 	}
 	const stops = [...paint.stops]
 		.sort((a, b) => a.offset - b.offset)

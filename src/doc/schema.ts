@@ -82,6 +82,23 @@ const HatchPaintSchema = z.object({
 	span: PaintSpanSchema.default("surface"),
 });
 
+/**
+ * Grain: specks of a colour, each its own strength, over a background or nothing (`doc/grain.ts`).
+ * It's fixed to the page, as paper is: shapes side by side share one grain rather than each
+ * repeating it from its own corner, and what moves, moves over it.
+ */
+const GrainPaintSchema = z.object({
+	kind: z.literal("grain"),
+	color: ColorSchema,
+	backgroundColor: ColorSchema.nullable().default(null),
+	/** How big one speck is. */
+	grainSize: z.number().min(0.25).max(64).default(1.5),
+	/** How strong the strongest speck is, from 0 to 1. */
+	grainStrength: z.number().min(0).max(1).default(0.5),
+	/** Which grain: each number gives its own, the same every time. */
+	grainSeed: z.number().int().min(0).max(9999).default(1),
+});
+
 /** What fills a surface or colours a stroke. */
 export const PaintSchema = z.discriminatedUnion("kind", [
 	SolidPaintSchema,
@@ -89,6 +106,7 @@ export const PaintSchema = z.discriminatedUnion("kind", [
 	RadialPaintSchema,
 	DotsPaintSchema,
 	HatchPaintSchema,
+	GrainPaintSchema,
 ]);
 export type TPaint = z.output<typeof PaintSchema>;
 export type TPaintKind = TPaint["kind"];

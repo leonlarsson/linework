@@ -373,7 +373,8 @@ const LookChapter = () => (
 
 				<li>
 					Or edit the shape's points, click a surface, and set its fill in the inspector: a color, a
-					gradient, halftone dots or a hatch.
+					gradient, halftone dots, a hatch, or grain (specks fixed to the page, like paper: a white
+					grain over everything, blended with Add, gives a whole picture a printed texture).
 				</li>
 
 				<li>

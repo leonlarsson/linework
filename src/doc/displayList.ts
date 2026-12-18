@@ -34,7 +34,14 @@ import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, membersOf, pathOfGroup } from "./groups";
-import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
+import {
+	mainColorOf,
+	patternOf,
+	resolvePaint,
+	spanOfPaint,
+	type TResolvedPaint,
+	tint,
+} from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
 import { groupValueAt, poseShape, tracksOfShape } from "./pose";
 import type {
@@ -957,7 +964,7 @@ export const paintBoxOf = (
 	if (!paint || isEmptyBounds(shapeBox)) {
 		return null;
 	}
-	if (paint.kind === "solid" || paint.span === "shape") {
+	if (spanOfPaint(paint) === "shape") {
 		return shapeBox;
 	}
 	const surface =
@@ -1069,8 +1076,7 @@ const itemsOfShape = (
 	// Surfaces. Those that share the shape's own fill are drawn as one when the fill doesn't
 	// depend on which surface it's in: one path instead of hundreds, and no seams between them.
 	const together: TPath = [];
-	const sharesOneBox =
-		shape.fill !== null && (shape.fill.kind === "solid" || shape.fill.span === "shape");
+	const sharesOneBox = shape.fill !== null && spanOfPaint(shape.fill) === "shape";
 	for (const surface of topology.surfaces) {
 		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.
 		const hasOwn = surface.key in shape.surfaces;
@@ -1095,9 +1101,8 @@ const itemsOfShape = (
 			together.push(...path);
 			continue;
 		}
-		const spansShape = paint.kind !== "solid" && paint.span === "shape";
 		const box =
-			paint.kind === "solid" || spansShape ? shapeBox : unionOf(polygonsOfSurface(surface, index));
+			spanOfPaint(paint) === "shape" ? shapeBox : unionOf(polygonsOfSurface(surface, index));
 		fillWith(paint, path, box);
 	}
 	if (together.length > 0 && shape.fill) {

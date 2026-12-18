@@ -129,5 +129,14 @@ export const mixPaints = (from: TPaint, to: TPaint, amount: number): TPaint => {
 			hatchAngle: lerp(from.hatchAngle, to.hatchAngle, t),
 		};
 	}
+	if (from.kind === "grain" && to.kind === "grain") {
+		return {
+			...to,
+			color: mixColors(from.color, to.color, t),
+			backgroundColor: mixOptionalColors(from.backgroundColor, to.backgroundColor, t),
+			grainSize: lerp(from.grainSize, to.grainSize, t),
+			grainStrength: lerp(from.grainStrength, to.grainStrength, t),
+		};
+	}
 	return t < 1 ? from : to;
 };

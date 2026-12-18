@@ -230,7 +230,7 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			return;
 		}
 		const before = paintOfTarget(state, target);
-		const span = before && before.kind !== "solid" ? before.span : "surface";
+		const span = before && "span" in before ? before.span : "surface";
 		const stops = stopsFrom(before);
 		const from = shareOfSpot(placed.posed, placed.box, drag.from);
 		// A radial gradient stays one: the drag is from its middle to its edge.

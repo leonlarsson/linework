@@ -2,19 +2,34 @@ import { rotateHue } from "#/lib/color";
 import { centerOf, degToRad, type IBounds, lerp, type TVec } from "#/lib/math";
 
 import type { TPath } from "./path";
-import type { TGradientStop, TPaint } from "./schema";
+import type { TGradientStop, TPaint, TPaintSpan } from "./schema";
 
 /** A paint worked out for one place: a colour, or a gradient with its real coordinates. */
 export type TResolvedPaint =
 	| { kind: "solid"; color: string }
 	| { kind: "linear"; x1: number; y1: number; x2: number; y2: number; stops: TGradientStop[] }
-	| { kind: "radial"; cx: number; cy: number; r: number; stops: TGradientStop[] };
+	| { kind: "radial"; cx: number; cy: number; r: number; stops: TGradientStop[] }
+	| {
+			kind: "grain";
+			color: string;
+			backgroundColor: string | null;
+			/** One speck's size on the page: the tile is drawn this many times its own size. */
+			size: number;
+			strength: number;
+			seed: number;
+	  };
 
 export const tint = (color: string, hueShift: number) =>
 	hueShift === 0 ? color : rotateHue(color, hueShift);
 
 const tintStops = (stops: TGradientStop[], hueShift: number) =>
 	hueShift === 0 ? stops : stops.map((stop) => ({ ...stop, color: tint(stop.color, hueShift) }));
+
+/**
+ * What a paint is laid across: a surface by itself or the whole shape. A colour and grain
+ * don't depend on a box, so they're the same either way and are drawn as one across the shape.
+ */
+export const spanOfPaint = (paint: TPaint): TPaintSpan => ("span" in paint ? paint.span : "shape");
 
 /** A colour, or a gradient laid across `box`. Patterns give their main colour (see `patternOf`). */
 export const resolvePaint = (paint: TPaint, box: IBounds, hueShift: number): TResolvedPaint => {
@@ -55,6 +70,15 @@ export const resolvePaint = (paint: TPaint, box: IBounds, hueShift: number): TRe
 				cy: box.minY + height * paint.gradientCenter[1],
 				r: Math.max(Math.max(width, height) * paint.gradientRadius, 0.01),
 				stops: tintStops(paint.stops, hueShift),
+			};
+		case "grain":
+			return {
+				kind: "grain",
+				color: tint(paint.color, hueShift),
+				backgroundColor: paint.backgroundColor ? tint(paint.backgroundColor, hueShift) : null,
+				size: paint.grainSize,
+				strength: paint.grainStrength,
+				seed: paint.grainSeed,
 			};
 		default:
 			return { kind: "solid", color: tint(paint.color, hueShift) };
@@ -194,5 +218,7 @@ export const paintToCss = (paint: TPaint | null): string => {
 			return `radial-gradient(circle, ${paint.color} 38%, ${paint.backgroundColor ?? "transparent"} 42%) 0 0 / 6px 6px`;
 		case "hatch":
 			return `repeating-linear-gradient(${paint.hatchAngle + 90}deg, ${paint.color} 0 1px, ${paint.backgroundColor ?? "transparent"} 1px 4px)`;
+		case "grain":
+			return `radial-gradient(circle at 30% 40%, ${paint.color} 0 1px, transparent 1.5px) 0 0 / 5px 5px, radial-gradient(circle at 70% 75%, ${paint.color} 0 0.8px, transparent 1.2px) 0 0 / 7px 7px, ${paint.backgroundColor ?? "transparent"}`;
 	}
 };

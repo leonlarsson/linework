@@ -1,8 +1,10 @@
 import type { IDisplayList, IDrawGroup, IDrawItem } from "#/doc/displayList";
+import { GRAIN_TILE, grainPixels, type IGrainLook } from "#/doc/grain";
 import type { TResolvedPaint } from "#/doc/paint";
 import type { TPath } from "#/doc/path";
 import type { TBlend } from "#/doc/schema";
 import { parseColor } from "#/lib/color";
+import { keepOnHotReload } from "#/lib/hot";
 import { applyMatrix, multiply, scaleOf, TAU, type TMatrix } from "#/lib/math";
 
 import { pictureOf } from "./pictures";
@@ -46,9 +48,47 @@ const trace = (ctx: TContext, path: TPath) => {
 	}
 };
 
-const styleOf = (ctx: TContext, paint: TResolvedPaint): string | CanvasGradient => {
+/** Grain tiles drawn once per look, the most recent kept (a slider drag makes many looks). */
+const grainTiles = keepOnHotReload("grainTiles", () => new Map<string, HTMLCanvasElement>());
+
+const grainTileOf = (look: IGrainLook) => {
+	const key = `${look.color}|${look.backgroundColor}|${look.strength.toFixed(4)}|${look.seed}`;
+	const known = grainTiles.get(key);
+	if (known) {
+		// Kept as the most recent.
+		grainTiles.delete(key);
+		grainTiles.set(key, known);
+		return known;
+	}
+	const canvas = document.createElement("canvas");
+	canvas.width = GRAIN_TILE;
+	canvas.height = GRAIN_TILE;
+	canvas
+		.getContext("2d")
+		?.putImageData(new ImageData(grainPixels(look), GRAIN_TILE, GRAIN_TILE), 0, 0);
+	grainTiles.set(key, canvas);
+	for (const old of grainTiles.keys()) {
+		if (grainTiles.size <= 12) {
+			break;
+		}
+		grainTiles.delete(old);
+	}
+	return canvas;
+};
+
+const styleOf = (ctx: TContext, paint: TResolvedPaint): string | CanvasGradient | CanvasPattern => {
 	if (paint.kind === "solid") {
 		return paint.color;
+	}
+	if (paint.kind === "grain") {
+		const pattern = ctx.createPattern(grainTileOf(paint), "repeat");
+		if (!pattern) {
+			return paint.backgroundColor ?? "transparent";
+		}
+		// One speck is `size` across in the path's own space (the page's), smoothed between specks.
+		pattern.setTransform(new DOMMatrix([paint.size, 0, 0, paint.size, 0, 0]));
+		ctx.imageSmoothingEnabled = true;
+		return pattern;
 	}
 	const gradient =
 		paint.kind === "linear"
@@ -60,10 +100,16 @@ const styleOf = (ctx: TContext, paint: TResolvedPaint): string | CanvasGradient 
 	return gradient;
 };
 
-const isOpaque = (paint: TResolvedPaint) =>
-	paint.kind === "solid"
-		? parseColor(paint.color).a >= 0.999
-		: paint.stops.every((stop) => parseColor(stop.color).a >= 0.999);
+const isOpaque = (paint: TResolvedPaint) => {
+	switch (paint.kind) {
+		case "solid":
+			return parseColor(paint.color).a >= 0.999;
+		case "grain":
+			return paint.backgroundColor !== null && parseColor(paint.backgroundColor).a >= 0.999;
+		default:
+			return paint.stops.every((stop) => parseColor(stop.color).a >= 0.999);
+	}
+};
 
 const drawItem = (ctx: TContext, item: IDrawItem, view: TMatrix) => {
 	const matrix = multiply(view, item.matrix);

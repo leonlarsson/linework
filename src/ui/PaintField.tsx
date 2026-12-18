@@ -11,6 +11,7 @@ import {
 	ColorSwatch,
 	Field,
 	IconButton,
+	NumberField,
 	SegmentedField,
 	SelectField,
 	SliderField,
@@ -30,6 +31,7 @@ const CHOICES: { value: TChoice; label: string }[] = [
 	{ value: "radial", label: "Radial gradient" },
 	{ value: "dots", label: "Halftone dots" },
 	{ value: "hatch", label: "Hatch" },
+	{ value: "grain", label: "Grain" },
 ];
 
 /** A paint of another kind that keeps the look as close as it can: the same main colour. */
@@ -42,7 +44,7 @@ const paintOfKind = (kind: TPaintKind, from: TPaint | null, fallback: string): T
 					{ offset: 0, color },
 					{ offset: 1, color: withAlpha(color, 0) },
 				];
-	const span = from && from.kind !== "solid" ? from.span : "surface";
+	const span = from && "span" in from ? from.span : "surface";
 	switch (kind) {
 		case "solid":
 			return { kind, color };
@@ -72,6 +74,15 @@ const paintOfKind = (kind: TPaintKind, from: TPaint | null, fallback: string): T
 				hatchAngle: 45,
 				isCrossed: false,
 				span,
+			};
+		case "grain":
+			return {
+				kind,
+				color,
+				backgroundColor: null,
+				grainSize: 1.5,
+				grainStrength: 0.5,
+				grainSeed: 1,
 			};
 	}
 };
@@ -208,10 +219,10 @@ export const PaintField = ({
 	const choices = isForStroke
 		? CHOICES.filter((choice) => ["solid", "linear", "radial"].includes(choice.value))
 		: CHOICES;
-	const spanField = value && value.kind !== "solid" && !isForStroke && (
+	const spanField = value && "span" in value && !isForStroke && (
 		<SegmentedField
 			label="Fit to"
-			hint="What the gradient is laid across: each surface by itself, or the whole shape."
+			hint="What the paint is laid across: each surface by itself, or the whole shape."
 			value={value.span}
 			options={[
 				{ value: "surface", label: "Surface" },
@@ -306,10 +317,16 @@ export const PaintField = ({
 				</>
 			)}
 
-			{(value?.kind === "dots" || value?.kind === "hatch") && (
+			{(value?.kind === "dots" || value?.kind === "hatch" || value?.kind === "grain") && (
 				<>
 					<ColorField
-						label={value.kind === "dots" ? "Dot color" : "Line color"}
+						label={
+							value.kind === "dots"
+								? "Dot color"
+								: value.kind === "hatch"
+									? "Line color"
+									: "Grain color"
+						}
 						value={value.color}
 						swatches={swatches}
 						onChange={(color) => onChange({ ...value, color })}
@@ -419,6 +436,42 @@ export const PaintField = ({
 						label="Crossed"
 						checked={value.isCrossed}
 						onChange={(isCrossed) => onChange({ ...value, isCrossed })}
+					/>
+				</>
+			)}
+
+			{value?.kind === "grain" && (
+				<>
+					<SliderField
+						label="Grain size"
+						value={value.grainSize}
+						min={0.25}
+						max={16}
+						step={0.25}
+						onChange={(grainSize) => onChange({ ...value, grainSize })}
+					/>
+
+					<SliderField
+						label="Strength"
+						hint="How strong the strongest specks are. Most are fainter."
+						value={Math.round(value.grainStrength * 100)}
+						min={0}
+						max={100}
+						step={1}
+						suffix="%"
+						onChange={(strength) => onChange({ ...value, grainStrength: strength / 100 })}
+					/>
+
+					<NumberField
+						label="Seed"
+						hint="Each number gives a different grain, the same every time."
+						value={value.grainSeed}
+						min={0}
+						max={9999}
+						step={1}
+						onChange={(grainSeed) =>
+							onChange({ ...value, grainSeed: Math.round(Math.min(Math.max(grainSeed, 0), 9999)) })
+						}
 					/>
 				</>
 			)}
