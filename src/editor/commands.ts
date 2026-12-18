@@ -15,6 +15,7 @@ import {
 } from "#/doc/groups";
 import { newId } from "#/doc/ids";
 import { makeGroup } from "#/doc/makers";
+import { numberedNames } from "#/doc/names";
 import {
 	connectedPoints,
 	connectWithLine,
@@ -224,7 +225,7 @@ export const deleteSelection = () => {
 };
 
 /** Copies of shapes, with copies of their keyframes. */
-const copiesWithTracks = (shapes: TShape[], tracks: TTrack[], offset: number) => {
+export const copiesWithTracks = (shapes: TShape[], tracks: TTrack[], offset: number) => {
 	const copies: TShape[] = [];
 	const copiedTracks: TTrack[] = [];
 	for (const shape of shapes) {
@@ -1375,10 +1376,31 @@ export const setShapeLocked = (shapeId: string, isLocked: boolean) =>
 		shape.isLocked = isLocked;
 	});
 
-export const renameShape = (shapeId: string, name: string) =>
-	editShape(shapeId, (shape) => {
-		shape.name = name.trim() || shape.name;
-	});
+/**
+ * Names a shape. With several selected and this one among them, they're all named, numbered
+ * from the top of the layer list down.
+ */
+export const renameShape = (shapeId: string, name: string) => {
+	const state = editor();
+	const picked = state.selection.shapeIds;
+	const typed = name.trim();
+	if (typed === "" || picked.length < 2 || !picked.includes(shapeId)) {
+		editShape(shapeId, (shape) => {
+			shape.name = typed || shape.name;
+		});
+		return;
+	}
+	state.commit(
+		(doc) => {
+			const those = doc.shapes.filter((shape) => picked.includes(shape.id)).reverse();
+			const names = numberedNames(typed, those.length);
+			those.forEach((shape, i) => {
+				shape.name = names[i];
+			});
+		},
+		{ coalesce: `rename-${shapeId}` },
+	);
+};
 
 // ---------------------------------------------------------------- what's underneath
 

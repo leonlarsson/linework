@@ -28,6 +28,7 @@ import {
 	flipSelection,
 	keyPoints,
 	markSelectionAsDots,
+	renameShape,
 	resetTransforms,
 	selectAllSurfaces,
 	shadeSelectionAsFacets,
@@ -339,6 +340,28 @@ const TEXT_ALIGNMENTS: { value: TText["align"]; label: string }[] = [
 ];
 
 /** A text shape's words and how they're set. Its outline is drawn again as they change. */
+/** One name for all the selected shapes, each given its number. */
+const NamesSection = ({ shapes }: { shapes: TShape[] }) => {
+	// The name they already share, numbers aside.
+	const bases = new Set(shapes.map((shape) => shape.name.replace(/ \d+$/, "")));
+	const shared = bases.size === 1 ? [...bases][0] : "";
+	return (
+		<Section title="Layers" id="layer-names">
+			<TextField
+				label="Name"
+				hint="Names every selected layer, numbered from the top of the list down."
+				value={shared}
+				placeholder="Mixed"
+				onChange={(name) => {
+					if (name.trim() !== "" && name.trim() !== shared) {
+						renameShape(shapes[0].id, name);
+					}
+				}}
+			/>
+		</Section>
+	);
+};
+
 /** A button that names a shape and selects it, outlining it on the canvas while pointed at. */
 const ShapeLink = ({ shape }: { shape: TShape }) => (
 	<span
@@ -1352,6 +1375,8 @@ export const Inspector = () => {
 						</Hint>
 					</Section>
 				)}
+
+				{!editing && shapes.length > 1 && <NamesSection shapes={shapes} />}
 
 				{first.text && shapes.length === 1 && <TextSection shape={first} />}
 

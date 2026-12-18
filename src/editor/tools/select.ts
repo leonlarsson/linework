@@ -2,8 +2,7 @@ import { produce } from "immer";
 
 import { sceneOf } from "#/doc/displayList";
 import { worksOnGroupAsOne } from "#/doc/effects";
-import { groupsForCopies, unitOf } from "#/doc/groups";
-import { copyOfShape } from "#/doc/operations";
+import { groupsForCopies, tracksForCopiedGroups, unitOf } from "#/doc/groups";
 import {
 	applyMatrix,
 	boundsOverlap,
@@ -17,7 +16,7 @@ import {
 } from "#/lib/math";
 
 import { valueAt, writeAnimated } from "../animate";
-import { exitGroup, selectUnderPointer } from "../commands";
+import { copiesWithTracks, exitGroup, selectUnderPointer } from "../commands";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
 import { boundsOfShape } from "../hitTest";
 import { reachScale } from "../pointer";
@@ -370,11 +369,14 @@ const copyToMove = () => {
 	const state = editor();
 	const moving = state.selection.shapeIds;
 	const originals = state.doc.shapes.filter((shape) => moving.includes(shape.id));
-	const copies = originals.map((shape) => copyOfShape(shape));
+	// With their keyframes, as Duplicate and Paste copy them.
+	const { copies, copiedTracks } = copiesWithTracks(originals, state.doc.animation.tracks, 0);
 	const groups = groupsForCopies(state.doc, originals, copies);
+	const groupTracks = tracksForCopiedGroups(state.doc.animation.tracks, copies, groups);
 	state.commit((doc) => {
 		doc.groups.push(...groups);
 		doc.shapes.push(...copies);
+		doc.animation.tracks.push(...copiedTracks, ...groupTracks);
 	});
 	const ids = copies.map((copy) => copy.id);
 	state.select({ ...NO_SELECTION, shapeIds: ids });

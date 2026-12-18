@@ -1,4 +1,4 @@
-import { act, expect, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, read, test } from "./editor";
 
 test("nothing in the side panel runs past its edge, at any width", async ({ page }) => {
 	await openEditor(page, "/template/neon-street");
@@ -640,4 +640,79 @@ test("a duplicated group keeps its own keyframes", async ({ page }) => {
 	await page.keyboard.press("Control+c");
 	await page.keyboard.press("Control+v");
 	expect(await earths()).toEqual([original, original, original]);
+});
+
+test("drawn shapes are told apart by number, and one name names several", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.openDoc({ ...s.doc, shapes: [], animation: { ...s.doc.animation, tracks: [] } }),
+	);
+	await page
+		.getByRole("button", { name: /Rectangle/ })
+		.first()
+		.click();
+	for (const y of [100, 200, 300]) {
+		const from = await onCanvas(page, [100, y]);
+		const to = await onCanvas(page, [300, y + 50]);
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(to.x, to.y, { steps: 3 });
+		await page.mouse.up();
+	}
+	expect(await read(page, (s) => s.doc.shapes.map((shape) => shape.name))).toEqual([
+		"Rectangle",
+		"Rectangle 2",
+		"Rectangle 3",
+	]);
+	// All three selected, one renamed: all are, numbered from the top of the list.
+	await page.keyboard.press("v");
+	await page.keyboard.press("Control+a");
+	const name = page.getByRole("textbox", { name: "Name" });
+	await expect(name).toHaveValue("Rectangle");
+	await name.fill("Band");
+	await name.press("Enter");
+	expect(await read(page, (s) => s.doc.shapes.map((shape) => shape.name))).toEqual([
+		"Band 3",
+		"Band 2",
+		"Band 1",
+	]);
+	const steps = await read(page, (s) => s.past.length);
+	await page.keyboard.press("Control+z");
+	expect(await read(page, (s) => s.doc.shapes[0].name)).toBe("Rectangle");
+	expect(await read(page, (s) => s.past.length)).toBe(steps - 1);
+});
+
+test("a copy dragged out with Alt keeps its keyframes", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.openDoc({ ...s.doc, shapes: [], animation: { ...s.doc.animation, tracks: [] } }),
+	);
+	await page
+		.getByRole("button", { name: /Rectangle/ })
+		.first()
+		.click();
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [200, 180]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 3 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	await page.keyboard.press("k");
+	const own = await read(page, (s) => s.doc.animation.tracks.length);
+	expect(own).toBeGreaterThan(0);
+	const edge = await onCanvas(page, [130, 100]);
+	const away = await onCanvas(page, [300, 340]);
+	await page.keyboard.down("Alt");
+	await page.mouse.move(edge.x, edge.y);
+	await page.mouse.down();
+	await page.mouse.move(away.x, away.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.up("Alt");
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(2);
+	const copy = await read(page, (s) => s.doc.shapes[1].id);
+	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.shapeId))).toContain(
+		copy,
+	);
+	expect(await read(page, (s) => s.doc.animation.tracks.length)).toBe(own * 2);
 });

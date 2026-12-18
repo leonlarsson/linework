@@ -4,7 +4,8 @@ import { create } from "zustand";
 import { surfaceOfProperty, surfaceTrackRenames } from "#/doc/animatable";
 import { deepestGroupHolding, tidyGroups } from "#/doc/groups";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
-import type { TDoc } from "#/doc/schema";
+import { numberDrawnNames } from "#/doc/names";
+import type { TDoc, TShape } from "#/doc/schema";
 import { STARTERS } from "#/doc/starters";
 import { freshTopologyOf } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
@@ -354,6 +355,11 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 			const before = inside === null ? null : new Set(doc.shapes.map((shape) => shape.id));
 			let next = produce(doc, (draft) => {
 				recipe(draft);
+				if (draft.shapes.length > doc.shapes.length) {
+					// A second rectangle is "Rectangle 2".
+					const known = new Set(doc.shapes.map((shape) => shape.id));
+					numberDrawnNames(draft.shapes as TShape[], (shape) => !known.has(shape.id));
+				}
 				// What's made while working inside a group is made in that group.
 				if (before && draft.groups.some((group) => group.id === inside)) {
 					for (const shape of draft.shapes) {
