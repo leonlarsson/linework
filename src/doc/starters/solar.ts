@@ -1,6 +1,6 @@
 import { applyMatrix, boundsOf, TAU, type TVec } from "#/lib/math";
 
-import { matrixOfShape } from "../displayList";
+import { lineOfShape, matrixOfShape } from "../displayList";
 import { newEffect } from "../effects";
 import { newId } from "../ids";
 import {
@@ -21,6 +21,7 @@ import {
 	type TShape,
 	type TTrack,
 } from "../schema";
+import { measurePath, PIECES_PER_CURVE } from "../textOnPath";
 
 import {
 	along,
@@ -36,11 +37,11 @@ import {
 	type IOrbit,
 	LOOP,
 	onOrbit,
+	orbitLaps,
 	orbitPath,
 	profile,
 	TILT,
 	tidy,
-	timesOf,
 	turnedFromSun,
 	WIDTH,
 } from "./solarKit";
@@ -1258,46 +1259,73 @@ const comet = (): IMade => {
 	const [x, y] = onOrbit(COMET, start);
 	const group = makeGroup("Comet");
 	const tracks: TTrack[] = [];
-	// Which side of the line from the sun it has come from: the dust tail lags to that side.
-	const [nextX, nextY] = onOrbit(COMET, start - 0.01);
-	const lagSide = Math.sign((x - CX) * (y - nextY) - (y - CY) * (x - nextX)) || 1;
-	// Two tails blown straight away from the sun, as a comet's are, longer the closer it comes:
-	// around the tight turn by the sun they swing out past it instead of cutting across it.
-	const tail = (name: string, length: number, width: number, lag: number, colors: string[]) => {
-		const bend = lag * lagSide;
-		const a = makePoint([x, y]);
-		const b = makePoint([x + length, y + bend]);
-		const shape = newShape({
+	// Its tails are left behind along its own path: each is a copy of the path, stroked from
+	// nothing up to full width, and trimmed to the stretch just behind the head. The stretch is
+	// longer the closer it comes to the sun, and bends with the path around the tight turn there.
+	const angles = evenTimeAngles(COMET, start, pointCountOf(COMET));
+	const tails = makeGroup("Comet's tails");
+	const tail = (name: string, length: number, width: number, color: string, glowColor: string) => {
+		// Twice round, and the window runs along the second lap: it never wraps past an end.
+		const shape = orbitLaps(
 			name,
-			groupId: group.id,
-			points: [a, b],
-			edges: [makeEdge(a.id, b.id, [length * 0.4, 0], [-length * 0.3, -bend * 0.8 + 0])],
-			origin: [x, y],
-			stroke: {
-				...stroke(CREAM, width, { cap: "round", widthProfile: profile("taperEnd") }),
-				paint: along([0, 0.5], [1, 0.5], ...colors),
+			COMET,
+			{
+				groupId: tails.id,
+				stroke: stroke(color, width, {
+					cap: "round",
+					widthProfile: [
+						[0, 0],
+						[0.6, 0.55],
+						[1, 1],
+					],
+				}),
+				glow: glow(glowColor, 8, 1.2),
+				blend: "screen",
 			},
-			blend: "screen",
+			angles,
+			2,
+		);
+		const path = lineOfShape(shape);
+		const measured = path ? measurePath(path) : null;
+		const total = measured?.total ?? 1;
+		// How far along the path each of its points is: the head is at one of them at each key.
+		const reached = (pointAt: number) => measured?.lengths[pointAt * PIECES_PER_CURVE] ?? 0;
+		const share = (value: number) => Math.round((value / total) * 1e6) / 1e6;
+		const keys = Array.from({ length: angles.length + 1 }, (_, i) => {
+			const head = reached(angles.length + i);
+			const long =
+				length * Math.min(Math.max(330 / distanceAt(COMET, angles[i % angles.length]), 0.3), 2.4);
+			return {
+				time: i === angles.length ? LOOP : tidy((LOOP * i) / angles.length),
+				end: share(head),
+				start: share(head - long),
+			};
 		});
-		const turned = turnedFromSun(shape, COMET, start, 1, 64);
-		const times = timesOf(COMET, start, 1, turned.angles);
-		tracks.push(turned.track, {
-			id: newId(),
-			shapeId: shape.id,
-			property: "scaleX",
-			keys: turned.angles.map((angle, i) => ({
+		shape.stroke.trimStart = keys[0].start;
+		shape.stroke.trimEnd = keys[0].end;
+		for (const [property, of] of [
+			["trimStart", "start"],
+			["trimEnd", "end"],
+		] as const) {
+			tracks.push({
 				id: newId(),
-				time: times[i],
-				value: tidy(Math.min(Math.max(330 / distanceAt(COMET, angle), 0.3), 2.4)),
-				ease: "linear" as const,
-			})),
-		});
-		shape.transform.scaleX = tidy(Math.min(Math.max(330 / distanceAt(COMET, start), 0.3), 2.4));
+				shapeId: shape.id,
+				property,
+				keys: keys.map((key) => ({
+					id: newId(),
+					time: key.time,
+					value: key[of],
+					ease: "linear" as const,
+				})),
+			});
+		}
 		return shape;
 	};
+	const trails = [
+		tail("Dust tail", 120, 15, `${CREAM}77`, GOLD),
+		tail("Gas tail", 170, 6, `${CYAN}dd`, CYAN),
+	];
 	const shapes = [
-		tail("Dust tail", 120, 16, 26, [`${CREAM}aa`, `${GOLD}55`, `${GOLD}00`]),
-		tail("Gas tail", 150, 7, 0, [CYAN, `${CYAN}77`, `${CYAN}00`]),
 		ellipseShape(x, y, 13, 13, {
 			name: "Coma",
 			groupId: group.id,
@@ -1314,7 +1342,8 @@ const comet = (): IMade => {
 		...caption(group.id, [x, y + 34], "COMET", 12, `${INK}cc`),
 	];
 	group.follow = alongOrbit(COMET, start, 1, [x, y], shapes);
-	return { shapes, groups: [group], tracks };
+	// The tails lie under the comet, and aren't carried with it: they're on the path itself.
+	return { shapes: [...trails, ...shapes], groups: [tails, group], tracks };
 };
 
 // ---------------------------------------------------------------- shooting stars and the title

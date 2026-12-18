@@ -1156,3 +1156,31 @@ test("a selected shape with nothing filled moves when dragged from inside its bo
 	await page.mouse.click(middle.x, middle.y);
 	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(0);
 });
+
+test("a trimmed stroke is picked only where it's drawn", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.openDoc({ ...s.doc, shapes: [], animation: { ...s.doc.animation, tracks: [] } }),
+	);
+	await page.keyboard.press("p");
+	const a = await onCanvas(page, [100, 200]);
+	const b = await onCanvas(page, [400, 200]);
+	await page.mouse.click(a.x, a.y);
+	await page.mouse.click(b.x, b.y);
+	await page.keyboard.press("Enter");
+	await page.keyboard.press("v");
+	await page.keyboard.press("Control+Shift+a");
+	expect(await read(page, (s) => s.doc.shapes[0]?.edges.length)).toBe(1);
+	// Only its first half is drawn.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].stroke.trimEnd = 0.5;
+		}),
+	);
+	const gone = await onCanvas(page, [340, 200]);
+	await page.mouse.click(gone.x, gone.y);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(0);
+	const drawn = await onCanvas(page, [180, 200]);
+	await page.mouse.click(drawn.x, drawn.y);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(1);
+});

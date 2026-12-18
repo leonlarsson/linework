@@ -1,5 +1,11 @@
 import { curveOfEdge, isInsidePolygons, nearestOnCurve } from "#/doc/bezier";
-import { enclosingSurfaces, type IPosedShape, type IScene, localBoundsOf } from "#/doc/displayList";
+import {
+	drawnCurvesOf,
+	enclosingSurfaces,
+	type IPosedShape,
+	type IScene,
+	localBoundsOf,
+} from "#/doc/displayList";
 import { paintOfSurface, polygonsOfSurface } from "#/doc/topology";
 import {
 	applyMatrix,
@@ -135,14 +141,23 @@ const isOnShape = (posed: IPosedShape, at: TVec, reach: number) => {
 	if (!posed.masks.every((mask) => isInsideMask(mask, at))) {
 		return false;
 	}
+	// A trimmed stroke is picked only where it's drawn.
+	const drawn = shape.stroke.enabled ? drawnCurvesOf(shape, posed.index) : null;
 	return copiesOfPosed(posed).some((copyPosed) => {
 		const dotReach = shape.dots.enabled ? reach + shape.dots.size / 2 : reach;
+		const isOnDrawnLine = () => {
+			const local = applyMatrix(copyPosed.inverse, at);
+			const near = reach / (scaleOf(copyPosed.matrix) || 1) + shape.stroke.width / 2;
+			return (drawn ?? []).some((curve) => nearestOnCurve(curve, local).distance <= near);
+		};
 		return (
 			// A picture is picked anywhere on it, filled or not.
 			hitInShape(copyPosed, at, reach, {
 				surfaces: shape.picture ? "all" : "filled",
 				points: false,
+				edges: drawn === null,
 			}) !== null ||
+			(drawn !== null && isOnDrawnLine()) ||
 			(shape.dots.enabled &&
 				hitInShape(copyPosed, at, dotReach, { surfaces: "none", points: true })?.kind === "point")
 		);

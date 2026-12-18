@@ -641,6 +641,26 @@ const chainPath = (chains: IChain[]): TPath => {
 };
 
 /** Keeps only the part of the chains between two shares of their whole length. */
+/**
+ * The part of a shape's lines its stroke's trim leaves drawn, as curves in the shape's own
+ * space; null when nothing is trimmed away. For finding what's under the pointer: the part
+ * that isn't drawn isn't there to be clicked.
+ */
+export const drawnCurvesOf = (shape: TShape, index: IShapeIndex): TCurve[] | null => {
+	const { trimStart, trimEnd } = shape.stroke;
+	if (trimStart <= 0 && trimEnd >= 1) {
+		return null;
+	}
+	if (trimEnd <= trimStart) {
+		return [];
+	}
+	const chains = chainsOf(
+		shape.edges.filter((edge) => !edge.isHidden),
+		index,
+	);
+	return trimChains(chains, trimStart, trimEnd).flatMap((chain) => chain.curves);
+};
+
 const trimChains = (chains: IChain[], start: number, end: number): IChain[] => {
 	const lengths = chains.map((chain) => chain.curves.map(curveLength));
 	const total = lengths.flat().reduce((sum, value) => sum + value, 0);

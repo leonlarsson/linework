@@ -194,6 +194,55 @@ const timeAt = (orbit: IOrbit, start: number, angle: number, turnCount: number) 
 };
 
 /**
+ * An orbit's path gone round `lapCount` times and left open, through the same angles each lap.
+ * Only a stretch of it is ever drawn (a stroke trimmed to a window that moves along it), and the
+ * extra laps are there so that window never has to wrap from the path's end back to its start.
+ */
+export const orbitLaps = (
+	name: string,
+	orbit: IOrbit,
+	look: Partial<TShape>,
+	angles: number[],
+	lapCount: number,
+) => {
+	const { x, y } = partsOf(orbit);
+	const spots = Array.from({ length: angles.length * lapCount + 1 }, (_, i) => {
+		const angle = angles[i % angles.length];
+		const next = angles[(i + 1) % angles.length];
+		const first = angles[1] - angles[0];
+		let sweep = next - angle;
+		if (first > 0 && sweep <= 0) {
+			sweep += TAU;
+		} else if (first < 0 && sweep >= 0) {
+			sweep -= TAU;
+		}
+		return {
+			point: makePoint(onOrbit(orbit, angle)),
+			heading: [
+				-x.cos * Math.sin(angle) + x.sin * Math.cos(angle),
+				-y.cos * Math.sin(angle) + y.sin * Math.cos(angle),
+			] as TVec,
+			handle: (4 / 3) * Math.tan(sweep / 4),
+		};
+	});
+	return newShape({
+		name,
+		points: spots.map((spot) => spot.point),
+		edges: spots.slice(0, -1).map((spot, i) => {
+			const next = spots[i + 1];
+			return makeEdge(
+				spot.point.id,
+				next.point.id,
+				[spot.heading[0] * spot.handle + 0, spot.heading[1] * spot.handle + 0],
+				[-next.heading[0] * spot.handle + 0, -next.heading[1] * spot.handle + 0],
+			);
+		}),
+		origin: [CX + x.middle, CY + y.middle],
+		...look,
+	});
+};
+
+/**
  * The angles something on an orbit is at after equal times, `count` of them in one turn from
  * `start`: fast near the sun, so further apart there. A path with its points at these carries
  * a rider paced by its points at the speed an orbit that shape has.
