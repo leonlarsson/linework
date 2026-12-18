@@ -701,7 +701,8 @@ test("a duplicated group keeps its own keyframes", async ({ page }) => {
 	// Copy and paste carries them too.
 	await page.keyboard.press("Control+c");
 	await page.keyboard.press("Control+v");
-	expect(await earths()).toEqual([original, original, original]);
+	// Pasting waits a moment for the system's clipboard first.
+	await expect.poll(earths).toEqual([original, original, original]);
 });
 
 test("drawn shapes are told apart by number, and one name names several", async ({ page }) => {
