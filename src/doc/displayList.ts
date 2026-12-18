@@ -29,6 +29,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
+import { isHeadingBack, shareAlong } from "./follow";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
@@ -38,12 +39,13 @@ import type {
 	TBlend,
 	TDoc,
 	TEdge,
+	TFollow,
 	TGroup,
 	TPaint,
 	TShape,
 	TTransform,
 } from "./schema";
-import { outlineAlong, sizedCurves } from "./textOnPath";
+import { measurePath, outlineAlong, sizedCurves, type TMeasuredPath } from "./textOnPath";
 import {
 	type IShapeIndex,
 	type ITopology,
@@ -208,6 +210,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	});
 	poseGroups(doc, time, shapes);
 	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
+	poseFollowers(doc, time, shapes, byId);
 	poseTextsOnLines(shapes, byId);
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
@@ -229,6 +232,96 @@ export const lineOfShape = (shape: TShape): IChain | null => {
 		(a, b) => b.curves.length - a.curves.length,
 	);
 	return chain ?? null;
+};
+
+/** A line as it's measured for something to ride, kept for as long as its points are the same. */
+const measuredLines = new WeakMap<
+	TShape["points"],
+	{ edges: TShape["edges"]; path: TMeasuredPath }
+>();
+
+const measuredLineOf = (shape: TShape) => {
+	const known = measuredLines.get(shape.points);
+	if (known && known.edges === shape.edges) {
+		return known.path;
+	}
+	const chain = lineOfShape(shape);
+	if (!chain) {
+		return null;
+	}
+	const path = measurePath(chain);
+	measuredLines.set(shape.points, { edges: shape.edges, path });
+	return path;
+};
+
+/** Moves posed shapes by a matrix on the page, after everything else that places them. */
+const movePosed = (those: IPosedShape[], by: TMatrix) => {
+	for (const posed of those) {
+		posed.matrix = multiply(by, posed.matrix);
+		posed.inverse = invert(posed.matrix);
+		posed.copies = posed.copies.map((copy) => multiply(by, copy));
+	}
+};
+
+/**
+ * Shapes and groups that ride a line are carried to where they are on it now: a shape by its
+ * origin, a group by the middle of everything in it. The line is taken as it's drawn at this
+ * moment, so moving, reshaping or animating the line takes its riders with it.
+ */
+const poseFollowers = (
+	doc: TDoc,
+	time: number,
+	shapes: IPosedShape[],
+	byId: Map<string, IPosedShape>,
+) => {
+	const carry = (follow: TFollow, those: IPosedShape[], anchor: TVec) => {
+		const line = byId.get(follow.lineId);
+		if (!line || those.includes(line)) {
+			return;
+		}
+		const path = measuredLineOf(line.shape);
+		if (!path || path.total <= 0) {
+			return;
+		}
+		const along = shareAlong(follow, time, doc.animation.duration) * path.total;
+		const here = path.at(along);
+		const spot = applyMatrix(line.matrix, here.spot);
+		let by = translation(spot[0] - anchor[0], spot[1] - anchor[1]);
+		if (follow.turnsWithLine) {
+			// The way the line runs on the page, a short step ahead of here.
+			const ahead = applyMatrix(line.matrix, [
+				here.spot[0] + Math.cos(here.angle),
+				here.spot[1] + Math.sin(here.angle),
+			]);
+			const facing =
+				Math.atan2(ahead[1] - spot[1], ahead[0] - spot[0]) +
+				(isHeadingBack(follow, time, doc.animation.duration) ? Math.PI : 0);
+			by = multiply(around(spot, rotation(facing)), by);
+		}
+		movePosed(those, by);
+	};
+	// A group first, then what's in it: a moon rides its own line around a planet that rides another.
+	const groups = doc.groups.filter((group) => group.follow !== null);
+	if (groups.length > 0) {
+		const depthOf = (group: TGroup) => pathOfGroup(doc, group.id).length;
+		for (const group of [...groups].sort((a, b) => depthOf(a) - depthOf(b))) {
+			const members = shapes.filter((posed) =>
+				pathOfGroup(doc, posed.base.groupId).includes(group),
+			);
+			const corners = members.flatMap((posed) =>
+				posed.shape.points.map((point) => applyMatrix(posed.matrix, [point.x, point.y])),
+			);
+			const box = boundsOf(corners);
+			if (group.follow && !isEmptyBounds(box)) {
+				carry(group.follow, members, [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]);
+			}
+		}
+	}
+	for (const posed of shapes) {
+		if (posed.base.follow) {
+			carry(posed.base.follow, [posed], applyMatrix(posed.matrix, posed.shape.origin));
+		}
+	}
 };
 
 /**

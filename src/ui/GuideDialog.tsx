@@ -457,6 +457,16 @@ const AnimateChapter = () => (
 			</p>
 
 			<p>
+				<b>Move along a path.</b> Draw the line to travel (a curve, a circle, anything), select what
+				should travel, and choose <b>Move along a path</b> in its <b>Motion path</b> section, then
+				click the line. It rides the line once per loop: <b>Laps</b> makes it go round more often,
+				<b>Start</b> sets where it begins, <b>Turn with path</b> faces it where it's going,{" "}
+				<b>Back and forth</b> sends it to the end and home again. A shape rides by its origin, a
+				group as one by its middle. No keyframes are made: reshape, move or animate the line and
+				what rides it goes along. Hide the line to show only the motion.
+			</p>
+
+			<p>
 				Drag across the lanes to select keyframes, then drag one to move them all. Hold{" "}
 				<Kbd>Alt</Kbd> while dragging and they stretch instead, about the far end of what's
 				selected: two seconds of motion become three. <b>Animation → Reverse keyframes</b> plays the

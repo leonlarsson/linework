@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { cornerRadiusOf } from "#/doc/corners";
-import { membersOf, pathOfGroup } from "#/doc/groups";
+import { wholeGroupOf } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { groupValueAt, poseShape, type TGroupProperty } from "#/doc/pose";
@@ -38,6 +38,14 @@ import {
 	weldSelection,
 } from "#/editor/commands";
 import {
+	canBeFollowed,
+	changeFollow,
+	followLine,
+	followOfRiders,
+	releaseFollow,
+	ridersOf,
+} from "#/editor/follow";
+import {
 	editedShape,
 	type ISelection,
 	NO_SELECTION,
@@ -56,6 +64,7 @@ import {
 } from "#/editor/text";
 import { setOverlay } from "#/editor/toolOverlay";
 import { pointsOfSelection } from "#/editor/tools/edit";
+import { pickLine } from "#/editor/tools/select";
 import { editShape } from "#/editor/tools/shared";
 import { pickLineForText } from "#/editor/tools/text";
 
@@ -340,6 +349,90 @@ const TEXT_ALIGNMENTS: { value: TText["align"]; label: string }[] = [
 ];
 
 /** A text shape's words and how they're set. Its outline is drawn again as they change. */
+const FOLLOW_STATUS = "Click the line to move along · Esc: cancel";
+
+/** Riding a line: which one, how many times a loop, from where, and which way it faces. */
+const FollowSection = () => {
+	const doc = useEditor((s) => s.doc);
+	const selection = useEditor((s) => s.selection);
+	const riders = ridersOf({ doc, selection });
+	const follow = followOfRiders(riders);
+	const line = follow ? doc.shapes.find((shape) => shape.id === follow.lineId) : undefined;
+	const pick = () => pickLine(FOLLOW_STATUS, canBeFollowed, (lineId) => void followLine(lineId));
+	if (!follow) {
+		return (
+			<Section title="Motion path" id="follow">
+				<FieldRow>
+					<Tooltip label="Then click a line: this rides along it once per loop, and keeps to the line when you reshape it.">
+						<Button size="sm" onClick={pick}>
+							Move along a path
+						</Button>
+					</Tooltip>
+				</FieldRow>
+			</Section>
+		);
+	}
+	return (
+		<Section title="Motion path" id="follow">
+			<Field label="Path" hint="The line it rides. Moving or reshaping that line moves it.">
+				{line ? <ShapeLink shape={line} /> : <span className={styles.gone}>Line deleted</span>}
+			</Field>
+
+			<NumberField
+				label="Laps"
+				hint="How many times it goes along the line during one loop."
+				value={follow.lapCount}
+				min={1}
+				max={64}
+				step={1}
+				onChange={(lapCount) => changeFollow({ lapCount: Math.round(lapCount) }, "follow-laps")}
+			/>
+
+			<SliderField
+				label="Start"
+				hint="Where on the line it is when the loop starts."
+				value={Math.round(follow.startShare * 100)}
+				min={0}
+				max={100}
+				step={1}
+				suffix="%"
+				onChange={(value) => changeFollow({ startShare: value / 100 }, "follow-start")}
+			/>
+
+			<SwitchField
+				label="Turn with path"
+				hint="Turns to face where it's going. Draw it facing right."
+				checked={follow.turnsWithLine}
+				onChange={(turnsWithLine) => changeFollow({ turnsWithLine })}
+			/>
+
+			<SwitchField
+				label="Reverse"
+				hint="Goes along the line from its end to its start."
+				checked={follow.isReversed}
+				onChange={(isReversed) => changeFollow({ isReversed })}
+			/>
+
+			<SwitchField
+				label="Back and forth"
+				hint="Goes to the end and comes back, instead of starting over."
+				checked={follow.goesBackAndForth}
+				onChange={(goesBackAndForth) => changeFollow({ goesBackAndForth })}
+			/>
+
+			<FieldRow>
+				<Button size="sm" onClick={pick}>
+					Pick another path
+				</Button>
+
+				<Button size="sm" onClick={releaseFollow}>
+					Release
+				</Button>
+			</FieldRow>
+		</Section>
+	);
+};
+
 /** One name for all the selected shapes, each given its number. */
 const NamesSection = ({ shapes }: { shapes: TShape[] }) => {
 	// The name they already share, numbers aside.
@@ -552,15 +645,6 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 			</FieldRow>
 		</Section>
 	);
-};
-
-/** The group a selection is, when it's every shape of exactly one (the outermost such). */
-const wholeGroupOf = (doc: TDoc, shapes: TShape[]) => {
-	const ids = new Set(shapes.map((shape) => shape.id));
-	return pathOfGroup(doc, shapes[0]?.groupId ?? null).find((group) => {
-		const members = membersOf(doc, group.id);
-		return members.length === ids.size && members.every((member) => ids.has(member.id));
-	});
 };
 
 interface IGroupKeyButtonProps {
@@ -1389,6 +1473,8 @@ export const Inspector = () => {
 				{group && !editing && <GroupSection group={group} />}
 
 				<TransformSection {...props} />
+
+				{!editing && <FollowSection />}
 
 				<AppearanceSection {...props} />
 

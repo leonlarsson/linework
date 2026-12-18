@@ -7,7 +7,7 @@ import type { TShape } from "#/doc/schema";
 import { carryOverSurfaces } from "#/doc/topology";
 import { applyMatrix, type TVec } from "#/lib/math";
 
-import { shapesAt } from "../hitTest";
+import { hitInShape, shapesAt } from "../hitTest";
 import { reachScale } from "../pointer";
 import { shownDocOf } from "../shown";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
@@ -40,6 +40,23 @@ export const pickableAt = (at: TVec, reach = pickReach()): IPosedShape[] => {
 	return inside === null
 		? under
 		: under.filter((posed) => unitOf(state.doc, posed.base, inside) !== null);
+};
+
+/**
+ * The topmost shape whose line the pointer is on, among those `accepts`: for tools that ask
+ * for a line to set something along.
+ */
+export const lineUnder = (at: TVec, accepts: (shape: TShape) => boolean) => {
+	const reach = pickReach();
+	for (const posed of pickableAt(at)) {
+		if (
+			accepts(posed.base) &&
+			hitInShape(posed, at, reach, { points: false, surfaces: "none" })?.kind === "edge"
+		) {
+			return posed.base;
+		}
+	}
+	return null;
 };
 
 /** How near the pointer must be to something to pick it, in document units. */

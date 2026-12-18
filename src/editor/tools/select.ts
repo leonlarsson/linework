@@ -3,6 +3,7 @@ import { produce } from "immer";
 import { sceneOf } from "#/doc/displayList";
 import { worksOnGroupAsOne } from "#/doc/effects";
 import { groupsForCopies, tracksForCopiedGroups, unitOf } from "#/doc/groups";
+import type { TShape } from "#/doc/schema";
 import {
 	applyMatrix,
 	boundsOverlap,
@@ -25,7 +26,7 @@ import { changeText } from "../text";
 import { boxWidthAt, textBoxHandleOf } from "../textBoxHandle";
 import { clearOverlay, setOverlay, toolOverlay } from "../toolOverlay";
 
-import { pickableAt, sceneNow } from "./shared";
+import { lineUnder, pickableAt, sceneNow } from "./shared";
 import { editText } from "./text";
 import type { IPointer, ITool } from "./types";
 
@@ -194,6 +195,34 @@ const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
 	return gizmo.handles.find((handle) => distance(handle.at, pointer.doc) <= reach)?.id ?? null;
 };
 
+/** A line being asked for: the next press on one hands it over, anything else calls it off. */
+let linePick: { accepts: (shape: TShape) => boolean; onPick: (lineId: string) => void } | null =
+	null;
+
+/**
+ * Asks for a line with the Select tool: the status bar says what for, a line under the
+ * pointer stands out, a press on one hands it to `onPick`, and Escape or a press elsewhere
+ * calls it off.
+ */
+export const pickLine = (
+	status: string,
+	accepts: (shape: TShape) => boolean,
+	onPick: (lineId: string) => void,
+) => {
+	const state = editor();
+	if (state.tool !== "select") {
+		state.setTool("select");
+	}
+	linePick = { accepts, onPick };
+	state.setStatus(status);
+};
+
+const stopPickingLine = () => {
+	linePick = null;
+	setOverlay({ hover: null, cursor: null });
+	editor().setStatus(null);
+};
+
 /** Whether the pointer is inside the box around what's selected. */
 const isInSelectionBox = (pointer: IPointer) => {
 	const box = gizmoOf(editor())?.bounds;
@@ -203,6 +232,16 @@ const isInSelectionBox = (pointer: IPointer) => {
 
 const onDown = (pointer: IPointer) => {
 	const state = editor();
+	if (linePick) {
+		const line = lineUnder(pointer.doc, linePick.accepts);
+		const { onPick } = linePick;
+		stopPickingLine();
+		drag = null;
+		if (line) {
+			onPick(line.id);
+		}
+		return;
+	}
 	const gizmo = gizmoOf(state);
 	const handle = handleAt(pointer);
 	gestureCount++;
@@ -384,6 +423,17 @@ const copyToMove = () => {
 };
 
 const hover = (pointer: IPointer) => {
+	if (linePick) {
+		const line = lineUnder(pointer.doc, linePick.accepts);
+		const before = toolOverlay().hover?.shapeId ?? null;
+		if ((line?.id ?? null) !== before) {
+			setOverlay({
+				cursor: "crosshair",
+				hover: line ? { shapeId: line.id, isTarget: true } : null,
+			});
+		}
+		return;
+	}
 	const textBox = textBoxAt(pointer);
 	const handle = textBox ? null : handleAt(pointer);
 	const cursor = textBox
@@ -592,7 +642,16 @@ export const selectTool: ITool = {
 	onDown,
 	onMove,
 	onUp,
+	onLeave: () => {
+		if (linePick) {
+			stopPickingLine();
+		}
+	},
 	onCancel: () => {
+		if (linePick) {
+			stopPickingLine();
+			return true;
+		}
 		const had = drag !== null;
 		drag = null;
 		clearOverlay();

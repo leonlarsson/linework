@@ -237,6 +237,26 @@ export const EffectSchema = z.object({
 });
 export type TEffect = z.output<typeof EffectSchema>;
 
+/**
+ * Rides a line: the shape or group is carried along another shape's line a whole number of
+ * times per loop, so the motion loops. The line stays a shape of its own, to reshape after.
+ */
+export const FollowSchema = z.object({
+	/** The shape whose line is followed. */
+	lineId: z.string(),
+	/** How many times it goes along the line during one loop of the animation. */
+	lapCount: z.number().int().min(1).max(64).default(1),
+	/** Where on the line it starts, as a share of the line's length. */
+	startShare: z.number().min(0).max(1).default(0),
+	/** Turns to face where it's going, instead of staying upright. */
+	turnsWithLine: z.boolean().default(false),
+	/** Goes along the line from its end to its start. */
+	isReversed: z.boolean().default(false),
+	/** Goes to the end and comes back, instead of starting over from the start. */
+	goesBackAndForth: z.boolean().default(false),
+});
+export type TFollow = z.output<typeof FollowSchema>;
+
 export const BlendSchema = z.enum(["normal", "add", "screen", "multiply", "overlay"]);
 export type TBlend = z.output<typeof BlendSchema>;
 
@@ -330,6 +350,8 @@ export const ShapeSchema = z.object({
 	origin: VecSchema.default([0, 0]),
 	symmetry: SymmetrySchema.prefault({}),
 	effects: z.array(EffectSchema).default([]),
+	/** The line it rides, if any: its origin is carried along that line. */
+	follow: FollowSchema.nullable().default(null),
 });
 export type TShape = z.output<typeof ShapeSchema>;
 
@@ -421,6 +443,8 @@ export const GroupSchema = z.object({
 	 * effects that work on points or strokes are taken by each of its shapes.
 	 */
 	effects: z.array(EffectSchema).default([]),
+	/** The line the group as one rides, if any: its middle is carried along that line. */
+	follow: FollowSchema.nullable().default(null),
 });
 export type TGroup = z.output<typeof GroupSchema>;
 

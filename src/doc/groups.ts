@@ -312,3 +312,12 @@ export const tracksForCopiedGroups = (
 			}));
 	});
 };
+
+/** The group a set of shapes is, when it's every shape of exactly one (the outermost such). */
+export const wholeGroupOf = (doc: Pick<TDoc, "shapes" | "groups">, shapes: TShape[]) => {
+	const ids = new Set(shapes.map((shape) => shape.id));
+	return pathOfGroup(doc, shapes[0]?.groupId ?? null).find((group) => {
+		const members = membersOf(doc, group.id);
+		return members.length === ids.size && members.every((member) => ids.has(member.id));
+	});
+};

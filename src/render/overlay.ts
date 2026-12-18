@@ -1,5 +1,6 @@
 import { curveOfEdge, type TCurve } from "#/doc/bezier";
 import { type IPosedShape, sceneOf } from "#/doc/displayList";
+import { pathOfGroup } from "#/doc/groups";
 import { polygonsOfSurface } from "#/doc/topology";
 import { cornerHandlesOf } from "#/editor/cornerHandles";
 import { gizmoOf } from "#/editor/gizmo";
@@ -519,10 +520,17 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 	}
 
 	// The line a selected text is set along, so what the text follows shows.
+	const linesShown = new Set<string>();
 	for (const id of state.selection.editingId ? [] : state.selection.shapeIds) {
-		const lineId = scene.byId.get(id)?.base.text?.onPath?.lineId;
-		const line = lineId ? scene.byId.get(lineId) : undefined;
+		const base = scene.byId.get(id)?.base;
+		// Its own line, or the line a group it's in rides.
+		const lineId =
+			base?.text?.onPath?.lineId ??
+			base?.follow?.lineId ??
+			pathOfGroup(state.doc, base?.groupId ?? null).find((group) => group.follow)?.follow?.lineId;
+		const line = lineId && !linesShown.has(lineId) ? scene.byId.get(lineId) : undefined;
 		if (line && !line.base.isHidden && !state.selection.shapeIds.includes(line.base.id)) {
+			linesShown.add(line.base.id);
 			edgePath(ctx, state, line, undefined, true);
 			ctx.setLineDash([4, 3]);
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.8);
