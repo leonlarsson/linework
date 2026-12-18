@@ -487,10 +487,13 @@ const AnimateChapter = () => (
 				group as one by its middle. No keyframes are made: reshape, move or animate the line and
 				what rides it goes along. Hide the line to show only the motion. <b>Speed</b> is <b>Even</b>{" "}
 				all along the line, or <b>By points</b>: the same time between each pair of the line's
-				points, so points set closer together slow it down. <b>Offset</b> rides it beside the line,
-				and dragging it on the canvas slides it along the line. <b>Path</b> lists every line by
-				name, with a search, to choose one without clicking it. To take it off its line, hold{" "}
-				<Kbd>Ctrl</Kbd> while dragging it, or press <b>Release</b>: it stays where it is.
+				points, so points set closer together slow it down. <b>Ease</b> paces each trip along the
+				line: slow at its ends, or by a curve of your own. <b>Leave a trail</b>, in the <b>Trail</b>{" "}
+				section, draws the stretch of the path just behind it, tapered and fading, as a comet's tail
+				or a streak of light. <b>Offset</b> rides it beside the line, and dragging it on the canvas
+				slides it along the line. <b>Path</b> lists every line by name, with a search, to choose one
+				without clicking it. To take it off its line, hold <Kbd>Ctrl</Kbd> while dragging it, or
+				press <b>Release</b>: it stays where it is.
 			</p>
 
 			<p>

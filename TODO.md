@@ -32,7 +32,7 @@ Built since (2026-12-18), each tried in a real browser:
 
 Left over from those, in order:
 
-- [ ] **Speed along a path is even or by points, nothing between.** The Solar System now rides its orbit lines (no orbit keyframes; 49 tracks became 27), and a rider dragged on the canvas slides along its line. To hurry the comet past the sun its path has 96 points set where it is after equal times, which no one would place by hand. Wanted: an ease per lap, or a speed curve along the line.
+- [x] **An ease per lap, and trails.** A rider's trips along its line are eased (a named ease, or a curve of its own in the same graph keyframes use), and a rider can leave a trail: the stretch of its line just behind it, tapered, fading, longer with speed, with a glow and a blend. The comet's orbit went from 96 points to four, and its tails from two paths of 193 points with 388 keyframes to two trails. Left over: a trail is one flat color that fades (no gradient along it); only one trail per rider; a trail can't be picked or exported apart from its rider; the ease is one curve per trip, not a speed graph with several points.
 - [ ] **Linked copies share shapes, not groups.** A linked group's copies each change with their own counterpart (a planet's bands follow the first planet's bands), but a shape added to one group isn't added to the others, and keyframes are each copy's own. Wanted later: a group as one linked thing.
 - [ ] **Repeat is made once.** The count can't be changed after; a repeat that stays live until expanded is the next step, along a line as well as round a point.
 - [ ] **A scatter is made once too:** no brush that sprays dots while dragging, and the dots' sizes are a few steps, not a range.

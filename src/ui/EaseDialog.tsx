@@ -3,6 +3,7 @@ import { type PointerEvent as ReactPointerEvent, useRef, useState } from "react"
 import { curveOfEase, DEFAULT_EASE_CURVE, easeAlongCurve } from "#/doc/easing";
 import type { TEaseCurve } from "#/doc/schema";
 import { setEaseOfSelectedKeys } from "#/editor/commands";
+import { changeFollow, followOfRiders, ridersOf } from "#/editor/follow";
 import { useEditor } from "#/editor/store";
 import { clamp } from "#/lib/math";
 
@@ -35,8 +36,22 @@ const curveInHand = (): TEaseCurve => {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-const EaseForm = ({ onClose }: { onClose: () => void }) => {
-	const [curve, setCurve] = useState<TEaseCurve>(curveInHand);
+/** The curve a selected rider's laps have now, or the one nearest their named ease. */
+const lapCurveInHand = (): TEaseCurve => {
+	const follow = followOfRiders(ridersOf(useEditor.getState()));
+	return follow?.easeCurve ?? (follow ? curveOfEase(follow.ease) : null) ?? DEFAULT_EASE_CURVE;
+};
+
+interface IEaseFormProps {
+	/** What the graph shows, for screen readers. */
+	label: string;
+	initial: () => TEaseCurve;
+	onApply: (curve: TEaseCurve) => void;
+	onClose: () => void;
+}
+
+const EaseForm = ({ label, initial, onApply, onClose }: IEaseFormProps) => {
+	const [curve, setCurve] = useState<TEaseCurve>(initial);
 	const graph = useRef<SVGSVGElement>(null);
 	const [x1, y1, x2, y2] = curve;
 
@@ -82,14 +97,14 @@ const EaseForm = ({ onClose }: { onClose: () => void }) => {
 			}}
 			title="Easing curve"
 			closeLabel="Cancel"
-			confirm={{ label: "Apply", onConfirm: () => setEaseOfSelectedKeys("custom", curve) }}
+			confirm={{ label: "Apply", onConfirm: () => onApply(curve) }}
 		>
 			<svg
 				ref={graph}
 				className={styles.graph}
 				viewBox={`0 0 ${SIZE} ${SIZE + ROOM * 2}`}
 				role="img"
-				aria-label="Progress over time between two keyframes"
+				aria-label={label}
 			>
 				<rect className={styles.frame} x={0} y={yOf(1)} width={SIZE} height={SIZE} />
 
@@ -133,8 +148,29 @@ const EaseForm = ({ onClose }: { onClose: () => void }) => {
  * and two handles shape it. Past the top or under the bottom the value overshoots.
  */
 export const EaseDialog = () => {
-	const isOpen = useEditor((s) => s.dialog === "ease");
+	const dialog = useEditor((s) => s.dialog);
 	const setDialog = useEditor((s) => s.setDialog);
 	// Mounted only while open, so it starts from the keyframes selected then.
-	return isOpen ? <EaseForm onClose={() => setDialog(null)} /> : null;
+	if (dialog === "ease") {
+		return (
+			<EaseForm
+				label="Progress over time between two keyframes"
+				initial={curveInHand}
+				onApply={(curve) => setEaseOfSelectedKeys("custom", curve)}
+				onClose={() => setDialog(null)}
+			/>
+		);
+	}
+	// The same graph for a lap along a motion path: time across, how far along the line up.
+	if (dialog === "lapEase") {
+		return (
+			<EaseForm
+				label="How far along the line over the time of one lap"
+				initial={lapCurveInHand}
+				onApply={(curve) => changeFollow({ ease: "custom", easeCurve: curve })}
+				onClose={() => setDialog(null)}
+			/>
+		);
+	}
+	return null;
 };

@@ -122,6 +122,19 @@ test("dragging what rides a line slides it along the line", async ({ page }) => 
 		};
 	});
 	expect(earth).toEqual({ pace: "byPoints", line: "Earth's orbit", tracks: 0 });
+	// The comet's orbit is four points: an ease hurries it past the sun, and its tails are trails.
+	const comet = await read(page, (s) => {
+		const group = s.doc.groups.find((each) => each.name === "Comet");
+		const orbit = s.doc.shapes.find((shape) => shape.id === group?.follow?.lineId);
+		const tail = s.doc.shapes.find((shape) => shape.name === "Comet's gas tail");
+		return {
+			ease: group?.follow?.ease,
+			pointCount: orbit?.points.length,
+			hasTrail: tail?.follow?.trail.enabled,
+			tailLine: tail?.follow?.lineId === orbit?.id,
+		};
+	});
+	expect(comet).toEqual({ ease: "custom", pointCount: 4, hasTrail: true, tailLine: true });
 
 	const startBefore = await read(
 		page,
@@ -216,4 +229,61 @@ test("a path is chosen by name, and Ctrl while dragging takes a rider off its pa
 	expect((freed.moved?.[0] ?? 0) * freed.zoom).toBeGreaterThan(45);
 	expect((freed.moved?.[1] ?? 0) * freed.zoom).toBeLessThan(-70);
 	expect(freed.steps).toBe(steps + 1);
+});
+
+test("a rider leaves a trail, and its laps are eased", async ({ page }) => {
+	await openEditor(page);
+	await act(page, (s) =>
+		s.openDoc({ ...s.doc, shapes: [], animation: { ...s.doc.animation, tracks: [] } }),
+	);
+	await page
+		.getByRole("button", { name: /Ellipse/ })
+		.first()
+		.click();
+	await drag(page, [56, 156], [456, 356]);
+	await drag(page, [20, 20], [50, 50]);
+	await page.keyboard.press("v");
+	await page.getByRole("button", { name: "Move along a path" }).click();
+	const on = await onCanvas(page, [256, 156]);
+	await page.mouse.move(on.x, on.y - 2);
+	await page.mouse.click(on.x, on.y);
+	const followNow = () => read(page, (s) => s.doc.shapes[1].follow);
+
+	// The trail's settings wait greyed out until it's switched on.
+	await expect(page.getByRole("textbox", { name: "Length" }).first()).toBeDisabled();
+	const steps = await read(page, (s) => s.past.length);
+	await page.getByRole("switch", { name: "Leave a trail" }).click();
+	expect((await followNow())?.trail.enabled).toBe(true);
+	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
+	const length = page.getByRole("textbox", { name: "Length" }).first();
+	await length.fill("200");
+	await page.keyboard.press("Enter");
+	await page.getByRole("switch", { name: "Stretch with speed" }).click();
+	expect((await followNow())?.trail).toMatchObject({
+		length: 200,
+		stretchesWithSpeed: true,
+		tapers: true,
+		fades: true,
+	});
+
+	// A named ease is picked from the list.
+	await page.getByRole("combobox", { name: "Ease" }).click();
+	await page.getByRole("option", { name: "Ease in and out" }).click();
+	expect((await followNow())?.ease).toBe("easeInOut");
+
+	// Custom opens the curve, which starts from the ease it had, and Apply keeps it.
+	await page.getByRole("combobox", { name: "Ease" }).click();
+	await page.getByRole("option", { name: "Custom" }).click();
+	const dialog = page.getByRole("dialog", { name: "Easing curve" });
+	await expect(dialog).toBeVisible();
+	await expect(dialog.getByRole("textbox", { name: "Start X" })).toHaveValue("0.65");
+	await dialog.getByRole("textbox", { name: "Start Y" }).fill("0.5");
+	await page.keyboard.press("Enter");
+	await dialog.getByRole("button", { name: "Apply" }).click();
+	await expect(dialog).toBeHidden();
+	expect(await followNow()).toMatchObject({ ease: "custom", easeCurve: [0.65, 0.5, 0.35, 1] });
+
+	// One undo takes the curve back off.
+	await page.keyboard.press("Control+z");
+	expect((await followNow())?.ease).toBe("easeInOut");
 });

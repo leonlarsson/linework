@@ -1,6 +1,6 @@
 import { applyMatrix, boundsOf, TAU, type TVec } from "#/lib/math";
 
-import { lineOfShape, matrixOfShape } from "../displayList";
+import { matrixOfShape } from "../displayList";
 import { newEffect } from "../effects";
 import { newId } from "../ids";
 import {
@@ -18,10 +18,11 @@ import {
 	type TFollow,
 	type TGroup,
 	type TPaint,
+	TrailSchema,
 	type TShape,
 	type TTrack,
+	type TTrail,
 } from "../schema";
-import { measurePath, PIECES_PER_CURVE } from "../textOnPath";
 
 import {
 	along,
@@ -29,16 +30,15 @@ import {
 	CX,
 	CY,
 	cutOut,
-	distanceAt,
-	evenTimeAngles,
+	FROM_NEAREST,
 	fading,
 	HEIGHT,
 	halfRing,
 	type IOrbit,
 	LOOP,
 	onOrbit,
-	orbitLaps,
 	orbitPath,
+	paceOnOrbit,
 	profile,
 	TILT,
 	tidy,
@@ -608,18 +608,14 @@ const DWARFS: IWorld[] = [
 	},
 ];
 
-/** How many points a stretched orbit's path has: the more it's stretched, the more it takes to speed its rider up smoothly. */
-const pointCountOf = (orbit: IOrbit) => ((orbit.stretch ?? 0) > 0.5 ? 96 : 24);
-
-/** The angles an orbit's path has its points at: quarters, or equal times apart when stretched. */
-const pathAngles = (orbit: IOrbit, start: number) =>
-	orbit.stretch ? evenTimeAngles(orbit, start, pointCountOf(orbit)) : undefined;
+/** The angles an orbit's path has its points at: quarters, from nearest the sun when it's stretched. */
+const pathAngles = (orbit: IOrbit) => (orbit.stretch ? FROM_NEAREST : undefined);
 
 /**
  * How a group rides its orbit's path, `turnCount` times a loop, with `center` on the line. It
- * takes the same time between each pair of the path's points: a round orbit's four quarters
- * give it one speed around, and a stretched orbit's points lie where it is after equal times,
- * so it hurries past the sun. Which path it is, is filled in once all are made (`rideOrbits`).
+ * takes the same time between each pair of the path's four points: one speed around a round
+ * orbit. On a stretched one each lap is eased too, so it hurries past the sun (`paceOnOrbit`).
+ * Which path it is, is filled in once all are made (`rideOrbits`).
  */
 const alongOrbit = (
 	orbit: IOrbit,
@@ -639,11 +635,11 @@ const alongOrbit = (
 	return FollowSchema.parse({
 		lineId: "",
 		lapCount: turnCount,
-		pace: "byPoints",
-		// A stretched orbit's path starts where its rider does and runs the way it goes; a round
-		// one's starts at the right and runs the other way.
-		startShare: orbit.stretch ? 0 : turns - Math.floor(turns),
-		isReversed: !orbit.stretch,
+		// A stretched orbit's path runs the way its rider goes; a round one's starts at the right
+		// and runs the other way.
+		...(orbit.stretch
+			? { pace: "byPoints", ease: "custom", ...paceOnOrbit(orbit, start), isReversed: false }
+			: { pace: "byPoints", startShare: turns - Math.floor(turns), isReversed: true }),
 		offset: [
 			tidy((box.minX + box.maxX) / 2 - center[0]),
 			tidy((box.minY + box.maxY) / 2 - center[1]),
@@ -657,6 +653,14 @@ const rideOrbits = (made: IMade) => {
 		if (group.follow) {
 			const path = made.shapes.find((shape) => shape.name === `${group.name}'s orbit`);
 			group.follow = path ? { ...group.follow, lineId: path.id } : null;
+		}
+	}
+	// And each shape that rides by itself: "Comet's dust" rides "Comet's orbit".
+	for (const shape of made.shapes) {
+		if (shape.follow && shape.follow.lineId === "") {
+			const owner = shape.name.split("'s ")[0];
+			const path = made.shapes.find((other) => other.name === `${owner}'s orbit`);
+			shape.follow = path ? { ...shape.follow, lineId: path.id } : null;
 		}
 	}
 	return made;
@@ -1040,7 +1044,7 @@ const plane = (): IMade => {
 				groupId: paths.id,
 				stroke: stroke("#c49a7866", 1.2, { dashLength: 7, dashGap: 7 }),
 			},
-			pathAngles(DWARFS[1].orbit, DWARFS[1].start),
+			pathAngles(DWARFS[1].orbit),
 		),
 		orbitPath(
 			"Comet's orbit",
@@ -1049,7 +1053,7 @@ const plane = (): IMade => {
 				groupId: paths.id,
 				stroke: stroke(`${CYAN}40`, 1, { dashLength: 2, dashGap: 7, cap: "round" }),
 			},
-			pathAngles(COMET, COMET_START),
+			pathAngles(COMET),
 		),
 	);
 
@@ -1259,72 +1263,6 @@ const comet = (): IMade => {
 	const [x, y] = onOrbit(COMET, start);
 	const group = makeGroup("Comet");
 	const tracks: TTrack[] = [];
-	// Its tails are left behind along its own path: each is a copy of the path, stroked from
-	// nothing up to full width, and trimmed to the stretch just behind the head. The stretch is
-	// longer the closer it comes to the sun, and bends with the path around the tight turn there.
-	const angles = evenTimeAngles(COMET, start, pointCountOf(COMET));
-	const tails = makeGroup("Comet's tails");
-	const tail = (name: string, length: number, width: number, color: string, glowColor: string) => {
-		// Twice round, and the window runs along the second lap: it never wraps past an end.
-		const shape = orbitLaps(
-			name,
-			COMET,
-			{
-				groupId: tails.id,
-				stroke: stroke(color, width, {
-					cap: "round",
-					widthProfile: [
-						[0, 0],
-						[0.6, 0.55],
-						[1, 1],
-					],
-				}),
-				glow: glow(glowColor, 8, 1.2),
-				blend: "screen",
-			},
-			angles,
-			2,
-		);
-		const path = lineOfShape(shape);
-		const measured = path ? measurePath(path) : null;
-		const total = measured?.total ?? 1;
-		// How far along the path each of its points is: the head is at one of them at each key.
-		const reached = (pointAt: number) => measured?.lengths[pointAt * PIECES_PER_CURVE] ?? 0;
-		const share = (value: number) => Math.round((value / total) * 1e6) / 1e6;
-		const keys = Array.from({ length: angles.length + 1 }, (_, i) => {
-			const head = reached(angles.length + i);
-			const long =
-				length * Math.min(Math.max(330 / distanceAt(COMET, angles[i % angles.length]), 0.3), 2.4);
-			return {
-				time: i === angles.length ? LOOP : tidy((LOOP * i) / angles.length),
-				end: share(head),
-				start: share(head - long),
-			};
-		});
-		shape.stroke.trimStart = keys[0].start;
-		shape.stroke.trimEnd = keys[0].end;
-		for (const [property, of] of [
-			["trimStart", "start"],
-			["trimEnd", "end"],
-		] as const) {
-			tracks.push({
-				id: newId(),
-				shapeId: shape.id,
-				property,
-				keys: keys.map((key) => ({
-					id: newId(),
-					time: key.time,
-					value: key[of],
-					ease: "linear" as const,
-				})),
-			});
-		}
-		return shape;
-	};
-	const trails = [
-		tail("Dust tail", 120, 15, `${CREAM}77`, GOLD),
-		tail("Gas tail", 170, 6, `${CYAN}dd`, CYAN),
-	];
 	const shapes = [
 		ellipseShape(x, y, 13, 13, {
 			name: "Coma",
@@ -1342,8 +1280,36 @@ const comet = (): IMade => {
 		...caption(group.id, [x, y + 34], "COMET", 12, `${INK}cc`),
 	];
 	group.follow = alongOrbit(COMET, start, 1, [x, y], shapes);
-	// The tails lie under the comet, and aren't carried with it: they're on the path itself.
-	return { shapes: [...trails, ...shapes], groups: [tails, group], tracks };
+	// Its tails are trails: the stretch of its path just behind it, longer the faster it goes,
+	// so they bend with the path around the tight turn at the sun. Each is left by a speck that
+	// rides the same path under the comet's head: a wide faint one of dust, a thin bright one of gas.
+	const speck = (name: string, color: string, trail: Partial<TTrail>) =>
+		ellipseShape(x, y, 1.5, 1.5, {
+			name,
+			stroke: NO_STROKE,
+			fill: { kind: "solid", color },
+			follow: {
+				...group.follow,
+				lineId: "",
+				offset: [0, 0],
+				trail: TrailSchema.parse({
+					enabled: true,
+					stretchesWithSpeed: true,
+					blend: "screen",
+					...trail,
+				}),
+			} as TFollow,
+		});
+	const specks = [
+		speck("Comet's dust tail", CREAM, {
+			length: 105,
+			width: 15,
+			color: `${CREAM}70`,
+			glowRadius: 6,
+		}),
+		speck("Comet's gas tail", CYAN, { length: 160, width: 5, color: "#c8f8ffee", glowRadius: 8 }),
+	];
+	return { shapes: [...specks, ...shapes], groups: [group], tracks };
 };
 
 // ---------------------------------------------------------------- shooting stars and the title

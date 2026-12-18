@@ -43,7 +43,7 @@ export const measurePath = (onPath: Pick<TOnPath, "curves" | "isClosed">) => {
 			angle: Math.atan2(to[1] - from[1], to[0] - from[0]),
 		};
 	};
-	return { total, at, spots, lengths };
+	return { total, at, spots, lengths, isClosed: onPath.isClosed };
 };
 
 export type TMeasuredPath = ReturnType<typeof measurePath>;

@@ -1,3 +1,4 @@
+import { splitAlpha, withAlpha } from "#/lib/color";
 import {
 	applyMatrix,
 	around,
@@ -11,6 +12,7 @@ import {
 	isIdentity,
 	multiply,
 	rotation,
+	scaleOf,
 	scaling,
 	TAU,
 	type TMatrix,
@@ -29,7 +31,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
-import { distanceOfShare, isHeadingBack, shareAlong } from "./follow";
+import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, pathOfGroup } from "./groups";
 import { mainColorOf, patternOf, resolvePaint, type TResolvedPaint, tint } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
@@ -43,6 +45,7 @@ import type {
 	TGroup,
 	TPaint,
 	TShape,
+	TTrail,
 	TTransform,
 } from "./schema";
 import { measurePath, outlineAlong, sizedCurves, type TMeasuredPath } from "./textOnPath";
@@ -98,6 +101,8 @@ export interface IDrawLayer {
 
 export interface IDrawGroup {
 	shapeId: string;
+	/** For what isn't a shape itself (a rider's trail): the shape it's drawn with, just above it. */
+	drawnWithId?: string;
 	/** The groups it's in that are drawn as one, the outermost first. */
 	layers?: IDrawLayer[];
 	opacity: number;
@@ -144,6 +149,21 @@ export interface IScene {
 	time: number;
 	shapes: IPosedShape[];
 	byId: Map<string, IPosedShape>;
+	/** What the riders with a trail draw behind themselves at this moment. */
+	trails: IPosedTrail[];
+}
+
+/** A rider's trail at one moment: an outline to fill in bands, each with its own colour. */
+export interface IPosedTrail {
+	/** The shape or group that leaves it. */
+	riderId: string;
+	/** It's drawn just under this shape: the rider, or the lowest shape of a group that rides. */
+	underShapeId: string;
+	/** Outlines on the page. */
+	bands: { path: TPath; color: string }[];
+	opacity: number;
+	glowRadius: number;
+	blend: TBlend;
 }
 
 /** From a shape's own space to the document's: resized and turned around its origin, then moved. */
@@ -210,7 +230,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	});
 	poseGroups(doc, time, shapes);
 	const byId = new Map(shapes.map((posed) => [posed.base.id, posed]));
-	poseFollowers(doc, time, shapes, byId);
+	const trails = poseFollowers(doc, time, shapes, byId);
 	poseTextsOnLines(shapes, byId);
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
@@ -220,7 +240,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 			}
 		}
 	}
-	lastScene = { doc, time, shapes, byId };
+	lastScene = { doc, time, shapes, byId, trails };
 	return lastScene;
 };
 
@@ -268,13 +288,97 @@ const movePosed = (those: IPosedShape[], by: TMatrix) => {
  * origin, a group by the middle of everything in it. The line is taken as it's drawn at this
  * moment, so moving, reshaping or animating the line takes its riders with it.
  */
+/** How many pieces a trail is drawn in at most, and how long each is at least, on the page. */
+const TRAIL_PIECE_COUNT = 128;
+const TRAIL_PIECE_LENGTH = 2;
+/** A trail that fades is filled in this many bands at most, each a step fainter. */
+const TRAIL_BAND_COUNT = 24;
+/** The round end at the rider is this many straight pieces. */
+const TRAIL_CAP_STEPS = 10;
+
+/**
+ * A trail's outline on the page: down one side of the line from the trail's far end to the
+ * rider and back up the other, round at the rider. One band a run when the colour is the same
+ * all along, several when it fades, each a step fainter. `placeAt` gives where a distance along
+ * the line is on the page for something going `way` along it (1 forward, -1 back), and which
+ * way that's heading.
+ */
+const trailBands = (
+	trail: TTrail,
+	runs: ITrailRun[],
+	lineScale: number,
+	placeAt: (distance: number, way: 1 | -1) => { spot: TVec; heading: number },
+): IPosedTrail["bands"] => {
+	const half = trail.width / 2;
+	const { color, alpha } = splitAlpha(trail.color);
+	const bands: IPosedTrail["bands"] = [];
+	for (const run of runs) {
+		const length = Math.abs(run.to - run.from) * lineScale;
+		if (length < 0.25) {
+			continue;
+		}
+		const pieceCount = Math.min(
+			Math.max(Math.ceil(length / TRAIL_PIECE_LENGTH), 4),
+			TRAIL_PIECE_COUNT,
+		);
+		const way = run.to >= run.from ? 1 : -1;
+		// Each spot along the run, from its far end to its near one, with the trail's sides there.
+		const spots = Array.from({ length: pieceCount + 1 }, (_, i) => {
+			const share = run.fromShare + ((run.toShare - run.fromShare) * i) / pieceCount;
+			const here = placeAt(run.from + ((run.to - run.from) * i) / pieceCount, way);
+			const reach = half * (trail.tapers ? share : 1);
+			const across: TVec = [-Math.sin(here.heading) * reach, Math.cos(here.heading) * reach];
+			return {
+				share,
+				left: [here.spot[0] + across[0], here.spot[1] + across[1]] as TVec,
+				right: [here.spot[0] - across[0], here.spot[1] - across[1]] as TVec,
+				middle: here.spot,
+				heading: here.heading,
+			};
+		});
+		const bandCount = trail.fades
+			? Math.min(
+					Math.max(Math.round(TRAIL_BAND_COUNT * (run.toShare - run.fromShare)), 1),
+					pieceCount,
+				)
+			: 1;
+		for (let band = 0; band < bandCount; band++) {
+			const from = Math.round((band / bandCount) * pieceCount);
+			const to = Math.round(((band + 1) / bandCount) * pieceCount);
+			if (to <= from) {
+				continue;
+			}
+			const piece = spots.slice(from, to + 1);
+			const outline: TVec[] = piece.map((spot) => spot.left);
+			const last = spots[pieceCount];
+			if (to === pieceCount && run.toShare >= 1) {
+				// Round at the rider: half a circle from one side to the other, ahead of it.
+				for (let step = 1; step < TRAIL_CAP_STEPS; step++) {
+					const angle = last.heading + Math.PI / 2 - (Math.PI * step) / TRAIL_CAP_STEPS;
+					outline.push([
+						last.middle[0] + Math.cos(angle) * half,
+						last.middle[1] + Math.sin(angle) * half,
+					]);
+				}
+			}
+			outline.push(...piece.map((spot) => spot.right).reverse());
+			bands.push({
+				path: [...outline.map((p, i): TPath[number] => [i === 0 ? "M" : "L", p[0], p[1]]), ["Z"]],
+				color: withAlpha(color, trail.fades ? alpha * spots[to].share : alpha),
+			});
+		}
+	}
+	return bands;
+};
+
 const poseFollowers = (
 	doc: TDoc,
 	time: number,
 	shapes: IPosedShape[],
 	byId: Map<string, IPosedShape>,
 ) => {
-	const carry = (follow: TFollow, those: IPosedShape[], anchor: TVec) => {
+	const trails: IPosedTrail[] = [];
+	const carry = (riderId: string, follow: TFollow, those: IPosedShape[], anchor: TVec) => {
 		const line = byId.get(follow.lineId);
 		if (!line || those.includes(line)) {
 			return;
@@ -306,6 +410,40 @@ const poseFollowers = (
 			by = multiply(around(spot, rotation(facing)), by);
 		}
 		movePosed(those, by);
+		const shown = those.find((posed) => !posed.shape.isHidden);
+		if (follow.trail.enabled && shown) {
+			const lineScale = scaleOf(line.matrix) || 1;
+			const runs = trailRuns(follow, path, time, doc.animation.duration, lineScale);
+			const bands = trailBands(follow.trail, runs, lineScale, (distance, way) => {
+				const there = path.at(distance);
+				const on = applyMatrix(line.matrix, there.spot);
+				const ahead = applyMatrix(line.matrix, [
+					there.spot[0] + Math.cos(there.angle) * way,
+					there.spot[1] + Math.sin(there.angle) * way,
+				]);
+				const heading = Math.atan2(ahead[1] - on[1], ahead[0] - on[0]);
+				// Beside the line by the rider's offset, which turns with the line when the rider does.
+				const [x, y] = follow.offset;
+				const beside: TVec = follow.turnsWithLine
+					? [
+							x * Math.cos(heading) - y * Math.sin(heading),
+							x * Math.sin(heading) + y * Math.cos(heading),
+						]
+					: [x, y];
+				return { spot: [on[0] + beside[0], on[1] + beside[1]], heading };
+			});
+			if (bands.length > 0) {
+				trails.push({
+					riderId,
+					underShapeId: shown.base.id,
+					bands,
+					// A shape's trail fades with it; a group's is in the layer the group fades as.
+					opacity: those.length === 1 && riderId === shown.base.id ? shown.shape.opacity : 1,
+					glowRadius: follow.trail.glowRadius,
+					blend: follow.trail.blend,
+				});
+			}
+		}
 	};
 	// A group first, then what's in it: a moon rides its own line around a planet that rides another.
 	const groups = doc.groups.filter((group) => group.follow !== null);
@@ -324,15 +462,24 @@ const poseFollowers = (
 				}),
 			);
 			if (group.follow && !isEmptyBounds(box)) {
-				carry(group.follow, members, [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]);
+				carry(group.id, group.follow, members, [
+					(box.minX + box.maxX) / 2,
+					(box.minY + box.maxY) / 2,
+				]);
 			}
 		}
 	}
 	for (const posed of shapes) {
 		if (posed.base.follow) {
-			carry(posed.base.follow, [posed], applyMatrix(posed.matrix, posed.shape.origin));
+			carry(
+				posed.base.id,
+				posed.base.follow,
+				[posed],
+				applyMatrix(posed.matrix, posed.shape.origin),
+			);
 		}
 	}
+	return trails;
 };
 
 /**
@@ -1054,6 +1201,30 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 	const groups: IDrawGroup[] = [];
 	for (const posed of scene.shapes) {
 		const { shape } = posed;
+		// A rider's trail lies just under it.
+		for (const trail of scene.trails) {
+			if (trail.underShapeId === shape.id && trail.opacity > 0) {
+				groups.push({
+					shapeId: `${trail.riderId}:trail`,
+					drawnWithId: shape.id,
+					opacity: trail.opacity,
+					blend: trail.blend,
+					glow:
+						trail.glowRadius > 0 ? { color: null, radius: trail.glowRadius, strength: 1.2 } : null,
+					layers: posed.layers.length > 0 ? posed.layers : undefined,
+					clips: posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined,
+					items: trail.bands.map((band) => ({
+						path: band.path,
+						matrix: IDENTITY,
+						fill: {
+							paint: { kind: "solid", color: band.color },
+							hasSeam: trail.bands.length > 1,
+							isNonzero: true,
+						},
+					})),
+				});
+			}
+		}
 		if (shape.isHidden || shape.opacity <= 0 || posed.layers.some((layer) => layer.opacity <= 0)) {
 			continue;
 		}

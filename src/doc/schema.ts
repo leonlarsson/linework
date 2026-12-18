@@ -237,6 +237,47 @@ export const EffectSchema = z.object({
 });
 export type TEffect = z.output<typeof EffectSchema>;
 
+export const EaseSchema = z.enum([
+	"linear",
+	"easeIn",
+	"easeOut",
+	"easeInOut",
+	"backOut",
+	"elasticOut",
+	"bounceOut",
+	"hold",
+	"custom",
+]);
+export type TEase = z.output<typeof EaseSchema>;
+
+/** The two handles of an ease's curve from (0, 0) to (1, 1): [x1, y1, x2, y2], time across and progress up. */
+export const EaseCurveSchema = z.tuple([
+	z.number().min(0).max(1),
+	z.number(),
+	z.number().min(0).max(1),
+	z.number(),
+]);
+
+/** The stretch of its line a rider draws behind itself. */
+export const TrailSchema = z.object({
+	enabled: z.boolean().default(false),
+	/** How much of the line behind it is drawn, in pixels along the line. */
+	length: z.number().min(1).max(8000).default(120),
+	/** How wide it is at the rider. */
+	width: z.number().min(0.5).max(400).default(6),
+	color: ColorSchema.default("#ffffff"),
+	/** Narrows to nothing at its far end, instead of keeping its width. */
+	tapers: z.boolean().default(true),
+	/** Fades to nothing at its far end, instead of keeping its colour. */
+	fades: z.boolean().default(true),
+	/** Longer while the rider is fast and shorter while it's slow, as a streak of light is. */
+	stretchesWithSpeed: z.boolean().default(false),
+	/** How far it glows around itself; 0 is no glow. */
+	glowRadius: z.number().min(0).max(200).default(0),
+	blend: z.enum(["normal", "add", "screen", "multiply", "overlay"]).default("normal"),
+});
+export type TTrail = z.output<typeof TrailSchema>;
+
 /**
  * Rides a line: the shape or group is carried along another shape's line a whole number of
  * times per loop, so the motion loops. The line stays a shape of its own, to reshape after.
@@ -261,6 +302,13 @@ export const FollowSchema = z.object({
 	pace: z.enum(["even", "byPoints"]).default("even"),
 	/** How far from the line it rides, across and down the page. */
 	offset: z.tuple([z.number(), z.number()]).default([0, 0]),
+	/**
+	 * How each lap is paced in time: `linear` keeps to the pace as it is, the others start slow,
+	 * end slow, or follow a curve of their own (`easeCurve`, when `custom`).
+	 */
+	ease: EaseSchema.default("linear"),
+	easeCurve: EaseCurveSchema.nullable().default(null),
+	trail: TrailSchema.default(() => TrailSchema.parse({})),
 });
 export type TFollow = z.output<typeof FollowSchema>;
 
@@ -367,19 +415,6 @@ export const ShapeSchema = z.object({
 });
 export type TShape = z.output<typeof ShapeSchema>;
 
-export const EaseSchema = z.enum([
-	"linear",
-	"easeIn",
-	"easeOut",
-	"easeInOut",
-	"backOut",
-	"elasticOut",
-	"bounceOut",
-	"hold",
-	"custom",
-]);
-export type TEase = z.output<typeof EaseSchema>;
-
 /** A keyframe holds a number, a position, a colour, or a whole paint. */
 export const KeyValueSchema = z.union([z.number(), VecSchema, ColorSchema, PaintSchema]);
 export type TKeyValue = z.output<typeof KeyValueSchema>;
@@ -395,9 +430,7 @@ export const KeyframeSchema = z.object({
 	 * The curve of a "custom" ease, as the two handles of a curve from (0, 0) to (1, 1):
 	 * [x1, y1, x2, y2], time across and progress up.
 	 */
-	easeCurve: z
-		.tuple([z.number().min(0).max(1), z.number(), z.number().min(0).max(1), z.number()])
-		.optional(),
+	easeCurve: EaseCurveSchema.optional(),
 });
 export type TEaseCurve = NonNullable<z.output<typeof KeyframeSchema>["easeCurve"]>;
 export type TKeyframe = z.output<typeof KeyframeSchema>;

@@ -1,6 +1,7 @@
 import { TAU, type TVec } from "#/lib/math";
 
 import { combineShapes } from "../boolean";
+import { easeAlongCurve } from "../easing";
 import { newId } from "../ids";
 import { makeEdge, makePoint, newShape } from "../makers";
 import type { TKeyframe, TPaint, TShape, TStrokePaint, TTrack } from "../schema";
@@ -193,53 +194,72 @@ const timeAt = (orbit: IOrbit, start: number, angle: number, turnCount: number) 
 	return ((swept(start) - swept(angle)) / (TAU * turnCount)) * LOOP;
 };
 
+/** A stretched orbit's path has its points at these: it starts nearest the sun and runs the way its rider goes. */
+export const FROM_NEAREST = [0, 1, 2, 3].map((quarter) => (-quarter * TAU) / 4);
+
 /**
- * An orbit's path gone round `lapCount` times and left open, through the same angles each lap.
- * Only a stretch of it is ever drawn (a stroke trimmed to a window that moves along it), and the
- * extra laps are there so that window never has to wrap from the path's end back to its start.
+ * How something rides a stretched orbit's path (four points a quarter turn apart, from nearest
+ * the sun, the way it goes, and paced by those points) so that it hurries past the sun as an
+ * orbit that shape has it: the ease of one lap, as the curve that comes nearest to it, and
+ * where in the lap it is when it's at `start`.
  */
-export const orbitLaps = (
-	name: string,
-	orbit: IOrbit,
-	look: Partial<TShape>,
-	angles: number[],
-	lapCount: number,
-) => {
-	const { x, y } = partsOf(orbit);
-	const spots = Array.from({ length: angles.length * lapCount + 1 }, (_, i) => {
-		const angle = angles[i % angles.length];
-		const next = angles[(i + 1) % angles.length];
-		const first = angles[1] - angles[0];
-		let sweep = next - angle;
-		if (first > 0 && sweep <= 0) {
-			sweep += TAU;
-		} else if (first < 0 && sweep >= 0) {
-			sweep -= TAU;
+export const paceOnOrbit = (orbit: IOrbit, start: number) => {
+	const stretch = orbit.stretch ?? 0;
+	const SAMPLES = 48;
+	// How much of a turn it has gone by each of a lap's moments, from nearest the sun.
+	let angle = 0;
+	const wanted = Array.from({ length: SAMPLES + 1 }, (_, i) => {
+		const swept = (TAU * i) / SAMPLES;
+		for (let step = 0; step < 16; step++) {
+			angle -= (angle - stretch * Math.sin(angle) - swept) / (1 - stretch * Math.cos(angle));
 		}
-		return {
-			point: makePoint(onOrbit(orbit, angle)),
-			heading: [
-				-x.cos * Math.sin(angle) + x.sin * Math.cos(angle),
-				-y.cos * Math.sin(angle) + y.sin * Math.cos(angle),
-			] as TVec,
-			handle: (4 / 3) * Math.tan(sweep / 4),
-		};
+		return angle / TAU;
 	});
-	return newShape({
-		name,
-		points: spots.map((spot) => spot.point),
-		edges: spots.slice(0, -1).map((spot, i) => {
-			const next = spots[i + 1];
-			return makeEdge(
-				spot.point.id,
-				next.point.id,
-				[spot.heading[0] * spot.handle + 0, spot.heading[1] * spot.handle + 0],
-				[-next.heading[0] * spot.handle + 0, -next.heading[1] * spot.handle + 0],
-			);
-		}),
-		origin: [CX + x.middle, CY + y.middle],
-		...look,
-	});
+	const missOf = (curve: [number, number, number, number]) =>
+		wanted.reduce((sum, share, i) => sum + (easeAlongCurve(curve, i / SAMPLES) - share) ** 2, 0);
+	// The nearest of a coarse spread of curves to begin from.
+	let curve: [number, number, number, number] = [0.2, 0.5, 0.8, 0.5];
+	let miss = missOf(curve);
+	const SPREAD = [0.02, 0.15, 0.3, 0.45, 0.55, 0.7, 0.85, 0.98];
+	for (const x1 of SPREAD) {
+		for (const y1 of SPREAD) {
+			for (const x2 of SPREAD) {
+				for (const y2 of SPREAD) {
+					const tried: [number, number, number, number] = [x1, y1, x2, y2];
+					const triedMiss = missOf(tried);
+					if (triedMiss < miss) {
+						curve = tried;
+						miss = triedMiss;
+					}
+				}
+			}
+		}
+	}
+	// Then each handle nudged in turn, by less and less, for as long as that brings it nearer.
+	for (let nudge = 0.1; nudge > 0.0005; nudge /= 2) {
+		let isNearer = true;
+		while (isNearer) {
+			isNearer = false;
+			for (let part = 0; part < 4; part++) {
+				for (const by of [nudge, -nudge]) {
+					const tried: [number, number, number, number] = [...curve];
+					tried[part] = Math.min(Math.max(tried[part] + by, 0), 1);
+					const triedMiss = missOf(tried);
+					if (triedMiss < miss - 1e-12) {
+						curve = tried;
+						miss = triedMiss;
+						isNearer = true;
+					}
+				}
+			}
+		}
+	}
+	// The time since it was nearest the sun, as a share of a turn, when it's at `start`.
+	const since = -(start - stretch * Math.sin(start)) / TAU;
+	return {
+		easeCurve: curve.map((part) => Math.round(part * 1e4) / 1e4) as typeof curve,
+		startShare: since - Math.floor(since),
+	};
 };
 
 /**

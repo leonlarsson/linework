@@ -123,11 +123,12 @@ describe("starters", () => {
 			expect(repairDoc(JSON.parse(JSON.stringify(doc)))).toEqual(doc);
 			const list = buildDisplayList(doc, 0.4);
 			// Everything is drawn, except what's hidden (a path that's only there to be ridden) and
-			// what its keyframes have faded out at that moment.
+			// what its keyframes have faded out at that moment; and so is each rider's trail.
 			const shown = doc.shapes.filter(
 				(shape) => !shape.isHidden && poseShape(doc, { ...shape }, 0.4).opacity > 0,
 			);
-			expect(list.groups.length).toBe(shown.length);
+			const trails = [...doc.shapes, ...doc.groups].filter((rider) => rider.follow?.trail.enabled);
+			expect(list.groups.length).toBe(shown.length + trails.length);
 			const svg = displayListToSvg(list);
 			expect(svg.startsWith("<svg")).toBe(true);
 			expect(svg).not.toContain("NaN");

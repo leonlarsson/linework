@@ -183,6 +183,7 @@ export type TDialog =
 	| "scatter"
 	| "repeat"
 	| "ease"
+	| "lapEase"
 	| "preferences"
 	| null;
 

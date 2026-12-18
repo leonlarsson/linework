@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { cornerRadiusOf } from "#/doc/corners";
+import { EASES } from "#/doc/easing";
 import { wholeGroupOf } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
 import { groupValueAt, poseShape, type TGroupProperty } from "#/doc/pose";
-import type { TBlend, TDoc, TFollow, TGroup, TShape, TText } from "#/doc/schema";
+import type { TBlend, TDoc, TEase, TFollow, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { keyStateOf } from "#/editor/animate";
 import {
@@ -40,6 +41,7 @@ import {
 import {
 	canBeFollowed,
 	changeFollow,
+	changeTrail,
 	followLine,
 	followOfRiders,
 	linesToRide,
@@ -393,8 +395,109 @@ const PACES: { value: TFollow["pace"]; label: string }[] = [
 	{ value: "byPoints", label: "By points" },
 ];
 
+/** How a lap can be paced: every ease but the one that stands still and jumps. */
+const LAP_EASES: { value: TEase; label: string }[] = [
+	...EASES.filter((one) => one.value !== "hold"),
+	{ value: "custom", label: "Custom" },
+];
+
+/** What a rider draws behind itself on its line. */
+const TrailSection = ({ follow }: { follow: TFollow }) => {
+	const palette = useEditor((s) => s.doc.palette);
+	const { trail } = follow;
+	const change = changeTrail;
+	return (
+		<Section title="Trail" id="trail">
+			<SwitchField
+				label="Leave a trail"
+				hint="Draws the stretch of the path just behind it, as a comet's tail or a streak of light."
+				checked={trail.enabled}
+				onChange={(enabled) => change({ enabled })}
+			/>
+
+			<NumberField
+				label="Length"
+				hint="How much of the path behind it is drawn."
+				value={trail.length}
+				min={1}
+				max={8000}
+				step={1}
+				suffix="px"
+				disabled={!trail.enabled}
+				onChange={(length) => change({ length }, "trail-length")}
+			/>
+
+			<NumberField
+				label="Width"
+				hint="How wide the trail is where it meets what leaves it."
+				value={trail.width}
+				min={0.5}
+				max={400}
+				step={0.5}
+				suffix="px"
+				disabled={!trail.enabled}
+				onChange={(width) => change({ width }, "trail-width")}
+			/>
+
+			<ColorField
+				label="Color"
+				value={trail.color}
+				swatches={palette}
+				disabled={!trail.enabled}
+				onChange={(color) => change({ color }, "trail-color")}
+			/>
+
+			<SwitchField
+				label="Taper"
+				hint="Narrows to a point at its far end."
+				checked={trail.tapers}
+				disabled={!trail.enabled}
+				onChange={(tapers) => change({ tapers })}
+			/>
+
+			<SwitchField
+				label="Fade"
+				hint="Fades out towards its far end."
+				checked={trail.fades}
+				disabled={!trail.enabled}
+				onChange={(fades) => change({ fades })}
+			/>
+
+			<SwitchField
+				label="Stretch with speed"
+				hint="Longer while it moves fast and shorter while it moves slowly."
+				checked={trail.stretchesWithSpeed}
+				disabled={!trail.enabled}
+				onChange={(stretchesWithSpeed) => change({ stretchesWithSpeed })}
+			/>
+
+			<NumberField
+				label="Glow"
+				hint="How far the trail glows around itself. 0 is no glow."
+				value={trail.glowRadius}
+				min={0}
+				max={200}
+				step={1}
+				suffix="px"
+				disabled={!trail.enabled}
+				onChange={(glowRadius) => change({ glowRadius }, "trail-glow")}
+			/>
+
+			<SelectField
+				label="Blend"
+				hint="How the trail mixes with what's under it."
+				value={trail.blend}
+				options={BLENDS}
+				disabled={!trail.enabled}
+				onChange={(blend) => change({ blend })}
+			/>
+		</Section>
+	);
+};
+
 /** Riding a line: which one, how many times a loop, from where, and which way it faces. */
 const FollowSection = () => {
+	const setDialog = useEditor((s) => s.setDialog);
 	const doc = useEditor((s) => s.doc);
 	const selection = useEditor((s) => s.selection);
 	const riders = ridersOf({ doc, selection });
@@ -464,6 +567,24 @@ const FollowSection = () => {
 				onChange={(pace) => changeFollow({ pace })}
 			/>
 
+			<SelectField
+				label="Ease"
+				hint="How each trip along the line is paced: slow at its ends, fast in the middle, or by a curve of your own."
+				value={follow.ease}
+				options={LAP_EASES}
+				action={
+					<IconButton icon="spline" label="Edit ease curve" onClick={() => setDialog("lapEase")} />
+				}
+				onChange={(ease) => {
+					if (ease === "custom") {
+						setDialog("lapEase");
+					} else {
+						// A named ease has no curve of its own.
+						changeFollow({ ease, easeCurve: null });
+					}
+				}}
+			/>
+
 			<VectorField
 				label="Offset"
 				hint="How far from the line it rides, across and down."
@@ -508,6 +629,14 @@ const FollowSection = () => {
 			</FieldRow>
 		</Section>
 	);
+};
+
+/** The trail of whatever selected rides a line; nothing when nothing does. */
+const TrailSectionOfSelection = () => {
+	const doc = useEditor((s) => s.doc);
+	const selection = useEditor((s) => s.selection);
+	const follow = followOfRiders(ridersOf({ doc, selection }));
+	return follow ? <TrailSection follow={follow} /> : null;
 };
 
 /** One name for all the selected shapes, each given its number. */
@@ -1552,6 +1681,8 @@ export const Inspector = () => {
 				<TransformSection {...props} />
 
 				{!editing && <FollowSection />}
+
+				{!editing && <TrailSectionOfSelection />}
 
 				<LinkSection shapes={shapes} />
 

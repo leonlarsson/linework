@@ -126,7 +126,7 @@ export const Viewport = ({ onContextMenu }: IViewportProps) => {
 				? {
 						...built,
 						groups: built.groups.map((group) =>
-							within.has(group.shapeId)
+							within.has(group.drawnWithId ?? group.shapeId)
 								? group
 								: { ...group, opacity: group.opacity * FAINT, blend: "normal" as const },
 						),

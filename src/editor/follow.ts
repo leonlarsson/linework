@@ -1,5 +1,5 @@
 import { lineOfShape, sceneOf } from "#/doc/displayList";
-import { shareAlong, shareOfDistance } from "#/doc/follow";
+import { shareOfDistance, startFor } from "#/doc/follow";
 import { wholeGroupOf } from "#/doc/groups";
 import { poseShape } from "#/doc/pose";
 import { FollowSchema, type TDoc, type TFollow, type TShape } from "#/doc/schema";
@@ -74,6 +74,13 @@ export const followLine = (lineId: string) => {
 /** Changes how what's selected rides its line. */
 export const changeFollow = (changes: Partial<Omit<TFollow, "lineId">>, coalesce?: string) =>
 	writeFollow((follow) => (follow ? { ...follow, ...changes } : follow), coalesce);
+
+/** Changes the trail of what's selected: each rider keeps the rest of its own. */
+export const changeTrail = (changes: Partial<TFollow["trail"]>, coalesce?: string) =>
+	writeFollow(
+		(follow) => (follow ? { ...follow, trail: { ...follow.trail, ...changes } } : follow),
+		coalesce,
+	);
 
 /** The lines what's selected could ride: every shape with a line, but not one of its own. */
 export const linesToRide = (state: Pick<ReturnType<typeof editor>, "doc" | "selection">) => {
@@ -182,19 +189,14 @@ const startNearest = (follow: TFollow, at: TVec): number | null => {
 		}
 	}
 	const wanted = shareOfDistance(path, best.along, follow.pace);
-	const { time, doc } = state;
-	const now = shareAlong(follow, time, doc.animation.duration);
-	// Starting that much further on puts it there; back and forth it may be that much further back.
-	const options = [follow.startShare + wanted - now, follow.startShare - (wanted - now)].map(
-		(start) => (follow.goesBackAndForth ? Math.min(Math.max(start, 0), 1) : ((start % 1) + 1) % 1),
+	// Back and forth it turns round at the ends: the two aren't one place even on a closed line.
+	return startFor(
+		follow,
+		wanted,
+		state.time,
+		state.doc.animation.duration,
+		!follow.goesBackAndForth,
 	);
-	const missBy = (startShare: number) => {
-		const gap = Math.abs(
-			shareAlong({ ...follow, startShare }, time, doc.animation.duration) - wanted,
-		);
-		return follow.goesBackAndForth ? gap : Math.min(gap, 1 - gap);
-	};
-	return missBy(options[0]) <= missBy(options[1]) ? options[0] : options[1];
 };
 
 /**
