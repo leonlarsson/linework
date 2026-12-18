@@ -20,7 +20,8 @@
 	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	/* The title starts 28px in, as a switch's does, whichever the header has. */
+	gap: 10px;
 	align-self: stretch;
 	padding-left: 10px;
 	color: var(--text);
@@ -98,10 +99,17 @@
 	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	/* The box on the gutter, the title 28px in, as an arrow's section has it. */
+	gap: 4px;
 	align-self: stretch;
-	padding-left: 8px;
+	padding-left: 10px;
 	user-select: none;
+}
+
+/* Not available yet: greyed, as a field is, with the reason in its tooltip. */
+.toggle[data-disabled] {
+	cursor: default;
+	opacity: 0.45;
 }
 
 /* The fields used less often, behind one quiet row. */

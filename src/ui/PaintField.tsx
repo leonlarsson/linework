@@ -15,6 +15,7 @@ import {
 	SelectField,
 	SliderField,
 	SwitchField,
+	useFieldFilter,
 	VectorField,
 } from "./kit";
 
@@ -113,9 +114,11 @@ const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps) => {
 		]);
 		setPicked(stops.length);
 	};
+	// Searched, the strip shows only when the stops are what's looked for, as a field would.
+	const filter = useFieldFilter("Gradient stops");
 	return (
 		<>
-			<div className={styles.stops}>
+			<div className={styles.stops} hidden={filter.hidden}>
 				<div
 					className={styles.strip}
 					style={{

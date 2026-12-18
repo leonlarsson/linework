@@ -12,7 +12,7 @@ interface ISwitchFieldProps {
 	action?: ReactNode;
 }
 
-/** An on/off switch as a row: the label on the left like every field's, the switch at the right end. */
+/** An on/off switch as a row: the label on the left like every field's, the switch where controls start. */
 export const SwitchField = ({
 	label,
 	checked,

@@ -450,10 +450,12 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await expect(panel.getByText("Symmetry", { exact: true })).toBeHidden();
 	await openTab(page, "Style");
 	await expect(panel.getByRole("switch", { name: "Stroke" })).toHaveCount(0);
+	await openTab(page, "Shape");
 	await panel.getByRole("button", { name: "Select shapes inside" }).click();
 	expect(await read(page, (s) => [s.selection.shapeIds.length, s.enteredGroupId !== null])).toEqual(
 		[2, true],
 	);
+	await openTab(page, "Style");
 	await expect(panel.getByRole("switch", { name: "Stroke" })).toBeVisible();
 	await expect(panel.getByText(`In ${group.name}`)).toBeVisible();
 	await openTab(page, "Effects");

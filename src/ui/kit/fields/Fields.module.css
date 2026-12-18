@@ -71,15 +71,9 @@
 	min-height: var(--row-height);
 }
 
-/* A switch: the label takes the room, the control sits at the right end at its own size. */
-.field[data-hugs-control] .labelCell {
-	flex: 1;
-	width: auto;
-}
-
+/* A switch: at its own size where every other control starts, not stretched across. */
 .field[data-hugs-control] .control {
-	flex: none;
-	display: flex;
+	justify-items: start;
 }
 
 /* A 20px square at the far right, a little closer to the control than the label is. */
@@ -101,10 +95,9 @@
 
 /*
  * In a panel that says so (`data-reserves-action`), every row keeps the action's place, so
- * the controls end on one line down the whole panel. A switch stays at the edge, under the
- * ones in the section headers.
+ * the controls end on one line down the whole panel.
  */
-[data-reserves-action] .field:not([data-hugs-control]) .row:not(:has(> .action))::after {
+[data-reserves-action] .field .row:not(:has(> .action))::after {
 	content: "";
 	flex: none;
 	width: 20px;
@@ -146,13 +139,9 @@
 	padding-left: calc(var(--label-width) + var(--row-gap));
 }
 
-/* Under a switch it starts at the label, which is what runs the row's width there. */
-.field[data-hugs-control] > .hint {
-	padding-left: 0;
-}
-
 .fieldRow {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	gap: 6px;
 	min-width: 0;
@@ -241,6 +230,20 @@
 /* A degree sign sits against its number. */
 .suffix[data-tight] {
 	margin-left: -4px;
+}
+
+/*
+ * In a narrow panel (one that's a size container, `.body` in the inspector) the digits come
+ * first: a shorter label column, which ellipses and keeps its tooltip, and no units.
+ */
+@container (width < 280px) {
+	.field {
+		--label-width: 64px;
+	}
+
+	.suffix {
+		display: none;
+	}
 }
 
 /* ---------------------------------------------------------------- slider */

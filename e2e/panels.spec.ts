@@ -710,7 +710,7 @@ test("drawn shapes are told apart by number, and one name names several", async 
 	await page.keyboard.press("v");
 	await page.keyboard.press("Control+a");
 	// The panel's header names them, and a click on the name renames them.
-	await page.locator("aside").getByRole("button", { name: "3 shapes" }).click();
+	await page.locator("aside").getByRole("button", { name: "3 selected" }).click();
 	const name = page.getByRole("textbox", { name: "Name" });
 	await expect(name).toHaveValue("Rectangle");
 	await name.fill("Band");
@@ -786,7 +786,7 @@ test("the properties panel is four tabs, and remembers the one that's open", asy
 	await expect(tab("Motion")).toBeDisabled();
 	await expect(tab("Effects")).toBeDisabled();
 	await openTab(page, "Style");
-	await expect(panel.getByText("Style for new shapes")).toBeVisible();
+	await expect(panel.getByText("New shapes", { exact: true })).toBeVisible();
 
 	// A shape: the tab stays the one that was open, and a reload keeps it.
 	await pick(1);
@@ -826,7 +826,7 @@ test("the properties panel is four tabs, and remembers the one that's open", asy
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("p");
 	await expect(tab("Style")).toHaveAttribute("aria-selected", "true");
-	await expect(panel.getByText("Style for new shapes")).toBeVisible();
+	await expect(panel.getByText("New shapes", { exact: true })).toBeVisible();
 	await page.keyboard.press("v");
 
 	// Too narrow for the words, the tabs are icons with their names in tooltips; nothing scrolls sideways.

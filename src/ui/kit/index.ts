@@ -46,7 +46,7 @@ export {
 	SubMenu,
 } from "./Menu";
 export { MenuBar, MenuBarMenu } from "./MenuBar";
-export { PanelFilter } from "./PanelFilter";
+export { PanelFilter, useFieldFilter, usePanelFilter } from "./PanelFilter";
 export { Popover } from "./Popover";
 export { ResizeHandle } from "./ResizeHandle";
 export { More, Section } from "./Section";

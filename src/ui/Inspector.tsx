@@ -117,6 +117,13 @@ import {
 
 import styles from "./Inspector.module.css";
 
+/** A row of buttons, starting where the controls do so they line up with the fields above. */
+const Actions = ({ children }: { children: ReactNode }) => (
+	<Field label="">
+		<FieldRow>{children}</FieldRow>
+	</Field>
+);
+
 const BLENDS: { value: TBlend; label: string }[] = [
 	{ value: "normal", label: "Normal" },
 	{ value: "add", label: "Add" },
@@ -136,6 +143,79 @@ const SIZES: { label: string; width: number; height: number }[] = [
 ];
 
 // ---------------------------------------------------------------- the document
+
+/**
+ * The document's colours, offered by every color field. A click picks one to change or remove
+ * below; the add button puts a new one at the end, picked.
+ */
+const PaletteSection = ({ palette }: { palette: string[] }) => {
+	const commit = useEditor((s) => s.commit);
+	const [pickedIndex, setPickedIndex] = useState<number | null>(null);
+	const picked = pickedIndex !== null && pickedIndex < palette.length ? pickedIndex : null;
+	return (
+		<Section title="Palette" icon="palette" id="doc-palette">
+			<div className={styles.palette}>
+				{palette.map((color, index) => (
+					<ColorSwatch
+						// biome-ignore lint/suspicious/noArrayIndexKey: a palette may hold the same colour twice
+						key={index}
+						color={color}
+						label={color}
+						isSelected={index === picked}
+						onClick={() => setPickedIndex(index === picked ? null : index)}
+					/>
+				))}
+
+				<IconButton
+					size="sm"
+					icon="plus"
+					label="Add color"
+					onClick={() => {
+						commit((draft) => {
+							draft.palette.push(picked === null ? "#ffffff" : palette[picked]);
+						});
+						setPickedIndex(palette.length);
+					}}
+				/>
+			</div>
+
+			<ColorField
+				label="Color"
+				hint="The picked color of the palette."
+				disabled={picked === null}
+				value={picked === null ? "#ffffff" : palette[picked]}
+				onChange={(color) => {
+					if (picked === null) {
+						return;
+					}
+					commit(
+						(draft) => {
+							draft.palette[picked] = color;
+						},
+						{ coalesce: `palette-${picked}` },
+					);
+				}}
+				action={
+					<IconButton
+						size="sm"
+						icon="trash"
+						label="Remove color"
+						disabled={picked === null}
+						onClick={() => {
+							if (picked === null) {
+								return;
+							}
+							commit((draft) => {
+								draft.palette.splice(picked, 1);
+							});
+							setPickedIndex(null);
+						}}
+					/>
+				}
+			/>
+		</Section>
+	);
+};
 
 const DocumentSections = ({ doc }: { doc: TDoc }) => {
 	const commit = useEditor((s) => s.commit);
@@ -235,10 +315,11 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 					}
 				/>
 
-				{background.pattern !== "none" && !background.isTransparent && (
+				{
 					<>
 						<ColorField
 							label="Pattern color"
+							disabled={background.pattern === "none" || background.isTransparent}
 							value={background.patternColor}
 							swatches={doc.palette}
 							onChange={(color) =>
@@ -253,6 +334,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 
 						<SliderField
 							label="Cell size"
+							disabled={background.pattern === "none" || background.isTransparent}
 							value={background.patternSize}
 							min={4}
 							max={128}
@@ -269,6 +351,7 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 
 						<SliderField
 							label={background.pattern === "dots" ? "Dot radius" : "Line width"}
+							disabled={background.pattern === "none" || background.isTransparent}
 							value={background.patternLineWidth}
 							min={0.25}
 							max={8}
@@ -283,44 +366,10 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 							}
 						/>
 					</>
-				)}
+				}
 			</Section>
 
-			<Section title="Palette" icon="palette" id="doc-palette">
-				<div className={styles.palette}>
-					{doc.palette.map((color, index) => (
-						<ColorSwatch
-							// biome-ignore lint/suspicious/noArrayIndexKey: a palette may hold the same colour twice
-							key={index}
-							color={color}
-							label={`Remove ${color}`}
-							onClick={() =>
-								commit((draft) => {
-									draft.palette.splice(index, 1);
-								})
-							}
-						/>
-					))}
-				</div>
-
-				<ColorField
-					label="Add color"
-					value="#2ff0b4"
-					onChange={(color) =>
-						commit(
-							(draft) => {
-								// While the picker is dragged, the colour being added keeps changing.
-								if (useEditor.getState().coalesceKey === "palette-add") {
-									draft.palette[draft.palette.length - 1] = color;
-								} else {
-									draft.palette.push(color);
-								}
-							},
-							{ coalesce: "palette-add" },
-						)
-					}
-				/>
-			</Section>
+			<PaletteSection palette={doc.palette} />
 		</>
 	);
 };
@@ -373,7 +422,7 @@ const LinkSection = ({ shapes }: { shapes: TShape[] }) => {
 				<span data-linked-count="">{linkedCount}</span>
 			</Field>
 
-			<FieldRow>
+			<Actions>
 				<Button size="sm" onClick={selectLinked}>
 					Select all
 				</Button>
@@ -383,7 +432,7 @@ const LinkSection = ({ shapes }: { shapes: TShape[] }) => {
 						Unlink
 					</Button>
 				</Tooltip>
-			</FieldRow>
+			</Actions>
 		</Section>
 	);
 };
@@ -507,20 +556,21 @@ const FollowSection = () => {
 			options={lines}
 			onChange={(lineId) => void followLine(lineId)}
 			onHighlight={(lineId) => setOverlay({ pointedIds: lineId ? [lineId] : [] })}
+			action={
+				<IconButton
+					size="sm"
+					icon="target"
+					label="Pick on canvas"
+					about="Then click a line: this rides along it once per loop, and keeps to it as it's reshaped."
+					onClick={pick}
+				/>
+			}
 		/>
 	);
 	if (!follow) {
 		return (
 			<Section title="Motion path" id="follow">
 				{path}
-
-				<FieldRow>
-					<Tooltip label="Then click a line: this rides along it once per loop, and keeps to the line when you reshape it.">
-						<Button size="sm" onClick={pick}>
-							Move along a path
-						</Button>
-					</Tooltip>
-				</FieldRow>
 			</Section>
 		);
 	}
@@ -550,7 +600,7 @@ const FollowSection = () => {
 			/>
 
 			<SegmentedField
-				label="Speed"
+				label="Pace"
 				hint="Even keeps one speed all along the line. By points takes the same time between each pair of the line's points, so points set closer together slow it down."
 				value={follow.pace}
 				options={PACES}
@@ -582,19 +632,13 @@ const FollowSection = () => {
 				onChange={(turnsWithLine) => changeFollow({ turnsWithLine })}
 			/>
 
-			<FieldRow>
-				<Tooltip label="Then click a line on the canvas.">
-					<Button size="sm" onClick={pick}>
-						Pick on canvas
-					</Button>
-				</Tooltip>
-
+			<Actions>
 				<Tooltip label="Takes it off the line, where it is now. Ctrl while dragging it does the same.">
 					<Button size="sm" onClick={() => releaseFollow()}>
 						Release
 					</Button>
 				</Tooltip>
-			</FieldRow>
+			</Actions>
 
 			<More id="follow-more">
 				<VectorField
@@ -629,7 +673,18 @@ const TrailSectionOfSelection = () => {
 	const selection = useEditor((s) => s.selection);
 	const enteredGroupId = useEditor((s) => s.enteredGroupId);
 	const follow = followOfRiders(ridersOf({ doc, selection, enteredGroupId }));
-	return follow ? <TrailSection follow={follow} /> : null;
+	// Without a path there's nothing to leave a trail along: shown, greyed, saying why.
+	return follow ? (
+		<TrailSection follow={follow} />
+	) : (
+		<Section
+			title="Trail"
+			id="trail"
+			toggle={{ checked: false, onChange: () => {}, disabledReason: "Set a motion path first." }}
+		>
+			{null}
+		</Section>
+	);
 };
 
 /** A button that names a shape and selects it, outlining it on the canvas while pointed at. */
@@ -656,13 +711,13 @@ const ShapeLink = ({ shape }: { shape: TShape }) => (
 /** What a text and a line selected together can become. */
 const TextAndLineSection = () => (
 	<Section title="Text on a path" id="text-and-line">
-		<FieldRow>
+		<Actions>
 			<Tooltip label="Sets the text along the line. It follows the line from then on.">
 				<Button size="sm" onClick={putTextOnPath}>
 					Put text on path
 				</Button>
 			</Tooltip>
-		</FieldRow>
+		</Actions>
 	</Section>
 );
 
@@ -801,7 +856,7 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 				</>
 			)}
 
-			<FieldRow>
+			<Actions>
 				{text.onPath ? (
 					<Button size="sm" onClick={releaseTextFromPath}>
 						Release from path
@@ -819,7 +874,7 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 						Convert to shapes
 					</Button>
 				</Tooltip>
-			</FieldRow>
+			</Actions>
 		</Section>
 	);
 };
@@ -1230,7 +1285,7 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				}}
 			/>
 
-			<FieldRow>
+			<Actions>
 				<Button
 					size="sm"
 					icon="wand"
@@ -1255,7 +1310,7 @@ const FacetsSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				>
 					Clear
 				</Button>
-			</FieldRow>
+			</Actions>
 		</Section>
 	);
 };
@@ -1506,7 +1561,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						onChange={(paint) => fillSelectedSurfaces(paint, "surface-fill")}
 					/>
 
-					<FieldRow>
+					<Actions>
 						<Button size="sm" icon="triangle" onClick={fanSelection}>
 							Triangulate
 						</Button>
@@ -1514,7 +1569,7 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 						<Button size="sm" icon="wand" onClick={() => shadeSelectionAsFacets()}>
 							Shade facets
 						</Button>
-					</FieldRow>
+					</Actions>
 				</>
 			)}
 
@@ -1574,7 +1629,7 @@ interface IPanelHeaderProps {
 	name: string;
 	/** Renames what's shown; without it the name is only said. */
 	onRename?: (name: string) => void;
-	/** What the rename box starts with, when that isn't the name as shown ("3 shapes"). */
+	/** What the rename box starts with, when that isn't the name as shown ("3 selected"). */
 	renameFrom?: string;
 	query: string;
 	onQuery: (query: string) => void;
@@ -1710,7 +1765,7 @@ export const Inspector = () => {
 		content.shape = <DocumentSections doc={doc} />;
 		content.style = (
 			<>
-				<Subheader kind="Brush" title="Style for new shapes" />
+				<Subheader kind="Brush" title="New shapes" />
 
 				<StrokeSection target={brushTarget} />
 
@@ -1743,10 +1798,16 @@ export const Inspector = () => {
 							: whole
 								? `In ${whole.name}`
 								: shapes.every((shape) => shape.text)
-									? "Text"
-									: "Shape"
+									? shapes.length === 1
+										? "Text"
+										: "Texts"
+									: shapes.length === 1
+										? "Shape"
+										: "Shapes"
 				}
-				name={group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
+				name={
+					group || shapes.length === 1 ? (group?.name ?? first.name) : `${shapes.length} selected`
+				}
 				renameFrom={
 					!group && shapes.length > 1 ? (bases.size === 1 ? [...bases][0] : "") : undefined
 				}
@@ -1805,11 +1866,7 @@ export const Inspector = () => {
 		content.style = (
 			<>
 				{group ? (
-					<>
-						<GroupLookSection group={group} />
-
-						{contents}
-					</>
+					<GroupLookSection group={group} />
 				) : (
 					<>
 						<StrokeSection target={target} />

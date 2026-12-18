@@ -146,7 +146,7 @@ test("the brush paints with a shape", async ({ page }) => {
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [] }));
 	await openTab(page, "Style");
 	const panel = page.locator("aside");
-	await expect(panel.getByText("Style for new shapes")).toBeVisible();
+	await expect(panel.getByText("New shapes", { exact: true })).toBeVisible();
 	await panel.getByRole("switch", { name: "Stamps" }).click();
 	await panel.getByRole("combobox", { name: "Shape" }).click();
 	await page.getByRole("option", { name: "Star" }).click();

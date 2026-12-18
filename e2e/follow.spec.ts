@@ -29,14 +29,14 @@ test("a shape is set to move along a line by clicking the line", async ({ page }
 
 	// Escape calls the pick off.
 	await openTab(page, "Motion");
-	await page.getByRole("button", { name: "Move along a path" }).click();
+	await page.getByRole("button", { name: "Pick on canvas" }).click();
 	await expect(page.getByText("Click the line to move along")).toBeVisible();
 	await page.keyboard.press("Escape");
 	expect(await read(page, (s) => s.doc.shapes[1].follow)).toBeNull();
 
 	// A click on the orbit's line sets it, as one undo step, and keeps the moon selected.
 	const steps = await read(page, (s) => s.past.length);
-	await page.getByRole("button", { name: "Move along a path" }).click();
+	await page.getByRole("button", { name: "Pick on canvas" }).click();
 	const on = await onCanvas(page, [256, 156]);
 	await page.mouse.move(on.x, on.y - 2);
 	await page.mouse.move(on.x, on.y);
@@ -101,7 +101,7 @@ test("a group rides a line as one", async ({ page }) => {
 	);
 	await page.keyboard.press("Control+g");
 	await openTab(page, "Motion");
-	await page.getByRole("button", { name: "Move along a path" }).click();
+	await page.getByRole("button", { name: "Pick on canvas" }).click();
 	const on = await onCanvas(page, [300, 400]);
 	await page.mouse.move(on.x, on.y - 2);
 	await page.mouse.move(on.x, on.y);
@@ -247,7 +247,7 @@ test("a rider leaves a trail, and its laps are eased", async ({ page }) => {
 	await drag(page, [20, 20], [50, 50]);
 	await page.keyboard.press("v");
 	await openTab(page, "Motion");
-	await page.getByRole("button", { name: "Move along a path" }).click();
+	await page.getByRole("button", { name: "Pick on canvas" }).click();
 	const on = await onCanvas(page, [256, 156]);
 	await page.mouse.move(on.x, on.y - 2);
 	await page.mouse.click(on.x, on.y);

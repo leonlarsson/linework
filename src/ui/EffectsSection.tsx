@@ -13,6 +13,7 @@ import {
 	Section,
 	SliderField,
 	Switch,
+	usePanelFilter,
 } from "./kit";
 
 import styles from "./EffectsSection.module.css";
@@ -40,6 +41,7 @@ export const EffectsSection = ({
 	isUndashed = false,
 	isForGroup = false,
 }: IEffectsSectionProps) => {
+	const query = usePanelFilter();
 	const change = (effectId: string, recipe: (effect: TEffect) => void, control: string) =>
 		onChange((list) => {
 			const index = effects.findIndex((effect) => effect.id === effectId);
@@ -53,7 +55,6 @@ export const EffectsSection = ({
 			title={title}
 			icon="repeat"
 			id={id}
-			isHeaderOnly={effects.length === 0}
 			action={
 				<Menu>
 					<MenuTrigger iconOnly size="sm" chevron={false} label="Add effect" tooltip="Add effect">
@@ -77,6 +78,9 @@ export const EffectsSection = ({
 				</Menu>
 			}
 		>
+			{/* Empty, it says how to begin; searched, it keeps out of the way. */}
+			{effects.length === 0 && query === "" && <Hint>None yet. Add one with + above.</Hint>}
+
 			{effects.map((effect, index) => {
 				const info = effectInfo(effect.kind);
 				return (

@@ -502,13 +502,13 @@ const AnimateChapter = () => (
 
 			<p>
 				<b>Move along a path.</b> Draw the line to travel (a curve, a circle, anything), select what
-				should travel, and choose <b>Move along a path</b> in the inspector's <b>Motion</b> tab,
-				then click the line. It rides the line once per loop: <b>Laps</b> makes it go round more
-				often,
+				should travel, and in the inspector's <b>Motion</b> tab choose the line by name in{" "}
+				<b>Path</b>, or click <b>Pick on canvas</b> beside it and then the line. It rides the line
+				once per loop: <b>Laps</b> makes it go round more often,
 				<b>Start</b> sets where it begins, <b>Turn with path</b> faces it where it's going,{" "}
 				<b>Back and forth</b> sends it to the end and home again. A shape rides by its origin, a
 				group as one by its middle. No keyframes are made: reshape, move or animate the line and
-				what rides it goes along. Hide the line to show only the motion. <b>Speed</b> is <b>Even</b>{" "}
+				what rides it goes along. Hide the line to show only the motion. <b>Pace</b> is <b>Even</b>{" "}
 				all along the line, or <b>By points</b>: the same time between each pair of the line's
 				points, so points set closer together slow it down. <b>Ease</b> paces each trip along the
 				line: slow at its ends, or by a curve of your own. <b>Leave a trail</b>, in the <b>Trail</b>{" "}

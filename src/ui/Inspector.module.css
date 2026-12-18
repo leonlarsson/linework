@@ -58,7 +58,9 @@
 	background: var(--surface);
 }
 
+/* A size container, so fields can make room for their digits when the panel is narrow. */
 .body {
+	container-type: inline-size;
 	flex: 1;
 	min-height: 0;
 	overflow-x: hidden;

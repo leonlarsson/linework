@@ -6,6 +6,7 @@ import { APP_NAME } from "#/lib/app";
 import { Switch } from "./fields/Switch";
 import { Icon, type TIconName } from "./Icon";
 import { matchesFilter, PanelFilter, usePanelFilter } from "./PanelFilter";
+import { Tooltip } from "./Tooltip";
 
 import styles from "./Section.module.css";
 
@@ -58,7 +59,11 @@ interface ISectionProps {
 	 * the header where another section has its arrow. On, the section is open; off, it's the
 	 * header alone, and a click anywhere on it switches it on.
 	 */
-	toggle?: { checked: boolean; onChange: (checked: boolean) => void };
+	/**
+	 * The feature's own switch. With `disabledReason` it can't be switched on yet: the switch
+	 * is greyed and the reason is its tooltip.
+	 */
+	toggle?: { checked: boolean; onChange: (checked: boolean) => void; disabledReason?: string };
 }
 
 /**
@@ -116,7 +121,15 @@ export const Section = ({
 			}}
 		>
 			<header className={styles.header}>
-				{toggle ? (
+				{toggle?.disabledReason ? (
+					<Tooltip label={toggle.disabledReason}>
+						<span className={styles.toggle} data-disabled="">
+							<Switch id={switchId} label={title} checked={false} onChange={() => {}} disabled />
+
+							<h3 className={styles.title}>{title}</h3>
+						</span>
+					</Tooltip>
+				) : toggle ? (
 					<label className={styles.toggle} htmlFor={switchId}>
 						<Switch
 							id={switchId}
