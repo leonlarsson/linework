@@ -56,6 +56,8 @@ type TDrag =
 			isAlt: boolean;
 			/** The press itself changed the selection, so letting go doesn't go deeper yet. */
 			hasPicked: boolean;
+			/** The press was on nothing, inside the selection's box: let go without moving, it deselects. */
+			deselectsOnClick?: boolean;
 	  }
 	| {
 			kind: "resize";
@@ -193,6 +195,13 @@ const handleAt = (pointer: IPointer): TGizmoHandle | "turn" | null => {
 	return gizmo.handles.find((handle) => distance(handle.at, pointer.doc) <= reach)?.id ?? null;
 };
 
+/** Whether the pointer is inside the box around what's selected. */
+const isInSelectionBox = (pointer: IPointer) => {
+	const box = gizmoOf(editor())?.bounds;
+	const [x, y] = pointer.doc;
+	return box !== undefined && x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+};
+
 const onDown = (pointer: IPointer) => {
 	const state = editor();
 	const gizmo = gizmoOf(state);
@@ -264,6 +273,22 @@ const onDown = (pointer: IPointer) => {
 	}
 	const inside = enteredGroupOf(state);
 	const [hit] = pickableAt(pointer.doc);
+	if (!hit && !pointer.shift && pointer.clickCount < 2 && isInSelectionBox(pointer)) {
+		// Nothing under the press, but it's inside the box around what's selected: that moves
+		// it, so a shape with nothing filled can be dragged by its middle. A click alone deselects.
+		drag = {
+			kind: "move",
+			from: pointer.doc,
+			starts: startsOf(state.selection.shapeIds),
+			hasMoved: false,
+			toOwn: null,
+			key,
+			isAlt: pointer.alt,
+			hasPicked: false,
+			deselectsOnClick: true,
+		};
+		return;
+	}
 	if (!hit) {
 		if (pointer.clickCount >= 2 && inside !== null) {
 			// Double click outside the group being worked in: one step back out.
@@ -367,6 +392,7 @@ const hover = (pointer: IPointer) => {
 				? HANDLE_CURSORS[handle]
 				: null;
 	const hit = handle || textBox ? null : (pickableAt(pointer.doc)[0] ?? null);
+	const movesSelection = !handle && !textBox && !hit && isInSelectionBox(pointer);
 	// Over the bar beside a text, the status bar says what it does.
 	const state = editor();
 	if (textBox && state.status !== TEXT_BOX_HINT) {
@@ -377,8 +403,9 @@ const hover = (pointer: IPointer) => {
 	const overlay = toolOverlay();
 	const hoverId = hit ? hit.base.id : null;
 	const before = overlay.hover && "shapeId" in overlay.hover ? overlay.hover.shapeId : null;
-	if (overlay.cursor !== cursor || before !== hoverId) {
-		setOverlay({ cursor, hover: hoverId ? { shapeId: hoverId } : null });
+	const shown = cursor ?? (movesSelection ? "move" : null);
+	if (overlay.cursor !== shown || before !== hoverId) {
+		setOverlay({ cursor: shown, hover: hoverId ? { shapeId: hoverId } : null });
 	}
 };
 
@@ -532,7 +559,16 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 };
 
 const onUp = () => {
-	if (drag?.kind === "move" && drag.isAlt && !drag.hasMoved && !drag.hasPicked) {
+	if (drag?.kind === "move" && drag.deselectsOnClick && !drag.hasMoved) {
+		editor().select(NO_SELECTION);
+	}
+	if (
+		drag?.kind === "move" &&
+		drag.isAlt &&
+		!drag.deselectsOnClick &&
+		!drag.hasMoved &&
+		!drag.hasPicked
+	) {
 		// Alt + click where something is selected: the next shape below it.
 		selectUnderPointer(1);
 		drag = null;

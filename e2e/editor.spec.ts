@@ -1113,3 +1113,46 @@ test("zoom to selection brings a layer picked in the list to the middle", async 
 	await page.keyboard.press("Shift+2");
 	expect((await read(page, (s) => s.view.zoom)).toFixed(3)).toBe(after.zoom.toFixed(3));
 });
+
+test("a selected shape with nothing filled moves when dragged from inside its box", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	// A small circle, stroke only.
+	await page
+		.getByRole("button", { name: /Ellipse/ })
+		.first()
+		.click();
+	const a = await onCanvas(page, [236, 236]);
+	const b = await onCanvas(page, [276, 276]);
+	await page.mouse.move(a.x, a.y);
+	await page.mouse.down();
+	await page.mouse.move(b.x, b.y, { steps: 4 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	const placeOf = () =>
+		read(page, (s) => [s.doc.shapes[0].transform.x, s.doc.shapes[0].transform.y]);
+	const scaleOf = () => read(page, (s) => s.doc.shapes[0].transform.scaleX);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(1);
+	// From its empty middle.
+	const middle = await onCanvas(page, [256, 256]);
+	const there = await onCanvas(page, [356, 306]);
+	await page.mouse.move(middle.x, middle.y);
+	await page.mouse.down();
+	await page.mouse.move(there.x, there.y, { steps: 5 });
+	await page.mouse.up();
+	expect(await placeOf()).toEqual([100, 50]);
+	// From the middle of its right side, where a handle would be on a larger shape.
+	const side = await onCanvas(page, [376, 306]);
+	const back = await onCanvas(page, [276, 256]);
+	await page.mouse.move(side.x, side.y);
+	await page.mouse.down();
+	await page.mouse.move(back.x, back.y, { steps: 5 });
+	await page.mouse.up();
+	expect(await placeOf()).toEqual([0, 0]);
+	expect(await scaleOf()).toBe(1);
+	// A click in the empty middle, without moving, still deselects; outside the box a drag boxes.
+	await page.mouse.click(middle.x, middle.y);
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(0);
+});
