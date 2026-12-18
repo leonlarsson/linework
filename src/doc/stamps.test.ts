@@ -68,6 +68,15 @@ describe("stamps", () => {
 		expect(stampSpots(open, [line], 4, 4)).toEqual(stampSpots(open, [line], 0, 4));
 	});
 
+	it("leaves out the stamps past the line's trim, keeping the rest where they are", () => {
+		const spaced = settings({ spacing: 40 });
+		expect(xs(stampSpots(spaced, [line], 0, 4, { start: 0, end: 0.4 }))).toEqual([10]);
+		expect(xs(stampSpots(spaced, [line], 0, 4, { start: 0.6, end: 1 }))).toEqual([90]);
+		// Across two lines, one after the other: half is the whole of the first.
+		const both = stampSpots(spaced, [line, line], 0, 4, { start: 0, end: 0.5 });
+		expect(both.length).toBe(3);
+	});
+
 	it("sits to the right of the line's direction, turned with it, sized and varied the same each time", () => {
 		const spot = { spot: [10, 0] as TVec, angle: 0, slot: 3 };
 		const matrix = stampMatrix(settings({ offset: 5, size: 2 }), spot);

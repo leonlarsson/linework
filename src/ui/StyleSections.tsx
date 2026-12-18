@@ -52,6 +52,45 @@ const keyButton = (target: ILookTarget, property: string | string[], name: strin
 		<KeyButton shapeIds={target.shapeIds} property={property} name={name} />
 	) : undefined;
 
+interface ITrimFieldProps extends ILookSectionProps {
+	hint: string;
+	disabled: boolean;
+}
+
+/**
+ * The part of the line that's drawn, as shares of its length: one setting of the line, shown
+ * with its stroke and with its stamps, which it trims alike.
+ */
+export const TrimField = ({ target, hint, disabled }: ITrimFieldProps) => {
+	const { stroke } = target.look;
+	return (
+		<VectorField
+			label="Trim"
+			labels={["S", "E"]}
+			hint={hint}
+			disabled={disabled}
+			value={[Math.round(stroke.trimStart * 100), Math.round(stroke.trimEnd * 100)]}
+			min={0}
+			max={100}
+			step={1}
+			suffix="%"
+			action={keyButton(target, ["trimStart", "trimEnd"], "trim")}
+			onChange={([start, end]) => {
+				if (start / 100 !== stroke.trimStart) {
+					target.setAnimatable("trimStart", start / 100, (look) => {
+						look.stroke.trimStart = start / 100;
+					});
+				}
+				if (end / 100 !== stroke.trimEnd) {
+					target.setAnimatable("trimEnd", end / 100, (look) => {
+						look.stroke.trimEnd = end / 100;
+					});
+				}
+			}}
+		/>
+	);
+};
+
 export const StrokeSection = ({ target }: ILookSectionProps) => {
 	const { stroke } = target.look;
 	return (
@@ -195,29 +234,10 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				</>
 			)}
 
-			<VectorField
-				label="Trim"
-				labels={["S", "E"]}
+			<TrimField
+				target={target}
 				hint="Only the stroke between the start and the end is drawn, as shares of its length."
 				disabled={!stroke.enabled}
-				value={[Math.round(stroke.trimStart * 100), Math.round(stroke.trimEnd * 100)]}
-				min={0}
-				max={100}
-				step={1}
-				suffix="%"
-				action={keyButton(target, ["trimStart", "trimEnd"], "trim")}
-				onChange={([start, end]) => {
-					if (start / 100 !== stroke.trimStart) {
-						target.setAnimatable("trimStart", start / 100, (look) => {
-							look.stroke.trimStart = start / 100;
-						});
-					}
-					if (end / 100 !== stroke.trimEnd) {
-						target.setAnimatable("trimEnd", end / 100, (look) => {
-							look.stroke.trimEnd = end / 100;
-						});
-					}
-				}}
 			/>
 
 			<More id={`${target.idPrefix}-stroke-more`}>

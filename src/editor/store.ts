@@ -235,6 +235,9 @@ export interface IEditorState {
 	unfoldedGroupIds: string[];
 	/** The group being worked inside: only what's in it can be picked. Read it with `enteredGroupOf()`. */
 	enteredGroupId: string | null;
+	/** What the inspector's search holds: the settings shown are those it finds, from every tab. */
+	inspectorQuery: string;
+	setInspectorQuery: (inspectorQuery: string) => void;
 
 	commit: (recipe: (doc: Draft<TDoc>) => void, options?: ICommitOptions) => void;
 	/** Ends a run of coalesced commits, so the next one starts a new undo step. */
@@ -354,6 +357,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		status: null,
 		unfoldedGroupIds: [],
 		enteredGroupId: null,
+		inspectorQuery: "",
 		docOnFile: null,
 		isKeptInBrowser: true,
 		fileName: null,
@@ -459,6 +463,7 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		},
 
 		enterGroup: (enteredGroupId) => set({ enteredGroupId }),
+		setInspectorQuery: (inspectorQuery) => set({ inspectorQuery }),
 		soloIds: null,
 		setSolo: (soloIds) => set({ soloIds }),
 		pickedStop: 0,

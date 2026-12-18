@@ -106,5 +106,22 @@ export const paletteCommands = (query: string): (ICommand & { id: string })[] =>
 			group: "Layer",
 			run: () => editor().select({ ...NO_SELECTION, shapeIds: [shape.id] }),
 		}));
-	return [...commands, ...layers];
+	// The settings: the inspector's own search, from every tab, finds them by name.
+	const typed = query.trim();
+	const settings: ICommand & { id: string } = {
+		id: "setting:search",
+		name: `Find “${typed}” in settings`,
+		group: "Setting",
+		run: () => {
+			const { preferences, setPreferences, setInspectorQuery } = editor();
+			if (!preferences.showsInspector) {
+				setPreferences({ showsInspector: true });
+			}
+			setInspectorQuery(typed);
+		},
+	};
+	// After the commands and the first few layers of that name, which are likelier meant when
+	// they match; a word too short to search for finds no settings.
+	const shown = typed.length >= 2 ? [settings] : [];
+	return [...commands, ...layers.slice(0, 3), ...shown, ...layers.slice(3)];
 };

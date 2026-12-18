@@ -20,6 +20,7 @@ const GROUP_ICONS: Record<string, TIconName> = {
 	Help: "info",
 	Template: "file",
 	Layer: "layers",
+	Setting: "search",
 };
 
 /** A tool's command shows the tool's own icon, as the tool rail does (icons are named after tools). */
@@ -46,7 +47,7 @@ const CommandsForm = ({ onClose }: { onClose: () => void }) => {
 			}}
 			query={query}
 			onQueryChange={setQuery}
-			placeholder="Search commands and layers"
+			placeholder="Search commands, settings and layers"
 			emptyText="No results."
 			showsGroups={isBrowsing}
 			items={commands.map((command) => ({

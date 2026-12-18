@@ -66,12 +66,23 @@ export const stampSpots = (
 	chains: { curves: TCurve[]; isClosed: boolean }[],
 	time: number,
 	duration: number,
+	trim: { start: number; end: number } = { start: 0, end: 1 },
 ): IStampSpot[] => {
 	const spots: IStampSpot[] = [];
 	const phase = duration > 0 ? (((time / duration) % 1) + 1) % 1 : 0;
+	const paths = chains.map(measurePath);
+	// The trim runs along the whole shape, one line after another, as the stroke's does: stamps
+	// stay where they are and those past it aren't drawn, so a trim that grows lays them down.
+	const whole = paths.reduce((sum, path) => sum + path.total, 0);
+	const isTrimmed = trim.start > 0 || trim.end < 1;
+	const keptFrom = trim.start * whole;
+	const keptTo = trim.end * whole;
+	let travelled = 0;
 	chains.forEach((chain, chainIndex) => {
-		const path = measurePath(chain);
+		const path = paths[chainIndex];
 		const { total } = path;
+		const before = travelled;
+		travelled += total;
 		if (!(total > 0)) {
 			return;
 		}
@@ -105,6 +116,9 @@ export const stampSpots = (
 			: Math.floor((total - shift + margin) / step);
 		for (let k = first; k <= last && spots.length < MAX_STAMPS; k++) {
 			const along = Math.min(Math.max(shift + k * step, 0), total);
+			if (isTrimmed && (before + along < keptFrom || before + along > keptTo)) {
+				continue;
+			}
 			const { spot, angle } = path.at(along);
 			const slot = stamps.flowLaps === 0 ? k : ((k % places) + places) % places;
 			spots.push({ spot, angle, slot: chainIndex * SLOTS_PER_LINE + slot });
@@ -121,13 +135,22 @@ export const stampSpots = (
 export const stampMatrix = (
 	stamps: Pick<
 		TStamps,
-		"size" | "turnsWithLine" | "offset" | "scatter" | "sizeVariation" | "turnVariation" | "seed"
+		| "size"
+		| "turnsWithLine"
+		| "turn"
+		| "offset"
+		| "scatter"
+		| "sizeVariation"
+		| "turnVariation"
+		| "seed"
 	>,
 	{ spot, angle, slot }: IStampSpot,
 ): TMatrix => {
 	const side = stamps.offset + stamps.scatter * (2 * stampNoise(stamps.seed, slot, 1) - 1);
 	const size = stamps.size * (1 - stamps.sizeVariation * stampNoise(stamps.seed, slot, 2));
-	const turn = degToRad(stamps.turnVariation * (2 * stampNoise(stamps.seed, slot, 3) - 1));
+	const turn = degToRad(
+		stamps.turn + stamps.turnVariation * (2 * stampNoise(stamps.seed, slot, 3) - 1),
+	);
 	// To the right of the line's direction is positive (the page's y points down).
 	const x = spot[0] - Math.sin(angle) * side;
 	const y = spot[1] + Math.cos(angle) * side;

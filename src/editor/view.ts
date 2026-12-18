@@ -1,7 +1,7 @@
 import { sceneOf } from "#/doc/displayList";
-import { isEmptyBounds, type TVec } from "#/lib/math";
+import { EMPTY_BOUNDS, isEmptyBounds, type TVec, unionBounds } from "#/lib/math";
 
-import { boundsOfShapes } from "./hitTest";
+import { drawnBoundsOf } from "./hitTest";
 import { editor, MAX_ZOOM, MIN_ZOOM } from "./store";
 
 /** Zooms by `factor`, keeping the document point under `around` (a screen point) where it is. */
@@ -59,12 +59,12 @@ export const zoomToSelection = () => {
 		return;
 	}
 	const scene = sceneOf(doc, time);
-	const box = boundsOfShapes(
-		selection.shapeIds.flatMap((id) => {
+	const box = selection.shapeIds
+		.flatMap((id) => {
 			const posed = scene.byId.get(id);
-			return posed ? [posed] : [];
-		}),
-	);
+			return posed ? [drawnBoundsOf(scene, posed)] : [];
+		})
+		.reduce(unionBounds, EMPTY_BOUNDS);
 	if (isEmptyBounds(box)) {
 		return;
 	}

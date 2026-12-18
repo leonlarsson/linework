@@ -26,7 +26,7 @@ import { valueAt, writeAnimated } from "../animate";
 import { copiesWithTracks, exitGroup, selectUnderPointer } from "../commands";
 import { isRiding, releaseFollow, slideRidersTo } from "../follow";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
-import { boundsOfShape } from "../hitTest";
+import { drawnBoundsOf } from "../hitTest";
 import { reachScale } from "../pointer";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 import { changeText } from "../text";
@@ -686,13 +686,14 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			setOverlay({ box, isSelectionBox: true });
 			drag.hasMoved = true;
 			const entered = enteredGroupOf(state);
-			const boxed = sceneNow()
-				.shapes.filter(
+			const scene = sceneNow();
+			const boxed = scene.shapes
+				.filter(
 					(posed) =>
 						!posed.base.isHidden &&
 						!posed.base.isLocked &&
 						(entered === null || unitOf(state.doc, posed.base, entered) !== null) &&
-						boundsOverlap(boundsOfShape(posed), box),
+						boundsOverlap(drawnBoundsOf(scene, posed), box),
 				)
 				.map((posed) => posed.base.id);
 			state.select({ ...NO_SELECTION, shapeIds: [...new Set([...drag.before, ...boxed])] });

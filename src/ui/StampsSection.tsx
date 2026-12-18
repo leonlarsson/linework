@@ -14,7 +14,7 @@ import {
 	SliderField,
 	SwitchField,
 } from "./kit";
-import type { ILookTarget } from "./StyleSections";
+import { type ILookTarget, TrimField } from "./StyleSections";
 
 const PICK_STATUS = "Click the shape to stamp along the line · Esc: cancel";
 
@@ -190,6 +190,12 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 				}
 			/>
 
+			<TrimField
+				target={target}
+				hint="Only the stamps between the start and the end of the line are drawn, as shares of its length."
+				disabled={!isReady}
+			/>
+
 			<More id={`${target.idPrefix}-stamps-more`}>
 				<NumberField
 					label="Offset"
@@ -204,6 +210,22 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 						change((draft) => {
 							draft.offset = offset;
 						}, "offset")
+					}
+				/>
+
+				<NumberField
+					label="Turn"
+					hint="How far every copy is turned, on top of the line's direction when it turns with it."
+					value={stamps.turn}
+					min={-360}
+					max={360}
+					step={1}
+					suffix="°"
+					disabled={!isReady}
+					onChange={(turn) =>
+						change((draft) => {
+							draft.turn = turn;
+						}, "turn")
 					}
 				/>
 

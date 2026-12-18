@@ -52,10 +52,10 @@ const StartChapter = () => (
 		<Topic title="Search and groups">
 			<p>
 				<Kbd>Ctrl+K</Kbd> searches commands, view options, templates and layers. Type a few letters
-				and press <Kbd>Enter</Kbd>. The layers list and the inspector each have their own search
-				box. <b>Search layers</b> (<Kbd>Ctrl+F</Kbd>) filters the layers by name.{" "}
-				<b>Search settings</b>, the magnifier beside the selection's name, searches every tab of the
-				inspector at once.
+				and press <Kbd>Enter</Kbd>; <b>Find in settings</b> there opens the inspector's search with
+				what you typed. The layers list and the inspector each have their own search box.{" "}
+				<b>Search layers</b> (<Kbd>Ctrl+F</Kbd>) filters the layers by name. <b>Search settings</b>,
+				the magnifier beside the selection's name, searches every tab of the inspector at once.
 			</p>
 
 			<p>
@@ -331,7 +331,9 @@ const DrawChapter = () => (
 				<b>Object → Repeat</b> makes copies of what's selected, groups and keyframes included:{" "}
 				<b>Around</b> a point, each turned a step further round (the beams of a sun, the teeth of a
 				gear), or in a <b>Row</b>, each a step further along. The boxes of the copies show on the
-				canvas before they're made.
+				canvas before they're made. With <b>Stays live</b> on, the copies are stamps along a circle
+				or a line instead, so their count, spacing and turn stay settings to change later in its{" "}
+				<b>Stamps</b>; the original is hidden, and the copies still show it as it changes.
 			</p>
 
 			<p>
@@ -418,11 +420,13 @@ const LookChapter = () => (
 					<b>Stamps</b> sets copies of another shape or group along the line, in place of its
 					stroke: pick the shape by name or with <b>Pick on canvas</b>, then set the spacing or the
 					count, the size, and whether they turn with the line. <b>Flow</b> moves them along the
-					line as the animation loops; under <b>More</b>, scatter, size and turn variation throw
-					them about at random. The copies show the shape as it is, so change or animate it and
-					every copy follows; hide it to show only the copies. Select a shape and a line and choose{" "}
-					<b>Object → Stamp along line</b> to do it in one step, and <b>Object → Expand stamps</b>{" "}
-					to make the copies shapes of their own, linked to the original.
+					line as the animation loops, and <b>Trim</b> draws only those on part of it, so keyframing
+					it lays them down one by one; under <b>More</b>, turn sets them at an angle, and scatter,
+					size and turn variation throw them about at random. The copies show the shape as it is, so
+					change or animate it and every copy follows; hide it to show only the copies. Select a
+					shape and a line and choose <b>Object → Stamp along line</b> to do it in one step, and{" "}
+					<b>Object → Expand stamps</b> to make the copies shapes of their own, linked to the
+					original.
 				</li>
 
 				<li>

@@ -1,9 +1,11 @@
-import { groupsForCopies, tracksForCopiedGroups } from "#/doc/groups";
+import { sceneOf, stampSourceOf, stampsOf } from "#/doc/displayList";
+import { groupsForCopies, tracksForCopiedGroups, wholeGroupOf } from "#/doc/groups";
 import { newId } from "#/doc/ids";
-import type { TGroup, TShape, TTrack } from "#/doc/schema";
-import { degToRad, type TVec } from "#/lib/math";
+import { ellipseShape, polylineShape } from "#/doc/makers";
+import { StampsSchema, type TGroup, type TShape, type TTrack } from "#/doc/schema";
+import { degToRad, radToDeg, type TVec } from "#/lib/math";
 
-import { copiesWithTracks } from "./commands";
+import { copiesWithTracks, groupOfSelection } from "./commands";
 import { gizmoOf } from "./gizmo";
 import { editor, NO_SELECTION, selectedShapes } from "./store";
 
@@ -21,6 +23,102 @@ export interface IRepeatOptions {
 	/** The copies stay linked to what they're copied from: change one, change all. */
 	linksCopies: boolean;
 }
+
+/**
+ * A repeat that stays live: what's selected becomes the shape stamped along a circle round the
+ * center (or a line along the row), so the count, spacing and turn stay settings to change after.
+ * The original is hidden, as stamps still show a hidden shape, and the first stamp sits where it
+ * was. The circle or line is selected. One undo step.
+ */
+export const repeatLive = (options: Omit<IRepeatOptions, "linksCopies">) => {
+	const state = editor();
+	const picked = selectedShapes(state).filter((shape) => !shape.isLocked);
+	const totalCount = Math.max(2, Math.min(Math.round(options.totalCount), 64));
+	if (picked.length === 0 || state.selection.editingId) {
+		return;
+	}
+	// One thing to stamp: the shape, the group selected whole, or a new group of what's selected.
+	const sourceId =
+		picked.length === 1
+			? picked[0].id
+			: (wholeGroupOf(state.doc, picked)?.id ?? groupOfSelection({ name: "Repeated" }));
+	if (!sourceId) {
+		return;
+	}
+	const key = `repeat-live-${newId()}`;
+	const source = stampSourceOf(sceneOf(editor().doc, state.time), sourceId);
+	if (!source) {
+		return;
+	}
+	const [ax, ay] = source.anchor;
+	const stamps = {
+		...StampsSchema.parse({}),
+		enabled: true,
+		sourceId,
+		spread: "byCount" as const,
+		count: totalCount,
+	};
+	let line: TShape;
+	if (options.arrangement === "around") {
+		const [cx, cy] = options.center;
+		const radius = Math.max(Math.hypot(ax - cx, ay - cy), 0.5);
+		const angle = Math.atan2(ay - cy, ax - cx);
+		// A circle that starts where the original is, going round as the repeat does.
+		line = ellipseShape(cx, cy, radius, radius, { name: "Repeat" });
+		line.transform.rotation = radToDeg(angle);
+		line.stamps = { ...stamps, turnsWithLine: options.turnsCopies };
+	} else {
+		const [sx, sy] = options.step;
+		const last = totalCount - 1;
+		line = polylineShape(
+			[
+				[ax, ay],
+				[ax + sx * last, ay + sy * last],
+			],
+			false,
+			{ name: "Repeat" },
+		);
+		line.stamps = { ...stamps, turnsWithLine: false };
+	}
+	line.stroke = { ...line.stroke, enabled: false };
+	const members = new Set(source.members.map((member) => member.base.id));
+	editor().commit(
+		(doc) => {
+			for (const shape of doc.shapes) {
+				if (members.has(shape.id)) {
+					shape.isHidden = true;
+				}
+			}
+			// Over the original, so it's what a click there takes.
+			const top = Math.max(
+				...doc.shapes.flatMap((shape, at) => (members.has(shape.id) ? [at] : [])),
+			);
+			doc.shapes.splice(top + 1, 0, line);
+		},
+		{ coalesce: key },
+	);
+	// Turned so the first stamp is the original exactly, however the circle runs.
+	if (line.stamps.turnsWithLine) {
+		const after = editor();
+		const scene = sceneOf(after.doc, after.time);
+		const posed = scene.byId.get(line.id);
+		const [first] = (posed && stampsOf(scene, posed)?.placements) || [];
+		if (first) {
+			const off = radToDeg(Math.atan2(first[1], first[0]));
+			after.commit(
+				(doc) => {
+					const made = doc.shapes.find((shape) => shape.id === line.id);
+					if (made) {
+						made.stamps.turn = Math.round(-off * 1000) / 1000;
+					}
+				},
+				{ coalesce: key },
+			);
+		}
+	}
+	editor().endCoalescing();
+	editor().select({ ...NO_SELECTION, shapeIds: [line.id] });
+};
 
 /** Where a point of the page is for copy `index` of `options.totalCount`. */
 const placer = (options: IRepeatOptions, index: number) => {

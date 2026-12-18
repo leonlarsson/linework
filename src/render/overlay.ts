@@ -1,5 +1,5 @@
 import { curveOfEdge, type TCurve } from "#/doc/bezier";
-import { type IPosedShape, sceneOf } from "#/doc/displayList";
+import { type IPosedShape, type IScene, sceneOf, stampsOf } from "#/doc/displayList";
 import { pathOfGroup } from "#/doc/groups";
 import { polygonsOfSurface } from "#/doc/topology";
 import { cornerHandlesOf } from "#/editor/cornerHandles";
@@ -11,7 +11,7 @@ import { textBoxHandleOf } from "#/editor/textBoxHandle";
 import { pointsOfSelection } from "#/editor/tools/edit";
 import type { IToolOverlay } from "#/editor/tools/types";
 import { withAlpha } from "#/lib/color";
-import { applyMatrix, TAU, type TVec } from "#/lib/math";
+import { applyMatrix, multiply, TAU, type TVec } from "#/lib/math";
 
 import { canvasTokens } from "./tokens";
 
@@ -29,21 +29,22 @@ type TState = Pick<IEditorState, "doc" | "time" | "selection" | "view" | "prefer
  * A shape's edges as a path on screen. `isAsDrawn` follows its rounded corners (the outline of
  * what's seen); without it the edges run to their points, which is what editing works on.
  */
-const edgePath = (
+/** Adds a shape's edges to the path being built, through `matrix` (its own, by default). */
+const traceEdges = (
 	ctx: TContext,
 	state: TState,
 	posed: IPosedShape,
 	edgeIds?: Set<string>,
 	isAsDrawn = false,
+	matrix = posed.matrix,
 ) => {
-	const { shape, index, matrix } = posed;
+	const { shape, index } = posed;
 	const corners = isAsDrawn ? index.corners : null;
 	const trace = (curve: TCurve) => {
 		const [from, one, two, to] = curve.map((p) => toScreen(state.view, applyMatrix(matrix, p)));
 		ctx.moveTo(from[0], from[1]);
 		ctx.bezierCurveTo(one[0], one[1], two[0], two[1], to[0], to[1]);
 	};
-	ctx.beginPath();
 	for (const edge of shape.edges) {
 		if (edgeIds && !edgeIds.has(edge.id)) {
 			continue;
@@ -57,6 +58,36 @@ const edgePath = (
 	}
 	for (const corner of corners?.cornerByPoint.values() ?? []) {
 		trace(corner.curve);
+	}
+};
+
+const edgePath = (
+	ctx: TContext,
+	state: TState,
+	posed: IPosedShape,
+	edgeIds?: Set<string>,
+	isAsDrawn = false,
+) => {
+	ctx.beginPath();
+	traceEdges(ctx, state, posed, edgeIds, isAsDrawn);
+};
+
+/** The most stamps outlined on the overlay; past that, the line alone shows what's selected. */
+const MAX_OUTLINED_STAMPS = 400;
+
+/** A shape's lines as drawn, and the outlines of its stamps, so what it draws shows as it. */
+const outlinePath = (ctx: TContext, state: TState, scene: IScene, posed: IPosedShape) => {
+	edgePath(ctx, state, posed, undefined, true);
+	const stamped = stampsOf(scene, posed);
+	if (!stamped || stamped.placements.length > MAX_OUTLINED_STAMPS) {
+		return;
+	}
+	for (const placement of stamped.placements) {
+		for (const member of stamped.members) {
+			for (const copy of member.copies) {
+				traceEdges(ctx, state, member, undefined, true, multiply(placement, copy));
+			}
+		}
 	}
 };
 
@@ -135,7 +166,7 @@ const drawSelection = (ctx: TContext, state: TState) => {
 	const scene = sceneOf(state.doc, state.time);
 	const selected = state.selection.shapeIds.flatMap((id) => scene.byId.get(id) ?? []);
 	for (const posed of selected) {
-		edgePath(ctx, state, posed, undefined, true);
+		outlinePath(ctx, state, scene, posed);
 		ctx.strokeStyle = withAlpha(tokens.accent, 0.9);
 		ctx.lineWidth = 1;
 		ctx.stroke();
@@ -523,7 +554,7 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 			ctx.stroke();
 			ctx.lineCap = "butt";
 		} else if (!state.selection.shapeIds.includes(hover.shapeId)) {
-			edgePath(ctx, state, hovered, undefined, true);
+			outlinePath(ctx, state, scene, hovered);
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.6);
 			ctx.lineWidth = 1.5;
 			ctx.stroke();
@@ -555,7 +586,7 @@ export const drawOverlay = (ctx: TContext, state: IEditorState, overlay: IToolOv
 	for (const id of overlay.pointedIds) {
 		const pointed = scene.byId.get(id);
 		if (pointed && !state.selection.shapeIds.includes(id)) {
-			edgePath(ctx, state, pointed, undefined, true);
+			outlinePath(ctx, state, scene, pointed);
 			ctx.strokeStyle = withAlpha(tokens.accent, 0.6);
 			ctx.lineWidth = 1.5;
 			ctx.stroke();

@@ -250,3 +250,33 @@ export const boundsOfShape = (posed: IPosedShape): IBounds => {
 
 export const boundsOfShapes = (shapes: IPosedShape[]): IBounds =>
 	shapes.map(boundsOfShape).reduce(unionBounds, EMPTY_BOUNDS);
+
+/** The box around a shape's stamps, empty when it has none. */
+export const boundsOfStamps = (scene: IScene, posed: IPosedShape): IBounds => {
+	const stamped = stampsOf(scene, posed);
+	if (!stamped || stamped.placements.length === 0) {
+		return EMPTY_BOUNDS;
+	}
+	const box = boundsOfShapes(stamped.members);
+	if (isEmptyBounds(box)) {
+		return EMPTY_BOUNDS;
+	}
+	const corners: TVec[] = [
+		[box.minX, box.minY],
+		[box.maxX, box.minY],
+		[box.maxX, box.maxY],
+		[box.minX, box.maxY],
+	];
+	return boundsOf(
+		stamped.placements.flatMap((placement) =>
+			corners.map((corner) => applyMatrix(placement, corner)),
+		),
+	);
+};
+
+/**
+ * The box around everything a shape draws, its stamps too: what a selection box must touch and
+ * what Zoom to selection frames. The transform box stays on the shape's own points.
+ */
+export const drawnBoundsOf = (scene: IScene, posed: IPosedShape): IBounds =>
+	unionBounds(boundsOfShape(posed), boundsOfStamps(scene, posed));

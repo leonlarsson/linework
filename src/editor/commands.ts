@@ -1508,7 +1508,7 @@ const wholeGroupsIn = (doc: TDoc, ids: Set<string>) =>
  * Makes one group of the selected shapes, where the topmost of them is. A group that's
  * selected whole goes in as a group; the new one sits in the group they all were in, if any.
  */
-const groupOfSelection = (rest: { name?: string; isClipped?: boolean } = {}) => {
+export const groupOfSelection = (rest: { name?: string; isClipped?: boolean } = {}) => {
 	const state = editor();
 	if (!canGroup()) {
 		return null;

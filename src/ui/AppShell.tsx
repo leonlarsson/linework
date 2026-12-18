@@ -434,6 +434,13 @@ type TSheet = (typeof SHEET_TABS)[number]["value"];
  */
 const PanelSheet = () => {
 	const [open, setOpen] = useState<TSheet | null>(null);
+	// A search of the settings from elsewhere (the command palette) opens the inspector to show it.
+	const inspectorQuery = useEditor((s) => s.inspectorQuery);
+	useEffect(() => {
+		if (inspectorQuery !== "") {
+			setOpen("inspector");
+		}
+	}, [inspectorQuery]);
 	return (
 		<div className={styles.sheet} data-open={open ?? undefined}>
 			<div className={styles.sheetTabs} role="toolbar" aria-label="Panels">

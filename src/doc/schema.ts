@@ -310,6 +310,8 @@ export const StampsSchema = z.object({
 	sizeVariation: z.number().min(0).max(1).default(0),
 	/** How far each may turn either way, at random, in degrees. */
 	turnVariation: z.number().min(0).max(180).default(0),
+	/** Degrees every stamp is turned by, on top of the line's direction when it turns with it. */
+	turn: z.number().min(-360).max(360).default(0),
 	/** Picks one throw of the random variations from another. */
 	seed: z.number().int().min(0).max(1_000_000).default(1),
 });

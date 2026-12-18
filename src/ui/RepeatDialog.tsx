@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { type IRepeatOptions, repeatPreview, repeatSelection } from "#/editor/repeat";
+import { type IRepeatOptions, repeatLive, repeatPreview, repeatSelection } from "#/editor/repeat";
 import { useEditor } from "#/editor/store";
 import { setOverlay } from "#/editor/toolOverlay";
 
@@ -21,6 +21,7 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 	const [turnsCopies, setTurnsCopies] = useState(true);
 	const [step, setStep] = useState<[number, number]>([40, 0]);
 	const [linksCopies, setLinksCopies] = useState(false);
+	const [staysLive, setStaysLive] = useState(false);
 	const options: IRepeatOptions = {
 		arrangement,
 		totalCount,
@@ -56,7 +57,10 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 			title="Repeat"
 			showsArtwork
 			closeLabel="Cancel"
-			confirm={{ label: "Repeat", onConfirm: () => repeatSelection(options) }}
+			confirm={{
+				label: "Repeat",
+				onConfirm: () => (staysLive ? repeatLive(options) : repeatSelection(options)),
+			}}
 		>
 			<SegmentedField
 				label="Arrange"
@@ -102,9 +106,17 @@ const RepeatForm = ({ onClose }: { onClose: () => void }) => {
 			/>
 
 			<SwitchField
+				label="Stays live"
+				hint="The copies are stamps along a circle or a line, so the count, spacing and turn can be changed after, in its Stamps."
+				checked={staysLive}
+				onChange={setStaysLive}
+			/>
+
+			<SwitchField
 				label="Link copies"
 				hint="The copies stay one drawing: a change to the points, colors, stroke or effects of one shows in all. Each keeps its own position, rotation and scale."
-				checked={linksCopies}
+				disabled={staysLive}
+				checked={staysLive || linksCopies}
 				onChange={setLinksCopies}
 			/>
 		</Dialog>

@@ -134,7 +134,8 @@ test("the command palette runs commands and finds layers", async ({ page }) => {
 	await page.keyboard.press("Control+k");
 	await expect(box).toBeFocused();
 	await box.fill("crop to");
-	await expect(page.getByRole("option")).toHaveCount(1);
+	// The command, then the settings of that name.
+	await expect(page.getByRole("option")).toHaveCount(2);
 	await page.keyboard.press("Enter");
 	// The command runs once the palette has closed.
 	await expect.poll(() => read(page, (s) => s.preferences.cropsToArtboard)).toBe(true);
@@ -143,13 +144,22 @@ test("the command palette runs commands and finds layers", async ({ page }) => {
 	await page.getByRole("button", { name: "Search commands" }).click();
 	await expect(box).toBeFocused();
 	await box.fill("karaoke tubes");
-	await expect(page.getByRole("option")).toHaveCount(1);
+	await expect(page.getByRole("option")).toHaveCount(2);
 	await page.keyboard.press("Enter");
 	await expect
 		.poll(() =>
 			read(page, (s) => s.doc.shapes.find((shape) => shape.id === s.selection.shapeIds[0])?.name),
 		)
 		.toBe("Karaoke tubes");
+
+	// A setting is found from the palette: the inspector's search shows it, whichever tab it's on.
+	await openTab(page, "Shape");
+	await page.getByRole("button", { name: "Search commands" }).click();
+	await box.fill("trim");
+	await page.getByRole("option", { name: "Find “trim” in settings" }).click();
+	const inspector = page.locator("aside");
+	await expect(inspector.getByPlaceholder("Search settings")).toHaveValue("trim");
+	await expect(inspector.getByText("Trim", { exact: true }).first()).toBeVisible();
 });
 
 test("a first visit is asked what to make, and the save status follows the work", async ({

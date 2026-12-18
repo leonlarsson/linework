@@ -1657,7 +1657,8 @@ export const Inspector = () => {
 	const tool = useEditor((s) => s.tool);
 	const remembered = useEditor((s) => s.preferences.inspectorTab);
 	const setPreferences = useEditor((s) => s.setPreferences);
-	const [query, setQuery] = useState("");
+	const query = useEditor((s) => s.inspectorQuery);
+	const setQuery = useEditor((s) => s.setInspectorQuery);
 	const enteredGroupId = useEditor((s) => s.enteredGroupId);
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
