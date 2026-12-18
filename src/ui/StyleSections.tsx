@@ -5,12 +5,13 @@ import { useEditor } from "#/editor/store";
 import { KeyButton } from "./KeyButton";
 import {
 	ColorField,
+	More,
 	Section,
 	SegmentedField,
 	SelectField,
 	SliderField,
-	Switch,
 	SwitchField,
+	VectorField,
 } from "./kit";
 import { PaintField } from "./PaintField";
 import { WidthProfileField } from "./WidthProfileField";
@@ -45,7 +46,7 @@ interface ILookSectionProps {
 	target: ILookTarget;
 }
 
-const keyButton = (target: ILookTarget, property: string, name: string) =>
+const keyButton = (target: ILookTarget, property: string | string[], name: string) =>
 	target.shapeIds.length > 0 ? (
 		<KeyButton shapeIds={target.shapeIds} property={property} name={name} />
 	) : undefined;
@@ -57,17 +58,13 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 			title="Stroke"
 			icon="spline"
 			id={`${target.idPrefix}-stroke`}
-			action={
-				<Switch
-					label="Stroke"
-					checked={stroke.enabled}
-					onChange={(enabled) =>
-						target.change((look) => {
-							look.stroke.enabled = enabled;
-						}, "stroke-enabled")
-					}
-				/>
-			}
+			toggle={{
+				checked: stroke.enabled,
+				onChange: (enabled) =>
+					target.change((look) => {
+						look.stroke.enabled = enabled;
+					}, "stroke-enabled"),
+			}}
 		>
 			<PaintField
 				label="Paint"
@@ -111,11 +108,21 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				value={profileIdOf(stroke.widthProfile)}
 				options={[
 					...WIDTH_PROFILES.map((profile) => ({ value: profile.id, label: profile.label })),
-					{ value: "custom", label: "Custom", disabled: true },
+					{ value: "custom", label: "Custom" },
 				]}
 				onChange={(id) => {
 					const picked = WIDTH_PROFILES.find((profile) => profile.id === id);
-					if (picked) {
+					if (id === "custom") {
+						// Starts from one width, with its two ends to drag.
+						if (stroke.widthProfile.length === 0) {
+							target.change((look) => {
+								look.stroke.widthProfile = [
+									[0, 1],
+									[1, 1],
+								];
+							}, "stroke-profile-preset");
+						}
+					} else if (picked) {
 						target.change((look) => {
 							look.stroke.widthProfile = picked.stops.map((stop): TWidthStop => [...stop]);
 						}, "stroke-profile-preset");
@@ -123,50 +130,20 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				}}
 			/>
 
-			<WidthProfileField
-				label="Profile shape"
-				hint="Drag a handle to move a stop or change the width there. Click the shape to add a stop, double-click a handle to remove it."
-				disabled={!stroke.enabled}
-				value={stroke.widthProfile}
-				onGrab={() => useEditor.getState().endCoalescing()}
-				onChange={(stops) =>
-					target.change((look) => {
-						look.stroke.widthProfile = stops;
-					}, "stroke-profile")
-				}
-			/>
-
-			<SegmentedField
-				label="Cap"
-				disabled={!stroke.enabled}
-				value={stroke.cap}
-				options={[
-					{ value: "butt", label: "Butt" },
-					{ value: "round", label: "Round" },
-					{ value: "square", label: "Square" },
-				]}
-				onChange={(cap) =>
-					target.change((look) => {
-						look.stroke.cap = cap;
-					}, "stroke-cap")
-				}
-			/>
-
-			<SegmentedField
-				label="Join"
-				disabled={!stroke.enabled}
-				value={stroke.join}
-				options={[
-					{ value: "miter", label: "Miter" },
-					{ value: "round", label: "Round" },
-					{ value: "bevel", label: "Bevel" },
-				]}
-				onChange={(join) =>
-					target.change((look) => {
-						look.stroke.join = join;
-					}, "stroke-join")
-				}
-			/>
+			{stroke.widthProfile.length > 0 && (
+				<WidthProfileField
+					label="Profile shape"
+					hint="Drag a handle to move a stop or change the width there. Click the shape to add a stop, double-click a handle to remove it."
+					disabled={!stroke.enabled}
+					value={stroke.widthProfile}
+					onGrab={() => useEditor.getState().endCoalescing()}
+					onChange={(stops) =>
+						target.change((look) => {
+							look.stroke.widthProfile = stops;
+						}, "stroke-profile")
+					}
+				/>
+			)}
 
 			<SliderField
 				label="Dash length"
@@ -217,38 +194,64 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				</>
 			)}
 
-			<SliderField
-				label="Trim start"
+			<VectorField
+				label="Trim"
+				labels={["S", "E"]}
+				hint="Only the stroke between the start and the end is drawn, as shares of its length."
 				disabled={!stroke.enabled}
-				value={Math.round(stroke.trimStart * 100)}
+				value={[Math.round(stroke.trimStart * 100), Math.round(stroke.trimEnd * 100)]}
 				min={0}
 				max={100}
 				step={1}
 				suffix="%"
-				action={keyButton(target, "trimStart", "trim start")}
-				onChange={(value) =>
-					target.setAnimatable("trimStart", value / 100, (look) => {
-						look.stroke.trimStart = value / 100;
-					})
-				}
+				action={keyButton(target, ["trimStart", "trimEnd"], "trim")}
+				onChange={([start, end]) => {
+					if (start / 100 !== stroke.trimStart) {
+						target.setAnimatable("trimStart", start / 100, (look) => {
+							look.stroke.trimStart = start / 100;
+						});
+					}
+					if (end / 100 !== stroke.trimEnd) {
+						target.setAnimatable("trimEnd", end / 100, (look) => {
+							look.stroke.trimEnd = end / 100;
+						});
+					}
+				}}
 			/>
 
-			<SliderField
-				label="Trim end"
-				disabled={!stroke.enabled}
-				value={Math.round(stroke.trimEnd * 100)}
-				min={0}
-				max={100}
-				step={1}
-				suffix="%"
-				action={keyButton(target, "trimEnd", "trim end")}
-				hint="Only the stroke between trim start and trim end is drawn."
-				onChange={(value) =>
-					target.setAnimatable("trimEnd", value / 100, (look) => {
-						look.stroke.trimEnd = value / 100;
-					})
-				}
-			/>
+			<More id={`${target.idPrefix}-stroke-more`}>
+				<SegmentedField
+					label="Cap"
+					disabled={!stroke.enabled}
+					value={stroke.cap}
+					options={[
+						{ value: "butt", label: "Butt" },
+						{ value: "round", label: "Round" },
+						{ value: "square", label: "Square" },
+					]}
+					onChange={(cap) =>
+						target.change((look) => {
+							look.stroke.cap = cap;
+						}, "stroke-cap")
+					}
+				/>
+
+				<SegmentedField
+					label="Join"
+					disabled={!stroke.enabled}
+					value={stroke.join}
+					options={[
+						{ value: "miter", label: "Miter" },
+						{ value: "round", label: "Round" },
+						{ value: "bevel", label: "Bevel" },
+					]}
+					onChange={(join) =>
+						target.change((look) => {
+							look.stroke.join = join;
+						}, "stroke-join")
+					}
+				/>
+			</More>
 		</Section>
 	);
 };
@@ -287,17 +290,13 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 			title="Glow"
 			icon="glow"
 			id={`${target.idPrefix}-glow`}
-			action={
-				<Switch
-					label="Glow"
-					checked={glow.enabled}
-					onChange={(enabled) =>
-						target.change((look) => {
-							look.glow.enabled = enabled;
-						}, "glow-enabled")
-					}
-				/>
-			}
+			toggle={{
+				checked: glow.enabled,
+				onChange: (enabled) =>
+					target.change((look) => {
+						look.glow.enabled = enabled;
+					}, "glow-enabled"),
+			}}
 		>
 			<SliderField
 				label="Radius"
@@ -366,18 +365,13 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 			title="Dots"
 			icon="dot"
 			id={`${target.idPrefix}-dots`}
-			defaultOpen={dots.enabled}
-			action={
-				<Switch
-					label="Dots"
-					checked={dots.enabled}
-					onChange={(enabled) =>
-						target.change((look) => {
-							look.dots.enabled = enabled;
-						}, "dots-enabled")
-					}
-				/>
-			}
+			toggle={{
+				checked: dots.enabled,
+				onChange: (enabled) =>
+					target.change((look) => {
+						look.dots.enabled = enabled;
+					}, "dots-enabled"),
+			}}
 		>
 			<SelectField
 				label="Placement"

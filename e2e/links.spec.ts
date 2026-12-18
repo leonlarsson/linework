@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, test } from "./editor";
 
 test("linked copies change together, keep their own place, and can be unlinked", async ({
 	page,
@@ -46,6 +46,7 @@ test("linked copies change together, keep their own place, and can be unlinked",
 	expect(after.steps).toBe(steps + 1);
 
 	// Through the panel too: the stroke's width typed for one.
+	await openTab(page, "Style");
 	const width = page.getByRole("textbox", { name: "Width", exact: true }).first();
 	await width.fill("3");
 	await width.press("Enter");
@@ -54,7 +55,9 @@ test("linked copies change together, keep their own place, and can be unlinked",
 	]);
 
 	// Unlinked, the selected one goes its own way.
+	await openTab(page, "Shape");
 	await page.getByRole("button", { name: "Unlink", exact: true }).click();
+	await openTab(page, "Style");
 	await width.fill("9");
 	await width.press("Enter");
 	expect(await read(page, (s) => s.doc.shapes.map((shape) => shape.stroke.width))).toEqual([

@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, test } from "./editor";
 
 const click = async (page: Parameters<typeof openEditor>[0], point: [number, number]) => {
 	const at = await onCanvas(page, point);
@@ -730,6 +730,7 @@ test("a fill is keyframed whole: a color at one keyframe, a gradient at the next
 		}),
 	);
 
+	await openTab(page, "Style");
 	await page.getByRole("button", { name: "Animate fill", exact: true }).click();
 	await act(page, (s) => s.setTime(1));
 	await page.getByRole("combobox", { name: "Paint" }).last().click();

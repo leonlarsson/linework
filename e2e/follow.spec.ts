@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, test } from "./editor";
 
 type TPage = Parameters<typeof openEditor>[0];
 
@@ -28,6 +28,7 @@ test("a shape is set to move along a line by clicking the line", async ({ page }
 	expect(await read(page, (s) => s.selection.shapeIds)).toEqual([moon]);
 
 	// Escape calls the pick off.
+	await openTab(page, "Motion");
 	await page.getByRole("button", { name: "Move along a path" }).click();
 	await expect(page.getByText("Click the line to move along")).toBeVisible();
 	await page.keyboard.press("Escape");
@@ -99,6 +100,7 @@ test("a group rides a line as one", async ({ page }) => {
 		ids,
 	);
 	await page.keyboard.press("Control+g");
+	await openTab(page, "Motion");
 	await page.getByRole("button", { name: "Move along a path" }).click();
 	const on = await onCanvas(page, [300, 400]);
 	await page.mouse.move(on.x, on.y - 2);
@@ -189,6 +191,7 @@ test("a path is chosen by name, and Ctrl while dragging takes a rider off its pa
 				: null;
 		});
 	// By name: the list is searched as you type.
+	await openTab(page, "Motion");
 	const path = page.getByRole("combobox", { name: "Path" });
 	await expect(path).toHaveText(/Earth's orbit/);
 	await path.click();
@@ -243,21 +246,23 @@ test("a rider leaves a trail, and its laps are eased", async ({ page }) => {
 	await drag(page, [56, 156], [456, 356]);
 	await drag(page, [20, 20], [50, 50]);
 	await page.keyboard.press("v");
+	await openTab(page, "Motion");
 	await page.getByRole("button", { name: "Move along a path" }).click();
 	const on = await onCanvas(page, [256, 156]);
 	await page.mouse.move(on.x, on.y - 2);
 	await page.mouse.click(on.x, on.y);
 	const followNow = () => read(page, (s) => s.doc.shapes[1].follow);
 
-	// The trail's settings wait greyed out until it's switched on.
-	await expect(page.getByRole("textbox", { name: "Length" }).first()).toBeDisabled();
+	// Switched off, the trail is its header alone; its switch opens it.
+	const length = page.getByRole("textbox", { name: "Size L" });
+	await expect(length).toBeHidden();
 	const steps = await read(page, (s) => s.past.length);
-	await page.getByRole("switch", { name: "Leave a trail" }).click();
+	await page.getByRole("switch", { name: "Trail" }).click();
 	expect((await followNow())?.trail.enabled).toBe(true);
 	expect(await read(page, (s) => s.past.length)).toBe(steps + 1);
-	const length = page.getByRole("textbox", { name: "Length" }).first();
 	await length.fill("200");
 	await page.keyboard.press("Enter");
+	await page.locator("aside").getByRole("button", { name: "More" }).last().click();
 	await page.getByRole("switch", { name: "Stretch with speed" }).click();
 	expect((await followNow())?.trail).toMatchObject({
 		length: 200,

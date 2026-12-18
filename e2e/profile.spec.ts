@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, test } from "./editor";
 
 test("a stroke takes a width profile by name and by dragging its stops", async ({ page }) => {
 	await openEditor(page);
@@ -25,6 +25,7 @@ test("a stroke takes a width profile by name and by dragging its stops", async (
 	const steps = () => read(page, (s) => s.past.length);
 
 	// By name.
+	await openTab(page, "Style");
 	const select = page.getByRole("combobox", { name: "Profile" });
 	await expect(select).toHaveText("Uniform");
 	await select.click();
@@ -38,7 +39,9 @@ test("a stroke takes a width profile by name and by dragging its stops", async (
 	await page.keyboard.press("Control+z");
 	expect(await profile()).toEqual([]);
 
-	// By hand: a line of one width shows its two ends, and dragging one starts a profile.
+	// By hand: Custom starts from one width, with the line's two ends to drag.
+	await select.click();
+	await page.getByRole("option", { name: "Custom" }).click();
 	const stops = page.getByRole("button", { name: /^Width stop at/ });
 	await stops.first().scrollIntoViewIfNeeded();
 	await expect(stops).toHaveCount(2);

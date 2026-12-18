@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, test } from "./editor";
 
 test("shapes group, fold, hide and ungroup, and undo takes it back", async ({ page }) => {
 	await openEditor(page);
@@ -423,11 +423,14 @@ test("a whole group has an opacity, a blend and effects of its own", async ({ pa
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("Control+g");
 	// The whole group is selected: the inspector is about the group.
+	await openTab(page, "Effects");
 	await expect(page.getByText("Group effects")).toBeVisible();
+	await openTab(page, "Style");
 	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();
 	await opacity.fill("40");
 	await opacity.press("Enter");
 	await opacity.blur();
+	await openTab(page, "Effects");
 	await page.getByRole("button", { name: "Add effect" }).first().click();
 	await page.getByRole("menuitem", { name: /Spin/ }).click();
 	const [group] = await read(page, (s) => s.doc.groups);
@@ -602,6 +605,7 @@ test("a group's opacity takes keyframes, shows in the timeline, and goes with th
 	);
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("Control+g");
+	await openTab(page, "Style");
 	await page.getByRole("button", { name: "Animate group opacity" }).click();
 	await act(page, (s) => s.setTime(1.5));
 	const opacity = page.getByRole("textbox", { name: "Opacity" }).first();

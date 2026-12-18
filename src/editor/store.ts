@@ -132,6 +132,8 @@ export interface IPreferences {
 	/** Folded to its header: still there, taking a row. */
 	isLayersFolded: boolean;
 	isTimelineFolded: boolean;
+	/** The tab of the properties panel that was opened last. */
+	inspectorTab: "shape" | "style" | "motion" | "effects";
 	/** The timeline lists every shape that moves, not only the selected ones. */
 	timelineShowsAll: boolean;
 	/** Changing the loop's length moves every keyframe with it, so the animation slows or speeds up. */
@@ -165,6 +167,7 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	...PANEL_SIZES,
 	isLayersFolded: false,
 	isTimelineFolded: false,
+	inspectorTab: "shape",
 	timelineShowsAll: false,
 	lengthStretchesKeys: true,
 	opensNewOnStart: false,

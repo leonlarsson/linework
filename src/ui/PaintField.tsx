@@ -208,10 +208,11 @@ export const PaintField = ({
 	const spanField = value && value.kind !== "solid" && !isForStroke && (
 		<SegmentedField
 			label="Fit to"
+			hint="What the gradient is laid across: each surface by itself, or the whole shape."
 			value={value.span}
 			options={[
-				{ value: "surface", label: "Each surface" },
-				{ value: "shape", label: "Whole shape" },
+				{ value: "surface", label: "Surface" },
+				{ value: "shape", label: "Shape" },
 			]}
 			onChange={(span) => onChange({ ...value, span })}
 		/>

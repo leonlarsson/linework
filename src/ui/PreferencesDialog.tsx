@@ -27,6 +27,7 @@ const PANELS: TKey[] = [
 	"timelineHeight",
 	"isLayersFolded",
 	"isTimelineFolded",
+	"inspectorTab",
 	"timelineShowsAll",
 ];
 

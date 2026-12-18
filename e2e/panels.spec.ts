@@ -1,4 +1,4 @@
-import { act, expect, onCanvas, openEditor, read, test } from "./editor";
+import { act, expect, onCanvas, openEditor, openTab, read, searchSettings, test } from "./editor";
 
 test("nothing in the side panel runs past its edge, at any width", async ({ page }) => {
 	await openEditor(page, "/template/neon-street");
@@ -8,20 +8,23 @@ test("nothing in the side panel runs past its edge, at any width", async ({ page
 	});
 	for (const sidePanelWidth of [240, 288, 480]) {
 		await act(page, (s, width) => s.setPreferences({ sidePanelWidth: width }), sidePanelWidth);
-		const overflowing = await page.evaluate(() => {
-			const side = document.querySelector("aside");
-			if (!side) {
-				return ["no side panel"];
-			}
-			const edge = side.getBoundingClientRect().right;
-			return [...side.querySelectorAll("*")]
-				.filter((element) => {
-					const box = element.getBoundingClientRect();
-					return box.width > 0 && box.right > edge + 0.5;
-				})
-				.map((element) => element.className.toString());
-		});
-		expect(overflowing, `at ${sidePanelWidth}px`).toEqual([]);
+		for (const tab of ["Shape", "Style", "Motion", "Effects"] as const) {
+			await openTab(page, tab);
+			const overflowing = await page.evaluate(() => {
+				const side = document.querySelector("aside");
+				if (!side) {
+					return ["no side panel"];
+				}
+				const edge = side.getBoundingClientRect().right;
+				return [...side.querySelectorAll("*")]
+					.filter((element) => {
+						const box = element.getBoundingClientRect();
+						return box.width > 0 && box.right > edge + 0.5;
+					})
+					.map((element) => element.className.toString());
+			});
+			expect(overflowing, `${tab} at ${sidePanelWidth}px`).toEqual([]);
+		}
 	}
 });
 
@@ -107,16 +110,22 @@ test("the inspector is searched by section and by setting", async ({ page }) => 
 		s.select({ ...s.selection, shapeIds: shape ? [shape.id] : [] });
 	});
 	const inspector = page.locator("aside");
-	await page.getByLabel("Search settings").fill("glow");
+	// One search over every tab: Glow is in Style, Rotation in Shape.
+	await searchSettings(page, "glow");
 	await expect(inspector.getByText("Radius", { exact: true })).toBeVisible();
 	await expect(inspector.getByText("Rotation", { exact: true })).toBeHidden();
 
-	await page.getByLabel("Search settings").fill("rotation");
+	await searchSettings(page, "rotation");
 	await expect(inspector.getByText("Rotation", { exact: true })).toBeVisible();
 	await expect(inspector.getByText("Position", { exact: true })).toBeHidden();
 
-	await page.getByLabel("Search settings").fill("zzzz");
+	await searchSettings(page, "zzzz");
 	await expect(page.getByText("No matching settings.")).toBeVisible();
+	// Emptied and left, the search gives the row back to the name, and the open tab is as it was.
+	await searchSettings(page, "");
+	await page.keyboard.press("Escape");
+	await expect(page.getByRole("button", { name: "Search settings" })).toBeVisible();
+	await expect(inspector.getByText("Position", { exact: true })).toBeVisible();
 });
 
 test("the command palette runs commands and finds layers", async ({ page }) => {
@@ -131,7 +140,7 @@ test("the command palette runs commands and finds layers", async ({ page }) => {
 	await expect.poll(() => read(page, (s) => s.preferences.cropsToArtboard)).toBe(true);
 	expect(await read(page, (s) => s.dialog)).toBe(null);
 
-	await page.getByRole("button", { name: "Search" }).click();
+	await page.getByRole("button", { name: "Search commands" }).click();
 	await expect(box).toBeFocused();
 	await box.fill("karaoke tubes");
 	await expect(page.getByRole("option")).toHaveCount(1);
@@ -690,6 +699,8 @@ test("drawn shapes are told apart by number, and one name names several", async 
 	// All three selected, one renamed: all are, numbered from the top of the list.
 	await page.keyboard.press("v");
 	await page.keyboard.press("Control+a");
+	// The panel's header names them, and a click on the name renames them.
+	await page.locator("aside").getByRole("button", { name: "3 shapes" }).click();
 	const name = page.getByRole("textbox", { name: "Name" });
 	await expect(name).toHaveValue("Rectangle");
 	await name.fill("Band");
@@ -738,4 +749,79 @@ test("a copy dragged out with Alt keeps its keyframes", async ({ page }) => {
 		copy,
 	);
 	expect(await read(page, (s) => s.doc.animation.tracks.length)).toBe(own * 2);
+});
+
+test("the properties panel is four tabs, and remembers the one that's open", async ({ page }) => {
+	await openEditor(page);
+	const panel = page.locator("aside");
+	const tab = (name: string) => panel.getByRole("tab", { name });
+	const pick = (count: number) =>
+		act(
+			page,
+			(s, n) =>
+				s.select({
+					shapeIds: s.doc.shapes.slice(0, n).map((shape) => shape.id),
+					pointIds: [],
+					edgeIds: [],
+					surfaceKeys: [],
+					editingId: null,
+				}),
+			count,
+		);
+
+	// Nothing selected: the document, the brush, and two tabs greyed out, not gone.
+	await pick(0);
+	await expect(tab("Document")).toHaveAttribute("aria-selected", "true");
+	await expect(panel.getByText("Artboard", { exact: true })).toBeVisible();
+	await expect(tab("Motion")).toBeDisabled();
+	await expect(tab("Effects")).toBeDisabled();
+	await openTab(page, "Style");
+	await expect(panel.getByText("Style for new shapes")).toBeVisible();
+
+	// A shape: the tab stays the one that was open, and a reload keeps it.
+	await pick(1);
+	await expect(tab("Style")).toHaveAttribute("aria-selected", "true");
+	await expect(panel.getByText("Position", { exact: true })).toBeHidden();
+	await openTab(page, "Effects");
+	expect(await read(page, (s) => s.preferences.inspectorTab)).toBe("effects");
+	await openTab(page, "Shape");
+	await expect(panel.getByText("Position", { exact: true })).toBeVisible();
+
+	// A feature that's off is its header alone, and its switch opens it.
+	await openTab(page, "Style");
+	await expect(panel.getByText("Radius", { exact: true })).toBeHidden();
+	await panel.getByRole("switch", { name: "Glow" }).click();
+	expect(await read(page, (s) => s.doc.shapes[0].glow.enabled)).toBe(true);
+	await expect(panel.getByText("Radius", { exact: true })).toBeVisible();
+	await page.keyboard.press("Control+z");
+
+	// The name in the header renames, one shape or several.
+	const name = await read(page, (s) => s.doc.shapes[0].name);
+	await panel.getByRole("button", { name, exact: true }).last().click();
+	const box = page.getByRole("textbox", { name: "Name" });
+	await box.fill("Renamed here");
+	await box.press("Enter");
+	expect(await read(page, (s) => s.doc.shapes[0].name)).toBe("Renamed here");
+
+	// A tab that holds something set is marked.
+	await expect(tab("Effects").getByRole("img", { name: /./ })).toHaveCount(0);
+	await openTab(page, "Effects");
+	await panel.getByRole("button", { name: "Add effect" }).first().click();
+	await page.getByRole("menuitem", { name: /Spin/ }).click();
+	await expect(tab("Effects").getByRole("img")).toHaveCount(1);
+
+	// With a pen in hand and nothing selected, the brush is what's shown.
+	await openTab(page, "Shape");
+	await pick(0);
+	await page.locator("canvas").first().hover();
+	await page.keyboard.press("p");
+	await expect(tab("Style")).toHaveAttribute("aria-selected", "true");
+	await expect(panel.getByText("Style for new shapes")).toBeVisible();
+	await page.keyboard.press("v");
+
+	// Too narrow for the words, the tabs are icons with their names in tooltips; nothing scrolls sideways.
+	await act(page, (s) => s.setPreferences({ sidePanelWidth: 240 }));
+	const strip = panel.getByRole("tablist");
+	expect(await strip.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
+	await expect(tab("Document")).toBeVisible();
 });

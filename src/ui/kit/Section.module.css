@@ -8,7 +8,7 @@
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	min-height: 30px;
+	min-height: 28px;
 	padding-right: 10px;
 }
 
@@ -79,5 +79,76 @@
 
 /* Its panel is searched and nothing in it is what's searched for. */
 .section[data-filtering]:not(:has([data-filter-match])) {
+	display: none;
+}
+
+/* Header only (an empty list): nothing to fold, so no arrow and no pointer. */
+.section[data-header-only]:not([data-filtering], [data-filter-match]) .trigger {
+	cursor: default;
+}
+
+.section[data-header-only]:not([data-filtering], [data-filter-match]) .chevron {
+	visibility: hidden;
+}
+
+/* A feature that's on or off as a whole: its switch where the arrow would be, the row its label. */
+.toggle {
+	cursor: pointer;
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	align-self: stretch;
+	padding-left: 8px;
+	user-select: none;
+}
+
+/* The fields used less often, behind one quiet row. */
+.more {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.moreTrigger {
+	all: unset;
+	box-sizing: border-box;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 24px;
+	color: var(--text-muted);
+	font-size: 11px;
+	user-select: none;
+}
+
+.moreChevron {
+	display: grid;
+	transition: rotate 100ms ease;
+}
+
+.moreTrigger:hover {
+	color: var(--text);
+}
+
+.moreTrigger:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.moreTrigger[data-panel-open] .moreChevron {
+	rotate: 180deg;
+}
+
+.moreBody {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+/* While the panel is searched the fields found show by themselves. */
+.more[data-searching] .moreTrigger {
 	display: none;
 }

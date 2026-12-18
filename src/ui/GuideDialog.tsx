@@ -54,7 +54,8 @@ const StartChapter = () => (
 				<Kbd>Ctrl+K</Kbd> searches commands, view options, templates and layers. Type a few letters
 				and press <Kbd>Enter</Kbd>. The layers list and the inspector each have their own search
 				box. <b>Search layers</b> (<Kbd>Ctrl+F</Kbd>) filters the layers by name.{" "}
-				<b>Search settings</b> filters the inspector.
+				<b>Search settings</b>, the magnifier beside the selection's name, searches every tab of the
+				inspector at once.
 			</p>
 
 			<p>
@@ -80,12 +81,13 @@ const StartChapter = () => (
 			</p>
 
 			<p>
-				With a whole group selected, the inspector has a <b>Group</b> section. Its opacity fades the
-				group as one, so its shapes don't show through each other, and its blend mixes the whole
-				group with what's under it. <b>Group effects</b> spin, pulse, float or fade the group around
-				its own middle. <b>Group transform</b> moves, turns and resizes the whole group around its
-				middle. The diamonds beside these and the group's opacity set keyframes, so a whole group
-				can fly in, spin or fade as one.
+				With a whole group selected, each tab of the inspector starts with the group's own settings,
+				then its members' under <b>Members</b>. Its opacity fades the group as one, so its shapes
+				don't show through each other, and its blend mixes the whole group with what's under it.{" "}
+				<b>Group effects</b> spin, pulse, float or fade the group around its own middle.{" "}
+				<b>Group transform</b> moves, turns and resizes the whole group around its middle. The
+				diamonds beside these and the group's opacity set keyframes, so a whole group can fly in,
+				spin or fade as one.
 			</p>
 		</Topic>
 
@@ -139,7 +141,9 @@ const StartChapter = () => (
 				<li>
 					The layers (every shape, topmost first) and the inspector are on the right. With nothing
 					selected, the inspector shows the document and the brush. With a shape selected, it shows
-					that shape.
+					that shape in four tabs: <b>Shape</b> (where it is), <b>Style</b> (how it's drawn),{" "}
+					<b>Motion</b> (what it rides) and <b>Effects</b>. A dot marks a tab with something set.
+					Click the name at the top to rename what's selected.
 				</li>
 
 				<li>The timeline is at the bottom. The status bar below it describes the active tool.</li>
@@ -423,8 +427,9 @@ const LookChapter = () => (
 
 		<Topic title="The brush">
 			<p>
-				With nothing selected, the inspector shows the brush. The brush is the style of the next
-				shape you draw. The <b>Eyedropper</b> <Kbd>I</Kbd> copies a shape's style to the brush.
+				With nothing selected, the inspector's <b>Style</b> tab shows the brush. The brush is the
+				style of the next shape you draw. The <b>Eyedropper</b> <Kbd>I</Kbd> copies a shape's style
+				to the brush.
 			</p>
 		</Topic>
 	</>
@@ -451,10 +456,9 @@ const AnimateChapter = () => (
 
 		<Topic title="Effects">
 			<p>
-				<b>Effects</b>, at the bottom of the inspector, adds motion that loops automatically: pulse,
-				breathe, spin, sway, float, wiggle, wave, flowing dashes, a line that draws itself, a hue
-				cycle and more. Each effect repeats a whole number of times per loop, so the loop is
-				seamless.
+				The inspector's <b>Effects</b> tab adds motion that loops automatically: pulse, breathe,
+				spin, sway, float, wiggle, wave, flowing dashes, a line that draws itself, a hue cycle and
+				more. Each effect repeats a whole number of times per loop, so the loop is seamless.
 			</p>
 		</Topic>
 
@@ -480,8 +484,9 @@ const AnimateChapter = () => (
 
 			<p>
 				<b>Move along a path.</b> Draw the line to travel (a curve, a circle, anything), select what
-				should travel, and choose <b>Move along a path</b> in its <b>Motion path</b> section, then
-				click the line. It rides the line once per loop: <b>Laps</b> makes it go round more often,
+				should travel, and choose <b>Move along a path</b> in the inspector's <b>Motion</b> tab,
+				then click the line. It rides the line once per loop: <b>Laps</b> makes it go round more
+				often,
 				<b>Start</b> sets where it begins, <b>Turn with path</b> faces it where it's going,{" "}
 				<b>Back and forth</b> sends it to the end and home again. A shape rides by its origin, a
 				group as one by its middle. No keyframes are made: reshape, move or animate the line and

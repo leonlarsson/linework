@@ -26,7 +26,7 @@
 	height: 28px;
 	padding: 0 12px;
 	font-size: 11px;
-	font-weight: 600;
+	font-weight: 500;
 	color: var(--text-muted);
 	user-select: none;
 	transition:
@@ -54,6 +54,48 @@
 
 .tab[data-active] {
 	color: var(--text);
+	font-weight: 600;
+}
+
+.tab[data-disabled] {
+	cursor: default;
+	color: var(--text-faint);
+	background: none;
+}
+
+/* The tabs share the strip's width. */
+.list[data-spread] .tab {
+	flex: 1 1 0;
+	padding: 0 4px;
+}
+
+/* The words don't fit: icons, each named in a tooltip. The name stays for screen readers. */
+.list[data-compact] .tabLabel {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* The icon and the name, with room for nothing else: the mark hangs off its corner. */
+.face {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+/* Something in the tab is set: a dot at the top right of its name, taking no room. */
+.mark {
+	position: absolute;
+	top: 0;
+	right: -7px;
+	width: 4px;
+	height: 4px;
+	border-radius: var(--radius-pill);
+	background: currentColor;
 }
 
 /* The line under the open tab; it slides between tabs. */
@@ -77,12 +119,22 @@
 
 /* A narrow window: the tabs scroll sideways rather than be cut off. */
 @media (max-width: 900px) {
-	.list {
+	.list:not([data-spread]) {
 		overflow-x: auto;
 		scrollbar-width: none;
 	}
 
-	.tab {
+	.list:not([data-spread]) .tab {
 		flex: none;
 	}
+}
+
+/* What's shown is from every tab: none is marked as open. */
+.list[data-none-open] .tab[data-active]:not(:hover) {
+	color: var(--text-muted);
+	font-weight: 500;
+}
+
+.list[data-none-open] .indicator {
+	visibility: hidden;
 }

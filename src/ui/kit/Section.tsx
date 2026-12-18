@@ -1,8 +1,9 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { APP_NAME } from "#/lib/app";
 
+import { Switch } from "./fields/Switch";
 import { Icon, type TIconName } from "./Icon";
 import { matchesFilter, PanelFilter, usePanelFilter } from "./PanelFilter";
 
@@ -47,19 +48,51 @@ interface ISectionProps {
 	defaultOpen?: boolean;
 	/** Remembers in this browser whether it's open. Unique and stable, e.g. "inspector.stroke". */
 	id?: string;
+	/**
+	 * Shows the header alone: a list with nothing in it yet. Its fields are still found by the
+	 * panel's search.
+	 */
+	isHeaderOnly?: boolean;
+	/**
+	 * For a feature that's on or off as a whole (a stroke, a glow): its switch, at the start of
+	 * the header where another section has its arrow. On, the section is open; off, it's the
+	 * header alone, and a click anywhere on it switches it on.
+	 */
+	toggle?: { checked: boolean; onChange: (checked: boolean) => void };
 }
 
 /**
  * A panel section that folds: a header (chevron, title, action) over its fields, with a
  * hairline to the next section. Clicking the header folds it; Enter and Space do too.
  */
-export const Section = ({ title, children, action, defaultOpen = true, id }: ISectionProps) => {
+export const Section = ({
+	title,
+	children,
+	action,
+	defaultOpen = true,
+	id,
+	isHeaderOnly: isEmpty = false,
+	toggle,
+}: ISectionProps) => {
+	const isHeaderOnly = toggle ? !toggle.checked : isEmpty;
+	const switchId = useId();
 	// Kept with the id it belongs to: the same spot in a panel may show another section next.
-	const [fold, setFold] = useState(() => ({ id, isOpen: readIsOpen(id) ?? defaultOpen }));
+	const [fold, setFold] = useState(() => ({
+		id,
+		isOpen: readIsOpen(id) ?? defaultOpen,
+		wasHeaderOnly: isHeaderOnly,
+	}));
 	let isOpen = fold.isOpen;
 	if (fold.id !== id) {
 		isOpen = readIsOpen(id) ?? defaultOpen;
-		setFold({ id, isOpen });
+		setFold({ id, isOpen, wasHeaderOnly: isHeaderOnly });
+	} else if (fold.wasHeaderOnly !== isHeaderOnly) {
+		// Just switched on, or given its first item: it opens, whatever its fold was.
+		isOpen = fold.wasHeaderOnly ? true : isOpen;
+		setFold({ id, isOpen, wasHeaderOnly: isHeaderOnly });
+		if (id && fold.wasHeaderOnly) {
+			rememberIsOpen(id, true);
+		}
 	}
 	// While its panel is searched, a section is open whatever its fold, and the fold is left alone.
 	const query = usePanelFilter();
@@ -68,27 +101,41 @@ export const Section = ({ title, children, action, defaultOpen = true, id }: ISe
 		<Collapsible.Root
 			render={<section />}
 			className={styles.section}
-			open={isOpen || query !== ""}
+			open={query !== "" || (toggle ? toggle.checked : isOpen && !isHeaderOnly)}
+			data-header-only={isHeaderOnly || undefined}
 			data-filtering={(query !== "" && !isTitleFound) || undefined}
 			data-filter-match={isTitleFound || undefined}
 			onOpenChange={(next) => {
-				if (query !== "") {
+				if (query !== "" || isHeaderOnly) {
 					return;
 				}
-				setFold({ id, isOpen: next });
+				setFold({ id, isOpen: next, wasHeaderOnly: isHeaderOnly });
 				if (id) {
 					rememberIsOpen(id, next);
 				}
 			}}
 		>
 			<header className={styles.header}>
-				<Collapsible.Trigger className={styles.trigger}>
-					<span className={styles.chevron}>
-						<Icon name="chevronRight" size={12} />
-					</span>
+				{toggle ? (
+					<label className={styles.toggle} htmlFor={switchId}>
+						<Switch
+							id={switchId}
+							label={title}
+							checked={toggle.checked}
+							onChange={toggle.onChange}
+						/>
 
-					<h3 className={styles.title}>{title}</h3>
-				</Collapsible.Trigger>
+						<h3 className={styles.title}>{title}</h3>
+					</label>
+				) : (
+					<Collapsible.Trigger className={styles.trigger}>
+						<span className={styles.chevron}>
+							<Icon name="chevronRight" size={12} />
+						</span>
+
+						<h3 className={styles.title}>{title}</h3>
+					</Collapsible.Trigger>
+				)}
 
 				{action && <div className={styles.action}>{action}</div>}
 			</header>
@@ -96,6 +143,51 @@ export const Section = ({ title, children, action, defaultOpen = true, id }: ISe
 			<Collapsible.Panel className={styles.body} data-section-body="">
 				{isTitleFound ? <PanelFilter query="">{children}</PanelFilter> : children}
 			</Collapsible.Panel>
+		</Collapsible.Root>
+	);
+};
+
+interface IMoreProps {
+	/** Remembers in this browser whether it's open. Unique and stable, e.g. "stroke-more". */
+	id: string;
+	/** The fields used less often. */
+	children: ReactNode;
+}
+
+/**
+ * The rarely used fields of a section, behind one row that says "More". Open while the panel
+ * is searched, so they're found.
+ */
+export const More = ({ id, children }: IMoreProps) => {
+	const [fold, setFold] = useState(() => ({ id, isOpen: readIsOpen(id) ?? false }));
+	let isOpen = fold.isOpen;
+	if (fold.id !== id) {
+		isOpen = readIsOpen(id) ?? false;
+		setFold({ id, isOpen });
+	}
+	const query = usePanelFilter();
+	return (
+		<Collapsible.Root
+			className={styles.more}
+			data-searching={query !== "" || undefined}
+			open={isOpen || query !== ""}
+			onOpenChange={(next) => {
+				if (query !== "") {
+					return;
+				}
+				setFold({ id, isOpen: next });
+				rememberIsOpen(id, next);
+			}}
+		>
+			<Collapsible.Trigger className={styles.moreTrigger}>
+				<span>More</span>
+
+				<span className={styles.moreChevron}>
+					<Icon name="chevronDown" size={12} />
+				</span>
+			</Collapsible.Trigger>
+
+			<Collapsible.Panel className={styles.moreBody}>{children}</Collapsible.Panel>
 		</Collapsible.Root>
 	);
 };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { pointProperty, surfaceProperty } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
@@ -29,6 +29,7 @@ import {
 	flipSelection,
 	keyPoints,
 	markSelectionAsDots,
+	renameGroup,
 	renameShape,
 	resetTransforms,
 	selectAllSurfaces,
@@ -51,9 +52,11 @@ import {
 import { selectLinked, unlinkSelection } from "#/editor/links";
 import {
 	editedShape,
+	type IPreferences,
 	type ISelection,
 	NO_SELECTION,
 	selectedShapes,
+	type TToolId,
 	useEditor,
 } from "#/editor/store";
 import {
@@ -83,6 +86,8 @@ import {
 	Hint,
 	IconButton,
 	IconButtonGroup,
+	InlineText,
+	More,
 	NumberField,
 	PanelFilter,
 	PickField,
@@ -92,8 +97,9 @@ import {
 	SelectField,
 	SliderField,
 	SwitchField,
+	Tabs,
 	TextAreaField,
-	TextField,
+	type TIconName,
 	Tooltip,
 	VectorField,
 } from "./kit";
@@ -135,16 +141,6 @@ const DocumentSections = ({ doc }: { doc: TDoc }) => {
 	return (
 		<>
 			<Section title="Artboard" icon="image" id="doc-artboard">
-				<TextField
-					label="Name"
-					value={doc.name}
-					onChange={(name) =>
-						commit((draft) => {
-							draft.name = name.trim() || "Untitled";
-						})
-					}
-				/>
-
 				<VectorField
 					label="Size"
 					labels={["W", "H"]}
@@ -407,36 +403,25 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 	const { trail } = follow;
 	const change = changeTrail;
 	return (
-		<Section title="Trail" id="trail">
-			<SwitchField
-				label="Leave a trail"
-				hint="Draws the stretch of the path just behind it, as a comet's tail or a streak of light."
-				checked={trail.enabled}
-				onChange={(enabled) => change({ enabled })}
-			/>
-
-			<NumberField
-				label="Length"
-				hint="How much of the path behind it is drawn."
-				value={trail.length}
-				min={1}
-				max={8000}
-				step={1}
-				suffix="px"
-				disabled={!trail.enabled}
-				onChange={(length) => change({ length }, "trail-length")}
-			/>
-
-			<NumberField
-				label="Width"
-				hint="How wide the trail is where it meets what leaves it."
-				value={trail.width}
+		<Section
+			title="Trail"
+			id="trail"
+			toggle={{ checked: trail.enabled, onChange: (enabled) => change({ enabled }) }}
+		>
+			<VectorField
+				label="Size"
+				labels={["L", "W"]}
+				hint="How much of the path behind it is drawn, and how wide it is where it meets what leaves it."
+				value={[trail.length, trail.width]}
 				min={0.5}
-				max={400}
-				step={0.5}
-				suffix="px"
+				step={1}
 				disabled={!trail.enabled}
-				onChange={(width) => change({ width }, "trail-width")}
+				onChange={([length, width]) =>
+					change(
+						{ length: Math.min(Math.max(length, 1), 8000), width: Math.min(width, 400) },
+						"trail-size",
+					)
+				}
 			/>
 
 			<ColorField
@@ -463,14 +448,6 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 				onChange={(fades) => change({ fades })}
 			/>
 
-			<SwitchField
-				label="Stretch with speed"
-				hint="Longer while it moves fast and shorter while it moves slowly."
-				checked={trail.stretchesWithSpeed}
-				disabled={!trail.enabled}
-				onChange={(stretchesWithSpeed) => change({ stretchesWithSpeed })}
-			/>
-
 			<NumberField
 				label="Glow"
 				hint="How far the trail glows around itself. 0 is no glow."
@@ -483,14 +460,24 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 				onChange={(glowRadius) => change({ glowRadius }, "trail-glow")}
 			/>
 
-			<SelectField
-				label="Blend"
-				hint="How the trail mixes with what's under it."
-				value={trail.blend}
-				options={BLENDS}
-				disabled={!trail.enabled}
-				onChange={(blend) => change({ blend })}
-			/>
+			<More id="trail-more">
+				<SwitchField
+					label="Stretch with speed"
+					hint="Longer while it moves fast and shorter while it moves slowly."
+					checked={trail.stretchesWithSpeed}
+					disabled={!trail.enabled}
+					onChange={(stretchesWithSpeed) => change({ stretchesWithSpeed })}
+				/>
+
+				<SelectField
+					label="Blend"
+					hint="How the trail mixes with what's under it."
+					value={trail.blend}
+					options={BLENDS}
+					disabled={!trail.enabled}
+					onChange={(blend) => change({ blend })}
+				/>
+			</More>
 		</Section>
 	);
 };
@@ -585,33 +572,11 @@ const FollowSection = () => {
 				}}
 			/>
 
-			<VectorField
-				label="Offset"
-				hint="How far from the line it rides, across and down."
-				value={follow.offset}
-				step={1}
-				onChange={([x, y]) => changeFollow({ offset: [x, y] }, "follow-offset")}
-			/>
-
 			<SwitchField
 				label="Turn with path"
 				hint="Turns to face where it's going. Draw it facing right."
 				checked={follow.turnsWithLine}
 				onChange={(turnsWithLine) => changeFollow({ turnsWithLine })}
-			/>
-
-			<SwitchField
-				label="Reverse"
-				hint="Goes along the line from its end to its start."
-				checked={follow.isReversed}
-				onChange={(isReversed) => changeFollow({ isReversed })}
-			/>
-
-			<SwitchField
-				label="Back and forth"
-				hint="Goes to the end and comes back, instead of starting over."
-				checked={follow.goesBackAndForth}
-				onChange={(goesBackAndForth) => changeFollow({ goesBackAndForth })}
 			/>
 
 			<FieldRow>
@@ -627,6 +592,30 @@ const FollowSection = () => {
 					</Button>
 				</Tooltip>
 			</FieldRow>
+
+			<More id="follow-more">
+				<VectorField
+					label="Offset"
+					hint="How far from the line it rides, across and down."
+					value={follow.offset}
+					step={1}
+					onChange={([x, y]) => changeFollow({ offset: [x, y] }, "follow-offset")}
+				/>
+
+				<SwitchField
+					label="Reverse"
+					hint="Goes along the line from its end to its start."
+					checked={follow.isReversed}
+					onChange={(isReversed) => changeFollow({ isReversed })}
+				/>
+
+				<SwitchField
+					label="Back and forth"
+					hint="Goes to the end and comes back, instead of starting over."
+					checked={follow.goesBackAndForth}
+					onChange={(goesBackAndForth) => changeFollow({ goesBackAndForth })}
+				/>
+			</More>
 		</Section>
 	);
 };
@@ -637,28 +626,6 @@ const TrailSectionOfSelection = () => {
 	const selection = useEditor((s) => s.selection);
 	const follow = followOfRiders(ridersOf({ doc, selection }));
 	return follow ? <TrailSection follow={follow} /> : null;
-};
-
-/** One name for all the selected shapes, each given its number. */
-const NamesSection = ({ shapes }: { shapes: TShape[] }) => {
-	// The name they already share, numbers aside.
-	const bases = new Set(shapes.map((shape) => shape.name.replace(/ \d+$/, "")));
-	const shared = bases.size === 1 ? [...bases][0] : "";
-	return (
-		<Section title="Layers" id="layer-names">
-			<TextField
-				label="Name"
-				hint="Names every selected layer, numbered from the top of the list down."
-				value={shared}
-				placeholder="Mixed"
-				onChange={(name) => {
-					if (name.trim() !== "" && name.trim() !== shared) {
-						renameShape(shapes[0].id, name);
-					}
-				}}
-			/>
-		</Section>
-	);
 };
 
 /** A button that names a shape and selects it, outlining it on the canvas while pointed at. */
@@ -888,105 +855,112 @@ const GroupKeyButton = ({ group, properties, name }: IGroupKeyButtonProps) => {
 	);
 };
 
-/** What a group has as one thing: how much of it shows, how it blends, its motion and effects. */
-const GroupSection = ({ group }: { group: TGroup }) => {
-	// As it stands at the playhead: its values may have keyframes.
+/** A group's values as they stand at the playhead: they may have keyframes. */
+const useGroupValue = (group: TGroup) => {
 	const animation = useEditor((s) => s.doc.animation);
 	const time = useEditor((s) => s.time);
-	const at = (property: TGroupProperty) => groupValueAt({ animation }, group, property, time);
+	return (property: TGroupProperty) => groupValueAt({ animation }, group, property, time);
+};
+
+/** How a group shows as one thing: how much of it, and how it blends. */
+const GroupLookSection = ({ group }: { group: TGroup }) => {
+	const at = useGroupValue(group);
 	const opacity = at("opacity");
-	const [x, y, scaleX, scaleY] = [at("x"), at("y"), at("scaleX"), at("scaleY")];
 	return (
-		<>
-			<Section title="Group" id="group-look">
-				<SliderField
-					label="Opacity"
-					hint="Fades the group as one: its shapes don't show through each other."
-					value={Math.round(opacity * 100)}
-					min={0}
-					max={100}
-					step={1}
-					suffix="%"
-					action={<GroupKeyButton group={group} properties={["opacity"]} name="opacity" />}
-					onChange={(value) => changeGroupValue(group.id, "opacity", value / 100)}
-				/>
+		<Section title="Group" id="group-look">
+			<SliderField
+				label="Opacity"
+				hint="Fades the group as one: its shapes don't show through each other."
+				value={Math.round(opacity * 100)}
+				min={0}
+				max={100}
+				step={1}
+				suffix="%"
+				action={<GroupKeyButton group={group} properties={["opacity"]} name="opacity" />}
+				onChange={(value) => changeGroupValue(group.id, "opacity", value / 100)}
+			/>
 
-				<SelectField
-					label="Blend"
-					hint="How the group as a whole mixes with what's under it."
-					value={group.blend}
-					options={BLENDS}
-					onChange={(blend) =>
-						changeGroup(group.id, (draft) => {
-							draft.blend = blend;
-						})
-					}
-				/>
-			</Section>
-
-			<Section title="Group transform" id="group-transform">
-				<VectorField
-					label="Position"
-					hint="How far the whole group is moved from where its shapes are. Set keyframes to animate it."
-					value={[Math.round(x * 100) / 100, Math.round(y * 100) / 100]}
-					step={1}
-					action={<GroupKeyButton group={group} properties={["x", "y"]} name="position" />}
-					onChange={([nextX, nextY]) => {
-						if (nextX !== x) {
-							changeGroupValue(group.id, "x", nextX);
-						}
-						if (nextY !== y) {
-							changeGroupValue(group.id, "y", nextY);
-						}
-					}}
-				/>
-
-				<NumberField
-					label="Rotation"
-					hint="Turns the whole group around its middle."
-					value={Math.round(at("rotation") * 100) / 100}
-					step={1}
-					suffix="°"
-					action={<GroupKeyButton group={group} properties={["rotation"]} name="rotation" />}
-					onChange={(value) => changeGroupValue(group.id, "rotation", value)}
-				/>
-
-				<VectorField
-					label="Scale"
-					labels={["W", "H"]}
-					hint="Resizes the whole group around its middle."
-					value={[Math.round(scaleX * 1000) / 10, Math.round(scaleY * 1000) / 10]}
-					step={1}
-					suffix="%"
-					action={<GroupKeyButton group={group} properties={["scaleX", "scaleY"]} name="scale" />}
-					onChange={([nextX, nextY]) => {
-						if (nextX / 100 !== scaleX) {
-							changeGroupValue(group.id, "scaleX", nextX / 100);
-						}
-						if (nextY / 100 !== scaleY) {
-							changeGroupValue(group.id, "scaleY", nextY / 100);
-						}
-					}}
-				/>
-			</Section>
-
-			<EffectsSection
-				title="Group effects"
-				id="group-effects"
-				effects={group.effects}
-				isForGroup
-				onChange={(recipe, coalesce) =>
-					changeGroup(group.id, (draft) => recipe(draft.effects), coalesce && `group-${coalesce}`)
+			<SelectField
+				label="Blend"
+				hint="How the group as a whole mixes with what's under it."
+				value={group.blend}
+				options={BLENDS}
+				onChange={(blend) =>
+					changeGroup(group.id, (draft) => {
+						draft.blend = blend;
+					})
 				}
 			/>
-		</>
+		</Section>
 	);
 };
 
-const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
+/** Where a group is as one thing: moved, turned and resized around its middle. */
+const GroupSection = ({ group }: { group: TGroup }) => {
+	const at = useGroupValue(group);
+	const [x, y, scaleX, scaleY] = [at("x"), at("y"), at("scaleX"), at("scaleY")];
+	return (
+		<Section title="Group" id="group-transform">
+			<VectorField
+				label="Position"
+				hint="How far the whole group is moved from where its shapes are. Set keyframes to animate it."
+				value={[Math.round(x * 100) / 100, Math.round(y * 100) / 100]}
+				step={1}
+				action={<GroupKeyButton group={group} properties={["x", "y"]} name="position" />}
+				onChange={([nextX, nextY]) => {
+					if (nextX !== x) {
+						changeGroupValue(group.id, "x", nextX);
+					}
+					if (nextY !== y) {
+						changeGroupValue(group.id, "y", nextY);
+					}
+				}}
+			/>
+
+			<NumberField
+				label="Rotation"
+				hint="Turns the whole group around its middle."
+				value={Math.round(at("rotation") * 100) / 100}
+				step={1}
+				suffix="°"
+				action={<GroupKeyButton group={group} properties={["rotation"]} name="rotation" />}
+				onChange={(value) => changeGroupValue(group.id, "rotation", value)}
+			/>
+
+			<VectorField
+				label="Scale"
+				labels={["W", "H"]}
+				hint="Resizes the whole group around its middle."
+				value={[Math.round(scaleX * 1000) / 10, Math.round(scaleY * 1000) / 10]}
+				step={1}
+				suffix="%"
+				action={<GroupKeyButton group={group} properties={["scaleX", "scaleY"]} name="scale" />}
+				onChange={([nextX, nextY]) => {
+					if (nextX / 100 !== scaleX) {
+						changeGroupValue(group.id, "scaleX", nextX / 100);
+					}
+					if (nextY / 100 !== scaleY) {
+						changeGroupValue(group.id, "scaleY", nextY / 100);
+					}
+				}}
+			/>
+		</Section>
+	);
+};
+
+interface ITransformSectionProps extends IShapeSectionsProps {
+	isOfMembers?: boolean;
+}
+
+const TransformSection = ({ shown, shapeIds, isOfMembers }: ITransformSectionProps) => {
 	const { transform } = shown;
 	return (
-		<Section title="Transform" icon="maximize" id="shape-transform">
+		<Section
+			title="Transform"
+			// Under a group it's the members' own, and starts folded: the group's is the one above.
+			id={isOfMembers ? "member-transform" : "shape-transform"}
+			defaultOpen={!isOfMembers}
+		>
 			<VectorField
 				label="Position"
 				value={[transform.x, transform.y]}
@@ -1028,64 +1002,77 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				}}
 			/>
 
-			<VectorField
-				label="Origin"
-				value={[shown.origin[0], shown.origin[1]]}
+			<Field label="Orientation">
+				<span className={styles.buttonSets}>
+					<IconButtonGroup>
+						<IconButton
+							size="sm"
+							icon="flipH"
+							label="Flip horizontal"
+							onClick={() => flipSelection("horizontal")}
+						/>
+
+						<IconButton
+							size="sm"
+							icon="flipV"
+							label="Flip vertical"
+							onClick={() => flipSelection("vertical")}
+						/>
+
+						<IconButton
+							size="sm"
+							icon="rotateCcw"
+							label="Rotate 90° counterclockwise"
+							onClick={() => turnSelection(-90)}
+						/>
+
+						<IconButton
+							size="sm"
+							icon="rotateCw"
+							label="Rotate 90° clockwise"
+							onClick={() => turnSelection(90)}
+						/>
+					</IconButtonGroup>
+
+					<IconButtonGroup>
+						<IconButton size="sm" icon="reset" label="Reset transform" onClick={resetTransforms} />
+
+						<IconButton size="sm" icon="merge" label="Apply transform" onClick={applyTransforms} />
+					</IconButtonGroup>
+				</span>
+			</Field>
+
+			<NumberField
+				label="Corner radius"
+				value={shown.cornerRadius}
+				min={0}
+				max={10000}
 				step={1}
-				hint="The point the shape rotates and scales around."
-				action={
-					<IconButton
-						size="sm"
-						icon="target"
-						label="Center origin"
-						about="Moves the origin to the middle of the shape."
-						onClick={() => changeShapes(shapeIds, (draft) => centerOrigin(draft))}
-					/>
-				}
-				onChange={(origin) =>
-					changeShapes(shapeIds, (draft) => moveOrigin(draft, origin), "origin")
-				}
+				hint="Rounds every corner where two edges meet. A point can have a radius of its own, set while editing points."
+				action={<KeyButton shapeIds={shapeIds} property="cornerRadius" name="corner radius" />}
+				onChange={(value) => changeAnimated(shapeIds, "cornerRadius", value)}
 			/>
 
-			<Field label="Orientation">
-				<IconButtonGroup>
-					<IconButton
-						size="sm"
-						icon="flipH"
-						label="Flip horizontal"
-						onClick={() => flipSelection("horizontal")}
-					/>
-
-					<IconButton
-						size="sm"
-						icon="flipV"
-						label="Flip vertical"
-						onClick={() => flipSelection("vertical")}
-					/>
-
-					<IconButton
-						size="sm"
-						icon="rotateCcw"
-						label="Rotate 90° counterclockwise"
-						onClick={() => turnSelection(-90)}
-					/>
-
-					<IconButton
-						size="sm"
-						icon="rotateCw"
-						label="Rotate 90° clockwise"
-						onClick={() => turnSelection(90)}
-					/>
-				</IconButtonGroup>
-			</Field>
-
-			<Field label="Reset">
-				<IconButtonGroup>
-					<IconButton size="sm" icon="reset" label="Reset transform" onClick={resetTransforms} />
-
-					<IconButton size="sm" icon="merge" label="Apply transform" onClick={applyTransforms} />
-				</IconButtonGroup>
-			</Field>
+			<More id="shape-transform-more">
+				<VectorField
+					label="Origin"
+					value={[shown.origin[0], shown.origin[1]]}
+					step={1}
+					hint="The point the shape rotates and scales around."
+					action={
+						<IconButton
+							size="sm"
+							icon="target"
+							label="Center origin"
+							about="Moves the origin to the middle of the shape."
+							onClick={() => changeShapes(shapeIds, (draft) => centerOrigin(draft))}
+						/>
+					}
+					onChange={(origin) =>
+						changeShapes(shapeIds, (draft) => moveOrigin(draft, origin), "origin")
+					}
+				/>
+			</More>
 		</Section>
 	);
 };
@@ -1101,17 +1088,6 @@ const AppearanceSection = ({ shown, shapeIds }: IShapeSectionsProps) => (
 			suffix="%"
 			action={<KeyButton shapeIds={shapeIds} property="opacity" name="opacity" />}
 			onChange={(value) => changeAnimated(shapeIds, "opacity", value / 100)}
-		/>
-
-		<NumberField
-			label="Corner radius"
-			value={shown.cornerRadius}
-			min={0}
-			max={10000}
-			step={1}
-			hint="Rounds every corner where two edges meet. A point can have a radius of its own, set while editing points."
-			action={<KeyButton shapeIds={shapeIds} property="cornerRadius" name="corner radius" />}
-			onChange={(value) => changeAnimated(shapeIds, "cornerRadius", value)}
 		/>
 
 		<SelectField
@@ -1543,6 +1519,121 @@ const SelectionSection = ({ shape, shown, selection, doc }: ISelectionSectionPro
 
 // ---------------------------------------------------------------- the panel
 
+/** The panel's tabs: one for each kind of work done on a shape. */
+type TTab = IPreferences["inspectorTab"];
+const TAB_ORDER: TTab[] = ["shape", "style", "motion", "effects"];
+/** Shown in place of the words where the panel is too narrow for them. */
+const TAB_ICONS: Record<TTab, TIconName> = {
+	shape: "shapes",
+	style: "palette",
+	motion: "waves",
+	effects: "wand",
+};
+const TAB_LABELS: Record<TTab, string> = {
+	shape: "Shape",
+	style: "Style",
+	motion: "Motion",
+	effects: "Effects",
+};
+/** The tools that make shapes: with one in hand and nothing selected, the look they'll draw with is shown. */
+const DRAWING_TOOLS: TToolId[] = [
+	"pen",
+	"pencil",
+	"dot",
+	"rect",
+	"ellipse",
+	"polygon",
+	"star",
+	"grid",
+	"text",
+];
+
+/** A heading inside a tab: what follows belongs to something else than what's above it. */
+const Subheader = ({ kind, title }: { kind: string; title: string }) => (
+	<header className={styles.subheader}>
+		<span className={styles.kind}>{kind}</span>
+
+		<span className={styles.title}>{title}</span>
+	</header>
+);
+
+interface IPanelHeaderProps {
+	kind: string;
+	name: string;
+	/** Renames what's shown; without it the name is only said. */
+	onRename?: (name: string) => void;
+	/** What the rename box starts with, when that isn't the name as shown ("3 shapes"). */
+	renameFrom?: string;
+	query: string;
+	onQuery: (query: string) => void;
+}
+
+/** The panel's first row: what's selected, by kind and name, and the search over every tab. */
+const PanelHeader = ({ kind, name, onRename, renameFrom, query, onQuery }: IPanelHeaderProps) => {
+	const [isRenaming, setRenaming] = useState(false);
+	const [isSearching, setSearching] = useState(false);
+	const box = useRef<HTMLInputElement>(null);
+	if (isSearching || query !== "") {
+		return (
+			// Left empty, the search gives the row back to the name.
+			<header
+				className={styles.header}
+				data-searching=""
+				onBlur={() => {
+					if (query === "") {
+						setSearching(false);
+					}
+				}}
+			>
+				<SearchField
+					label="Search settings"
+					placeholder="Search settings"
+					value={query}
+					inputRef={box}
+					onChange={onQuery}
+				/>
+			</header>
+		);
+	}
+	return (
+		<header className={styles.header}>
+			<span className={styles.kind}>{kind}</span>
+
+			{isRenaming && onRename ? (
+				<InlineText
+					label="Name"
+					value={renameFrom ?? name}
+					startsFocused
+					onChange={onRename}
+					onDone={() => setRenaming(false)}
+				/>
+			) : onRename ? (
+				<Tooltip label="Rename">
+					<button type="button" className={styles.name} onClick={() => setRenaming(true)}>
+						{name}
+					</button>
+				</Tooltip>
+			) : (
+				<span className={styles.title}>{name}</span>
+			)}
+
+			<span className={styles.headerEnd}>
+				<IconButton
+					size="sm"
+					icon="search"
+					label="Search settings"
+					isBare
+					onClick={() => {
+						setSearching(true);
+						// The box is drawn in place of the name; it takes the keyboard once it's there.
+						setTimeout(() => box.current?.focus(), 0);
+					}}
+				/>
+			</span>
+		</header>
+	);
+};
+
 /** The properties of whatever is selected: the document and the brush when nothing is. */
 export const Inspector = () => {
 	const doc = useEditor((s) => s.doc);
@@ -1551,31 +1642,34 @@ export const Inspector = () => {
 	const selection = useEditor((s) => s.selection);
 	const brush = useEditor((s) => s.brush);
 	const setBrush = useEditor((s) => s.setBrush);
+	const tool = useEditor((s) => s.tool);
+	const remembered = useEditor((s) => s.preferences.inspectorTab);
+	const setPreferences = useEditor((s) => s.setPreferences);
 	const [query, setQuery] = useState("");
 	const editing = editedShape({ doc, selection });
 	const shapes = editing ? [editing] : selectedShapes({ doc, selection });
 	const first = shapes[0];
+	const group = first && !editing ? wholeGroupOf(doc, shapes) : undefined;
+	// Some moments call for a tab of their own, until another is picked: points being edited
+	// are in Shape, and with a drawing tool in hand and nothing selected, Style is what it'll draw with.
+	const moment = editing ? "editing" : !first && DRAWING_TOOLS.includes(tool) ? "drawing" : "";
+	const [passed, setPassed] = useState("");
+	if (passed !== "" && passed !== moment) {
+		setPassed("");
+	}
 	// A different thing to show starts at its top, not where the last one was scrolled to.
 	const scroller = useRef<HTMLDivElement>(null);
 	const shownKey = `${editing ? "editing" : "shapes"}:${shapes.map((shape) => shape.id).join()}`;
-	useEffect(() => {
-		// Read so the effect runs again for each new thing shown.
-		if (shownKey && scroller.current) {
-			scroller.current.scrollTop = 0;
-		}
-	}, [shownKey]);
-	const search = (
-		<div className={styles.search}>
-			<SearchField
-				label="Search settings"
-				placeholder="Search settings"
-				value={query}
-				onChange={setQuery}
-			/>
-		</div>
-	);
-	const nothingFound = <p className={styles.nothingFound}>No matching settings.</p>;
 
+	const content: Record<TTab, ReactNode> = {
+		shape: null,
+		style: null,
+		motion: null,
+		effects: null,
+	};
+	const off: Partial<Record<TTab, string>> = {};
+	const marks: Partial<Record<TTab, string>> = {};
+	let header: ReactNode;
 	if (!first) {
 		const brushTarget: ILookTarget = {
 			look: brush,
@@ -1594,79 +1688,80 @@ export const Inspector = () => {
 			swatches: doc.palette,
 			idPrefix: "brush",
 		};
-		return (
-			<div ref={scroller} className={styles.inspector} data-reserves-action="">
-				<header className={styles.header}>
-					<span className={styles.kind}>Document</span>
+		// The document is renamed by its name in the bar at the top.
+		header = <PanelHeader kind="Document" name={doc.name} query={query} onQuery={setQuery} />;
+		content.shape = <DocumentSections doc={doc} />;
+		content.style = (
+			<>
+				<Subheader kind="Brush" title="Style for new shapes" />
 
-					<span className={styles.title}>{doc.name}</span>
-				</header>
+				<StrokeSection target={brushTarget} />
 
-				{search}
+				<FillSection target={brushTarget} />
 
-				<PanelFilter query={query}>
-					<DocumentSections doc={doc} />
+				<GlowSection target={brushTarget} />
 
-					<header className={styles.subheader}>
-						<span className={styles.kind}>Brush</span>
-
-						<span className={styles.title}>Style for new shapes</span>
-					</header>
-
-					<StrokeSection target={brushTarget} />
-
-					<FillSection target={brushTarget} />
-
-					<GlowSection target={brushTarget} />
-
-					<DotsSection target={brushTarget} />
-				</PanelFilter>
-
-				{nothingFound}
-			</div>
+				<DotsSection target={brushTarget} />
+			</>
 		);
-	}
-
-	const shapeIds = shapes.map((shape) => shape.id);
-	const group = wholeGroupOf(doc, shapes);
-	const shown = poseShape(doc, first, time, false);
-	const target = lookTargetOf(shown, shapeIds, doc.palette);
-	const props = { shown, shapeIds, doc };
-	return (
-		<div ref={scroller} className={styles.inspector} data-reserves-action="">
-			<header className={styles.header}>
-				<span className={styles.kind}>
-					{editing
+		off.motion = "Select a shape";
+		off.effects = "Select a shape";
+	} else {
+		const shapeIds = shapes.map((shape) => shape.id);
+		const shown = poseShape(doc, first, time, false);
+		const target = lookTargetOf(shown, shapeIds, doc.palette);
+		const props = { shown, shapeIds, doc };
+		// The name several shapes share, numbers aside: what renaming them starts from.
+		const bases = new Set(shapes.map((shape) => shape.name.replace(/ \d+$/, "")));
+		const members = group ? (
+			<Subheader
+				kind="Members"
+				title={`${shapes.length} ${shapes.length === 1 ? "shape" : "shapes"}`}
+			/>
+		) : null;
+		header = (
+			<PanelHeader
+				kind={
+					editing
 						? "Editing"
 						: group
 							? "Group"
 							: shapes.every((shape) => shape.text)
 								? "Text"
-								: "Shape"}
-				</span>
-
-				<span className={styles.title}>
-					{group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
-				</span>
-			</header>
-
-			{search}
-
-			<PanelFilter query={query}>
+								: "Shape"
+				}
+				name={group ? group.name : shapes.length === 1 ? first.name : `${shapes.length} shapes`}
+				renameFrom={
+					!group && shapes.length > 1 ? (bases.size === 1 ? [...bases][0] : "") : undefined
+				}
+				onRename={(name) => {
+					if (name.trim() === "") {
+						return;
+					}
+					if (group) {
+						renameGroup(group.id, name);
+					} else {
+						renameShape(first.id, name);
+					}
+				}}
+				query={query}
+				onQuery={setQuery}
+			/>
+		);
+		content.shape = (
+			<>
 				{editing && (
 					<SelectionSection shape={editing} shown={shown} selection={selection} doc={doc} />
 				)}
 
 				{shown.picture && (
-					<Section title="Image" icon="image" id="shape-picture">
+					<Section title="Image" id="shape-picture">
 						<Hint>
 							{shown.picture.width} × {shown.picture.height} px. The image fills the shape's bounds.
 							To trace over it, lower its opacity and lock its layer.
 						</Hint>
 					</Section>
 				)}
-
-				{!editing && !group && shapes.length > 1 && <NamesSection shapes={shapes} />}
 
 				{first.text && shapes.length === 1 && <TextSection shape={first} />}
 
@@ -1676,17 +1771,20 @@ export const Inspector = () => {
 					<CarriedTextSection texts={textsOnLine(doc, first.id)} />
 				)}
 
-				{group && !editing && <GroupSection group={group} />}
+				{group && <GroupSection group={group} />}
 
-				<TransformSection {...props} />
+				{members}
 
-				{!editing && <FollowSection />}
-
-				{!editing && <TrailSectionOfSelection />}
+				<TransformSection {...props} isOfMembers={group !== undefined} />
 
 				<LinkSection shapes={shapes} />
+			</>
+		);
+		content.style = (
+			<>
+				{group && <GroupLookSection group={group} />}
 
-				<AppearanceSection {...props} />
+				{members}
 
 				<StrokeSection target={target} />
 
@@ -1694,11 +1792,43 @@ export const Inspector = () => {
 
 				<FacetsSection {...props} />
 
+				<AppearanceSection {...props} />
+
 				<GlowSection target={target} />
 
 				<DotsSection target={target} />
+			</>
+		);
+		if (editing) {
+			off.motion = "Leave point editing first";
+		} else {
+			content.motion = (
+				<>
+					<FollowSection />
 
-				<SymmetrySection {...props} />
+					<TrailSectionOfSelection />
+				</>
+			);
+		}
+		content.effects = (
+			<>
+				{group && (
+					<EffectsSection
+						title="Group effects"
+						id="group-effects"
+						effects={group.effects}
+						isForGroup
+						onChange={(recipe, coalesce) =>
+							changeGroup(
+								group.id,
+								(draft) => recipe(draft.effects),
+								coalesce && `group-${coalesce}`,
+							)
+						}
+					/>
+				)}
+
+				{members}
 
 				<EffectsSection
 					effects={first.effects}
@@ -1708,9 +1838,71 @@ export const Inspector = () => {
 						changeShapes(shapeIds, (draft) => recipe(draft.effects), coalesce)
 					}
 				/>
-			</PanelFilter>
 
-			{nothingFound}
+				<SymmetrySection {...props} />
+			</>
+		);
+		if (!editing && followOfRiders(ridersOf({ doc, selection }))) {
+			marks.motion = "On a motion path";
+		}
+		if (first.effects.length > 0 || first.symmetry.kind !== "none" || group?.effects.length) {
+			marks.effects = "Has effects";
+		}
+	}
+	const wanted = moment !== "" && passed !== moment ? (editing ? "shape" : "style") : remembered;
+	const open: TTab = off[wanted] ? "shape" : wanted;
+	useEffect(() => {
+		// Read so the effect runs again for each new thing shown, and for each tab.
+		if (shownKey && open && scroller.current) {
+			scroller.current.scrollTop = 0;
+		}
+	}, [shownKey, open]);
+	const isSearched = query.trim() !== "";
+	return (
+		<div className={styles.inspector} data-reserves-action="">
+			{header}
+
+			<div className={styles.tabs}>
+				<Tabs
+					value={open}
+					isSpread
+					showsNoneOpen={isSearched}
+					tabs={TAB_ORDER.map((value) => ({
+						value,
+						label: value === "shape" && !first ? "Document" : TAB_LABELS[value],
+						icon: value === "shape" && !first ? "file" : TAB_ICONS[value],
+						disabled: off[value] !== undefined,
+						hint: off[value],
+						isMarked: marks[value] !== undefined,
+						markLabel: marks[value],
+					}))}
+					onChange={(value) => {
+						setPreferences({ inspectorTab: value });
+						setPassed(moment);
+						setQuery("");
+					}}
+				/>
+			</div>
+
+			<div ref={scroller} className={styles.body}>
+				<PanelFilter query={query}>
+					{isSearched
+						? // Searched: what's found in every tab, each under its tab's name.
+							TAB_ORDER.filter((value) => !off[value]).map((value) => (
+								<div key={value} className={styles.found}>
+									<Subheader
+										kind="In"
+										title={value === "shape" && !first ? "Document" : TAB_LABELS[value]}
+									/>
+
+									{content[value]}
+								</div>
+							))
+						: content[open]}
+				</PanelFilter>
+
+				<p className={styles.nothingFound}>No matching settings.</p>
+			</div>
 		</div>
 	);
 };

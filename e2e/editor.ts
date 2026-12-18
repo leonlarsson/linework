@@ -80,3 +80,16 @@ export const onCanvas = async (page: Page, point: [number, number]) => {
 		y: (box?.y ?? 0) + point[1] * view.zoom + view.y,
 	};
 };
+
+/** Opens a tab of the properties panel: Shape (Document when nothing is selected), Style, Motion or Effects. */
+export const openTab = (page: Page, name: "Shape" | "Document" | "Style" | "Motion" | "Effects") =>
+	page.locator("aside").getByRole("tab", { name }).click();
+
+/** Types into the properties panel's search, which is behind a button until it's used. */
+export const searchSettings = async (page: Page, text: string) => {
+	const box = page.getByPlaceholder("Search settings");
+	if (!(await box.isVisible())) {
+		await page.getByRole("button", { name: "Search settings" }).click();
+	}
+	await box.fill(text);
+};

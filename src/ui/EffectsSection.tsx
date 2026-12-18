@@ -53,6 +53,7 @@ export const EffectsSection = ({
 			title={title}
 			icon="repeat"
 			id={id}
+			isHeaderOnly={effects.length === 0}
 			action={
 				<Menu>
 					<MenuTrigger iconOnly chevron={false} label="Add effect" tooltip="Add effect">
@@ -76,8 +77,6 @@ export const EffectsSection = ({
 				</Menu>
 			}
 		>
-			{effects.length === 0 && <Hint>No effects.</Hint>}
-
 			{effects.map((effect, index) => {
 				const info = effectInfo(effect.kind);
 				return (
