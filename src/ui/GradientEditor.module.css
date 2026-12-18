@@ -1,0 +1,258 @@
+.editor {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	outline: 0;
+	--checker:
+		repeating-conic-gradient(var(--text-faint) 0% 25%, var(--surface-raised) 0% 50%) 0 0 / 8px 8px;
+}
+
+.toolbar {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.zoom {
+	min-width: 34px;
+	color: var(--text-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.gap {
+	flex: 1;
+}
+
+/* The strip, its ruler above, its handles and overview below: the wheel zooms anywhere here. */
+.area {
+	display: flex;
+	flex-direction: column;
+	padding: 0 8px;
+}
+
+.ruler {
+	position: relative;
+	height: 16px;
+	overflow: hidden;
+}
+
+.tick {
+	position: absolute;
+	bottom: 2px;
+	padding-left: 3px;
+	border-left: 1px solid var(--border-strong);
+	color: var(--text-muted);
+	font-size: 10px;
+	font-variant-numeric: tabular-nums;
+	line-height: 10px;
+	white-space: nowrap;
+}
+
+.strip {
+	position: relative;
+	height: 56px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	overflow: hidden;
+	cursor: crosshair;
+	touch-action: none;
+}
+
+/* Where a picked stop is, through the strip. */
+.marker {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--text);
+	opacity: 0.55;
+	pointer-events: none;
+}
+
+.marker[data-primary] {
+	width: 2px;
+	margin-left: -0.5px;
+	background: var(--accent);
+	opacity: 1;
+}
+
+/* The part of the strip a drag across it has covered. */
+.swept {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	border-right: 1px solid var(--accent);
+	border-left: 1px solid var(--accent);
+	background: var(--accent-soft);
+	pointer-events: none;
+}
+
+.handles {
+	position: relative;
+	height: 26px;
+}
+
+.handle {
+	position: absolute;
+	top: 4px;
+	box-sizing: border-box;
+	width: 12px;
+	height: 18px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	background: linear-gradient(to right, var(--stop-color), var(--stop-color)), var(--checker);
+	transform: translateX(-50%);
+	cursor: ew-resize;
+	touch-action: none;
+}
+
+.handle[data-slim] {
+	width: 4px;
+	border-radius: 0;
+}
+
+.handle[data-picked] {
+	z-index: 1;
+	border-color: var(--text);
+}
+
+.handle[data-primary] {
+	z-index: 2;
+	top: 2px;
+	width: 14px;
+	height: 22px;
+	border: 2px solid var(--accent);
+}
+
+.overview {
+	position: relative;
+	height: 12px;
+	margin-top: 2px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	cursor: pointer;
+	touch-action: none;
+}
+
+.window {
+	position: absolute;
+	top: -2px;
+	bottom: -2px;
+	box-sizing: border-box;
+	min-width: 4px;
+	border: 2px solid var(--accent);
+	border-radius: var(--radius-sm);
+	pointer-events: none;
+}
+
+.window[data-whole] {
+	border-color: var(--border-strong);
+}
+
+.columns {
+	display: grid;
+	grid-template-columns: 1fr 280px;
+	gap: 16px;
+	min-height: 0;
+}
+
+/* As tall as the stop's own column beside it, however many stops the list holds. */
+.listColumn {
+	position: relative;
+	min-width: 0;
+	min-height: 160px;
+}
+
+.listHeader {
+	display: flex;
+	justify-content: space-between;
+	color: var(--text-muted);
+	font-size: 11px;
+}
+
+.list {
+	position: absolute;
+	inset: 20px 0 0;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--surface-sunken);
+	overflow-y: auto;
+}
+
+.row {
+	all: unset;
+	box-sizing: border-box;
+	display: grid;
+	grid-template-columns: 28px 14px 1fr auto;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	height: 24px;
+	padding: 0 10px 0 6px;
+	color: var(--text);
+	font-size: 12px;
+	cursor: default;
+}
+
+.row:hover {
+	background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.row[data-picked] {
+	background: var(--selected);
+}
+
+.row:focus-visible {
+	outline: 1px solid var(--accent);
+	outline-offset: -1px;
+}
+
+.rowNumber {
+	color: var(--text-muted);
+	font-size: 11px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.row[data-primary] .rowNumber {
+	color: var(--accent);
+}
+
+.rowSwatch {
+	width: 14px;
+	height: 14px;
+	border: 1px solid var(--border-strong);
+	border-radius: var(--radius-sm);
+	box-sizing: border-box;
+	background: linear-gradient(to right, var(--stop-color), var(--stop-color)), var(--checker);
+}
+
+.rowColor {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.rowOffset {
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.stopColumn {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+
+.stopTitle {
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.stopActions {
+	display: flex;
+	justify-content: flex-end;
+}

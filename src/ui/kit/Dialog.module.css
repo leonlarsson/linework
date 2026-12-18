@@ -48,6 +48,8 @@
 	top: 88px;
 	left: 60px;
 	width: 300px;
+	/* It stands lower than a centred one: it ends above the window's bottom edge all the same. */
+	max-height: calc(100dvh - 104px);
 	transform: translate(var(--drag-x, 0px), var(--drag-y, 0px));
 }
 
@@ -64,6 +66,12 @@
 .popup[data-ending-style] {
 	opacity: 0;
 	transform: translate(calc(-50% + var(--drag-x, 0px)), calc(-50% + var(--drag-y, 0px))) scale(0.98);
+}
+
+/* Beside the artwork it isn't centred, so it fades in where it stands rather than sliding from the middle. */
+.popup[data-aside][data-starting-style],
+.popup[data-aside][data-ending-style] {
+	transform: translate(var(--drag-x, 0px), var(--drag-y, 0px)) scale(0.98);
 }
 
 /* Moved by its title bar (useDialogDrag): no easing while it follows the pointer. */

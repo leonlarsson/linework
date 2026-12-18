@@ -40,8 +40,22 @@ export const openEditor = async (page: Page, path = "/", keepsFirstScreen = fals
 	await page.waitForFunction(
 		() => (globalThis.__editorStore?.getState().viewportSize.width ?? 0) > 0,
 	);
-	// The artboard is fitted to the canvas two frames after it mounts.
-	await page.waitForTimeout(300);
+	// The artboard is fitted to the canvas a couple of frames after it mounts: wait until the
+	// view has moved off where it starts and then held still, so a click aimed at the artwork
+	// lands on it even on a busy machine.
+	await page.waitForFunction(
+		() =>
+			new Promise<boolean>((resolve) => {
+				const viewOf = () => JSON.stringify(globalThis.__editorStore.getState().view);
+				const first = viewOf();
+				setTimeout(() => {
+					const { zoom, x, y } = globalThis.__editorStore.getState().view;
+					resolve(viewOf() === first && (zoom !== 1 || x !== 0 || y !== 0));
+				}, 150);
+			}),
+		undefined,
+		{ polling: 50 },
+	);
 	// A browser that has never been here is asked what to make: most tests want the editor.
 	if (!keepsFirstScreen) {
 		const isAsking = await page.evaluate(() => {

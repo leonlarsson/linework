@@ -5,6 +5,7 @@ import type { TGradientStop } from "#/doc/schema";
 import { useEditor } from "#/editor/store";
 import { mixColors } from "#/lib/color";
 
+import { GradientEditor } from "./GradientEditor";
 import { ColorField, ColorSwatch, IconButton, SliderField, useFieldFilter } from "./kit";
 
 import styles from "./GradientStops.module.css";
@@ -13,22 +14,6 @@ import styles from "./GradientStops.module.css";
 const MAX_ZOOM = 64;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
-
-/** The gradient's colour at `offset`, between the stops on each side of it. */
-const colorAt = (stops: TGradientStop[], offset: number) => {
-	const sorted = [...stops].sort((a, b) => a.offset - b.offset);
-	const after = sorted.findIndex((stop) => stop.offset >= offset);
-	if (after <= 0) {
-		return (after === 0 ? sorted[0] : sorted[sorted.length - 1]).color;
-	}
-	const a = sorted[after - 1];
-	const b = sorted[after];
-	return mixColors(
-		a.color,
-		b.color,
-		b.offset > a.offset ? (offset - a.offset) / (b.offset - a.offset) : 0,
-	);
-};
 
 interface IGradientStopsProps {
 	stops: TGradientStop[];
@@ -47,6 +32,7 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 	const setPicked = useEditor((s) => s.setPickedStop);
 	const index = Math.min(picked, stops.length - 1);
 	const stop = stops[index];
+	const [isEditorOpen, setEditorOpen] = useState(false);
 	const [zoom, setZoom] = useState(1);
 	const [viewStart, setViewStart] = useState(0);
 	const span = 1 / zoom;
@@ -125,7 +111,7 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 		return rect ? clamp(start + ((clientX - rect.left) / rect.width) * span, 0, 1) : 0;
 	};
 
-	// A press on the strip picks the stop nearest it; a double click adds one there.
+	// A press on the strip picks the stop nearest it; a double click opens the editor.
 	const pickNearest = (event: PointerEvent<HTMLDivElement>) => {
 		const at = offsetAt(event.clientX);
 		let nearest = index;
@@ -135,11 +121,6 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 			}
 		}
 		setPicked(nearest);
-	};
-	const addAt = (clientX: number) => {
-		const at = Math.round(offsetAt(clientX) * 1000) / 1000;
-		onChange([...stops, { offset: at, color: colorAt(stops, at) }]);
-		setPicked(stops.length);
 	};
 	const addInWidestGap = () => {
 		let widest = 0;
@@ -197,9 +178,9 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 	}
 	const visible = stops
 		.map((one, i) => ({ one, i, share: shareOf(one.offset) }))
-		.filter(({ share }) => share >= -0.01 && share <= 1.01)
-		// The picked thumb is drawn last, over its neighbours.
-		.sort((a, b) => Number(a.i === index) - Number(b.i === index));
+		// The picked thumb sits over its neighbours by its stacking, not its order: moving it in
+		// the page would end a drag that has just picked it.
+		.filter(({ share }) => share >= -0.01 && share <= 1.01);
 
 	// Searched, the strip shows only when the stops are what's looked for, as a field would.
 	const filter = useFieldFilter("Gradient stops");
@@ -218,7 +199,7 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 						}),
 					}}
 					onPointerDown={pickNearest}
-					onDoubleClick={(event) => addAt(event.clientX)}
+					onDoubleClick={() => setEditorOpen(true)}
 				/>
 
 				<div ref={track} className={styles.thumbs}>
@@ -226,6 +207,7 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 						<span
 							key={i}
 							className={styles.thumb}
+							data-picked={i === index || undefined}
 							style={{ left: `${share * 100}%` }}
 							data-stop={i}
 							onPointerDown={(event) => pressThumb(i, event)}
@@ -247,6 +229,14 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 						</span>
 					))}
 				</div>
+
+				<IconButton
+					icon="maximize"
+					label="Edit gradient"
+					about="Opens the gradient editor: a wide strip to zoom into, and every stop in a list. A double click on the strip opens it too."
+					size="sm"
+					onClick={() => setEditorOpen(true)}
+				/>
 
 				<IconButton icon="plus" label="Add stop" size="sm" onClick={addInWidestGap} />
 
@@ -323,6 +313,14 @@ export const GradientStops = ({ stops, onChange, swatches }: IGradientStopsProps
 				value={stop.color}
 				swatches={swatches}
 				onChange={(color) => setStop({ color })}
+			/>
+
+			<GradientEditor
+				open={isEditorOpen}
+				onOpenChange={setEditorOpen}
+				stops={stops}
+				onChange={onChange}
+				swatches={swatches}
 			/>
 
 			<SliderField

@@ -851,7 +851,7 @@ test("a grain fill draws seeded specks, the same in SVG, and a new seed gives ne
 	expect(second.filter((value, i) => value !== first[i]).length).toBeGreaterThan(second.length / 2);
 });
 
-test("a gradient with many stops is zoomed into, stepped through and dragged stop by stop", async ({
+test("a gradient with many stops is zoomed into, stepped through and dragged in the panel", async ({
 	page,
 }) => {
 	await openEditor(page);
@@ -916,21 +916,167 @@ test("a gradient with many stops is zoomed into, stepped through and dragged sto
 	await page.keyboard.press("Control+z");
 	expect((await stopsOf())[second].offset).toBeCloseTo(0.0025, 4);
 
-	// A double click on the strip adds a stop there, in the gradient's own colour.
+	// A double click on the strip opens the gradient editor, on the same stops.
 	const zoomOut = page.getByRole("button", { name: "Zoom out" });
 	while (await zoomOut.isEnabled()) {
 		await zoomOut.click();
 	}
 	await expect(strip.getByText("1×")).toBeVisible();
-	const stripBox = await strip.locator("div").first().boundingBox();
-	if (!stripBox) {
+	await strip.locator("div").first().dblclick();
+	await expect(page.locator("[data-gradient-editor]").getByText("41 stops")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(page.locator("[data-gradient-editor]")).toHaveCount(0);
+});
+
+test("the gradient editor picks, moves, copies, removes and tidies stops on a wide strip", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+	// A straight blend from black to white, sampled at eleven stops.
+	const original = Array.from({ length: 11 }, (_, i) => {
+		const level = Math.round((i / 10) * 255)
+			.toString(16)
+			.padStart(2, "0");
+		return { offset: i / 10, color: `#${level}${level}${level}` };
+	});
+	await act(
+		page,
+		(s, stops) =>
+			s.commit((doc) => {
+				doc.shapes[0].fill = { kind: "linear", stops, gradientAngle: 0, span: "surface" };
+			}),
+		original,
+	);
+	const stopsOf = () =>
+		read(
+			page,
+			(s) => (s.doc.shapes[0].fill as { stops: { offset: number; color: string }[] }).stops,
+		);
+	const offsets = async () =>
+		(await stopsOf()).map((stop) => Math.round(stop.offset * 10000) / 10000);
+
+	await openTab(page, "Style");
+	await page.getByRole("button", { name: "Edit gradient" }).click();
+	const editor = page.locator("[data-gradient-editor]");
+	await expect(editor.getByText("11 stops")).toBeVisible();
+	// Measured once it has finished opening.
+	await expect(page.getByRole("dialog", { name: "Gradient" })).not.toHaveAttribute(
+		"data-starting-style",
+	);
+	const strip = editor.locator("div[class*=strip]").first();
+	const box = await strip.boundingBox();
+	if (!box) {
 		throw new Error("no strip");
 	}
-	await page.mouse.dblclick(stripBox.x + stripBox.width * 0.9, stripBox.y + stripBox.height / 2);
-	await expect.poll(async () => (await stopsOf()).length).toBe(42);
-	// It lies before the stop at the end, so it's 41st along the strip.
-	await expect(strip.getByText("Stop 41 of 42")).toBeVisible();
-	expect(await read(page, (s) => s.pickedStop)).toBe(41);
+	const xAt = (offset: number) => box.x + box.width * offset;
+	const y = box.y + box.height / 2;
+
+	// A drag across the strip picks the stops it crosses: those at 30%, 40% and 50%.
+	await page.mouse.move(xAt(0.25), y);
+	await page.mouse.down();
+	await page.mouse.move(xAt(0.55), y, { steps: 6 });
+	await page.mouse.up();
+	await expect(editor.getByText("11 stops, 3 picked")).toBeVisible();
+
+	// Dragging one of them moves all three together.
+	const handle = editor.locator('[data-stop="4"]');
+	const handleBox = await handle.boundingBox();
+	if (!handleBox) {
+		throw new Error("no handle");
+	}
+	const hx = handleBox.x + handleBox.width / 2;
+	const hy = handleBox.y + handleBox.height / 2;
+	await page.mouse.move(hx, hy);
+	await page.mouse.down();
+	await page.mouse.move(hx + box.width * 0.05, hy, { steps: 5 });
+	await page.mouse.up();
+	const moved = await offsets();
+	expect(moved.slice(3, 6).map((offset) => Math.round(offset * 100) / 100)).toEqual([
+		0.35, 0.45, 0.55,
+	]);
+	expect(moved[2]).toBe(0.2);
+
+	// The arrow keys nudge them, a tenth of a percent at a time.
+	await page.keyboard.press("ArrowLeft");
+	expect((await offsets())[4]).toBeCloseTo(moved[4] - 0.001, 4);
+
+	// Alt and a drag leave them where they are and move copies.
+	const copyFrom = await handle.boundingBox();
+	if (!copyFrom) {
+		throw new Error("no handle");
+	}
+	await page.keyboard.down("Alt");
+	await page.mouse.move(copyFrom.x + copyFrom.width / 2, hy);
+	await page.mouse.down();
+	await page.mouse.move(copyFrom.x + copyFrom.width / 2 + box.width * 0.2, hy, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.up("Alt");
+	expect(await stopsOf()).toHaveLength(14);
+	await expect(editor.getByText("14 stops, 3 picked")).toBeVisible();
+
+	// Delete takes the picked stops, and only them: the shape stays.
+	await page.keyboard.press("Delete");
+	expect(await stopsOf()).toHaveLength(11);
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(1);
+
+	// The wheel zooms around the pointer; a double click adds a stop in the gradient's colour.
+	await page.mouse.move(xAt(0.9), y);
+	await page.mouse.wheel(0, -400);
+	await expect(editor.getByText("1×", { exact: true })).toHaveCount(0);
+	await editor.getByRole("button", { name: "Fit" }).click();
+	const fitted = await strip.boundingBox();
+	if (!fitted) {
+		throw new Error("no strip");
+	}
+	await page.mouse.dblclick(fitted.x + fitted.width * 0.95, fitted.y + fitted.height / 2);
+	const added = (await stopsOf()).at(-1);
+	expect(added?.offset).toBeCloseTo(0.95, 2);
+	expect(Number.parseInt(added?.color.slice(1, 3) ?? "0", 16)).toBeGreaterThan(230);
+
+	// Simplify takes away what makes no difference: a straight blend needs only its ends
+	// (and the stops that were moved off it).
+	await editor.getByRole("button", { name: "Simplify" }).click();
+	expect((await stopsOf()).length).toBeLessThan(10);
+
+	// With several stops picked, the colour picker recolours them all: each takes the hue
+	// chosen and keeps its own shade.
+	await editor.locator("[data-row]").last().click();
+	await editor
+		.locator("[data-row]")
+		.nth(-2)
+		.click({ modifiers: ["Shift"] });
+	const hue = await editor.locator("[class*=pickerStripControl]").first().boundingBox();
+	if (!hue) {
+		throw new Error("no hue strip");
+	}
+	const square = await editor.locator("[class*=pickerSquare]").first().boundingBox();
+	if (!square) {
+		throw new Error("no colour square");
+	}
+	await page.mouse.click(square.x + square.width * 0.9, square.y + square.height * 0.2);
+	await page.mouse.click(hue.x + hue.width * 0.66, hue.y + hue.height / 2);
+	const recolored = (await stopsOf()).slice().sort((a, b) => a.offset - b.offset);
+	for (const stop of recolored.slice(-2)) {
+		const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(stop.color.slice(at, at + 2), 16));
+		expect(b).toBeGreaterThan(r);
+		expect(b).toBeGreaterThan(g);
+	}
+	expect(recolored.at(-1)?.color).not.toBe(recolored.at(-2)?.color);
+
+	// Done closes it; the whole visit undoes in one step.
+	await page.getByRole("button", { name: "Done" }).click();
+	await expect(editor).toHaveCount(0);
+	await page.keyboard.press("Control+z");
+	expect(await offsets()).toEqual(original.map((stop) => stop.offset));
 });
 
 test("keyframes are boxed, copied, given a custom curve and fitted to a shorter loop", async ({
@@ -1241,8 +1387,10 @@ test("with auto-select off, a drag moves the selection wherever it starts", asyn
 	expect(await xOfFish()).toBeGreaterThan(before + 5);
 
 	// Ctrl selects for one press; with auto-select back on, a press selects again.
+	// Each press lands apart from the last, so none of them counts as a double click.
+	const another = await onCanvas(page, [240, 230]);
 	await page.keyboard.down("Control");
-	await page.mouse.click(elsewhere.x, elsewhere.y);
+	await page.mouse.click(another.x, another.y);
 	await page.keyboard.up("Control");
 	expect(await read(page, (s) => s.selection.shapeIds)).not.toContain(fish);
 	await act(

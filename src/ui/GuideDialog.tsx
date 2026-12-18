@@ -390,6 +390,20 @@ const LookChapter = () => (
 				</li>
 
 				<li>
+					<b>Gradient editor</b>: the expand button beside a gradient's stops, or a double click on
+					them, opens a wide strip for gradients with many stops. The wheel zooms around the pointer
+					and Shift+wheel pans; the bar under the strip shows where you are. Drag across the strip
+					to pick the stops there, or click them (Shift or Ctrl picks more), then drag one to move
+					them all (Alt moves copies), use the arrow keys to nudge them, and Up and Down to step
+					from stop to stop. Every stop is also listed, with its color and place. With several
+					picked, the color picker recolors them all, each keeping its own shade (Same color makes
+					them one flat color), and Hue, Lightness and Opacity change every picked stop at once,
+					Space evenly spreads them out, and Simplify takes away the stops that make no visible
+					difference. Edits show on the artwork as you make them, and the whole visit undoes in one
+					step.
+				</li>
+
+				<li>
 					<b>Facets</b> shades each surface slightly differently, as if lit from one side. This
 					makes a flat drawing look cut and folded.
 				</li>

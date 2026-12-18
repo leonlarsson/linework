@@ -156,6 +156,8 @@ test("the brush paints with a shape", async ({ page }) => {
 			isStroked: s.brush.stroke.enabled,
 		})),
 	).toEqual({ stamps: await starId(page), isStroked: false });
+	// Once the list has closed, so the tool's key reaches the editor.
+	await expect(page.getByRole("listbox")).toHaveCount(0);
 	// A line drawn now is stamped with the star.
 	await page.locator("canvas").first().hover();
 	await page.keyboard.press("b");

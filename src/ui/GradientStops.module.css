@@ -1,6 +1,6 @@
 .stops {
 	display: grid;
-	grid-template-columns: 1fr auto auto;
+	grid-template-columns: 1fr auto auto auto;
 	grid-template-rows: auto 18px auto;
 	align-items: center;
 	column-gap: 4px;
@@ -13,7 +13,7 @@
 	height: 14px;
 	border: 1px solid var(--border-strong);
 	border-radius: var(--radius-sm);
-	cursor: copy;
+	cursor: pointer;
 }
 
 .thumbs {
@@ -31,6 +31,10 @@
 	transform: translateX(-50%);
 	cursor: ew-resize;
 	touch-action: none;
+}
+
+.thumb[data-picked] {
+	z-index: 1;
 }
 
 .navigator {
