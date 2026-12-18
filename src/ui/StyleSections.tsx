@@ -30,10 +30,11 @@ export interface ILookTarget {
 	/** Changes the look in place. `coalesce` names the control, so one drag is one undo step. */
 	change: (recipe: (look: ILook) => void, coalesce: string) => void;
 	/**
-	 * Sets an animatable property (see `ANIMATABLE`): as a keyframe where the shapes have
-	 * keyframes for it. The brush has no keyframes and just changes.
+	 * Sets a setting that can be keyframed, by its path (`stroke.dashLength`, see
+	 * `doc/animatable.ts`): as a keyframe where the shapes have keyframes for it. The brush has
+	 * no keyframes and just changes.
 	 */
-	setAnimatable: (property: string, value: TKeyValue, recipe: (look: ILook) => void) => void;
+	set: (property: string, value: TKeyValue) => void;
 	/** Takes a property's keyframes away, as part of the change named by `coalesce`. */
 	clearAnimatable: (property: string, coalesce: string) => void;
 	/** The shapes whose look this is, for keyframe buttons; empty for the brush. */
@@ -47,7 +48,8 @@ interface ILookSectionProps {
 	target: ILookTarget;
 }
 
-const keyButton = (target: ILookTarget, property: string | string[], name: string) =>
+/** The keyframe button beside a setting; the brush, which has no keyframes, gets none. */
+export const keyButton = (target: ILookTarget, property: string | string[], name: string) =>
 	target.shapeIds.length > 0 ? (
 		<KeyButton shapeIds={target.shapeIds} property={property} name={name} />
 	) : undefined;
@@ -74,17 +76,13 @@ export const TrimField = ({ target, hint, disabled }: ITrimFieldProps) => {
 			max={100}
 			step={1}
 			suffix="%"
-			action={keyButton(target, ["trimStart", "trimEnd"], "trim")}
+			action={keyButton(target, ["stroke.trimStart", "stroke.trimEnd"], "trim")}
 			onChange={([start, end]) => {
 				if (start / 100 !== stroke.trimStart) {
-					target.setAnimatable("trimStart", start / 100, (look) => {
-						look.stroke.trimStart = start / 100;
-					});
+					target.set("stroke.trimStart", start / 100);
 				}
 				if (end / 100 !== stroke.trimEnd) {
-					target.setAnimatable("trimEnd", end / 100, (look) => {
-						look.stroke.trimEnd = end / 100;
-					});
+					target.set("stroke.trimEnd", end / 100);
 				}
 			}}
 		/>
@@ -112,7 +110,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				isForStroke
 				disabled={!stroke.enabled}
 				swatches={target.swatches}
-				action={keyButton(target, "strokePaint", "stroke color")}
+				action={keyButton(target, "stroke.paint", "stroke color")}
 				onChange={(paint) => {
 					if (
 						!paint ||
@@ -120,9 +118,7 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 					) {
 						return;
 					}
-					target.setAnimatable("strokePaint", paint, (look) => {
-						look.stroke.paint = paint;
-					});
+					target.set("stroke.paint", paint);
 				}}
 			/>
 
@@ -133,12 +129,8 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				min={0}
 				max={40}
 				step={0.25}
-				action={keyButton(target, "strokeWidth", "stroke width")}
-				onChange={(width) =>
-					target.setAnimatable("strokeWidth", width, (look) => {
-						look.stroke.width = width;
-					})
-				}
+				action={keyButton(target, "stroke.width", "stroke width")}
+				onChange={(width) => target.set("stroke.width", width)}
 			/>
 
 			<SelectField
@@ -193,11 +185,8 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 				max={80}
 				step={0.5}
 				hint={stroke.dashLength === 0 ? "0 draws a solid line." : undefined}
-				onChange={(dashLength) =>
-					target.change((look) => {
-						look.stroke.dashLength = dashLength;
-					}, "stroke-dash")
-				}
+				action={keyButton(target, "stroke.dashLength", "dash length")}
+				onChange={(dashLength) => target.set("stroke.dashLength", dashLength)}
 			/>
 
 			{stroke.dashLength > 0 && (
@@ -210,11 +199,8 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 						max={80}
 						step={0.5}
 						hint={stroke.dashGap === 0 ? "0 matches the dash length." : undefined}
-						onChange={(dashGap) =>
-							target.change((look) => {
-								look.stroke.dashGap = dashGap;
-							}, "stroke-gap")
-						}
+						action={keyButton(target, "stroke.dashGap", "dash gap")}
+						onChange={(dashGap) => target.set("stroke.dashGap", dashGap)}
 					/>
 
 					<SliderField
@@ -224,12 +210,8 @@ export const StrokeSection = ({ target }: ILookSectionProps) => {
 						min={-200}
 						max={200}
 						step={0.5}
-						action={keyButton(target, "dashOffset", "dash offset")}
-						onChange={(dashOffset) =>
-							target.setAnimatable("dashOffset", dashOffset, (look) => {
-								look.stroke.dashOffset = dashOffset;
-							})
-						}
+						action={keyButton(target, "stroke.dashOffset", "dash offset")}
+						onChange={(dashOffset) => target.set("stroke.dashOffset", dashOffset)}
 					/>
 				</>
 			)}
@@ -288,9 +270,7 @@ export const FillSection = ({ target }: ILookSectionProps) => {
 				action={fill ? keyButton(target, "fill", "fill") : undefined}
 				onChange={(paint) => {
 					if (paint) {
-						target.setAnimatable("fill", paint, (look) => {
-							look.fill = paint;
-						});
+						target.set("fill", paint);
 						return;
 					}
 					// No fill has nothing to animate: its keyframes go with it.
@@ -326,12 +306,8 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 				max={80}
 				step={0.5}
 				disabled={!glow.enabled}
-				action={keyButton(target, "glowRadius", "glow radius")}
-				onChange={(radius) =>
-					target.setAnimatable("glowRadius", radius, (look) => {
-						look.glow.radius = radius;
-					})
-				}
+				action={keyButton(target, "glow.radius", "glow radius")}
+				onChange={(radius) => target.set("glow.radius", radius)}
 			/>
 
 			<SliderField
@@ -342,12 +318,8 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 				step={5}
 				suffix="%"
 				disabled={!glow.enabled}
-				action={keyButton(target, "glowStrength", "glow strength")}
-				onChange={(value) =>
-					target.setAnimatable("glowStrength", value / 100, (look) => {
-						look.glow.strength = value / 100;
-					})
-				}
+				action={keyButton(target, "glow.strength", "glow strength")}
+				onChange={(value) => target.set("glow.strength", value / 100)}
 			/>
 
 			<SwitchField
@@ -368,11 +340,8 @@ export const GlowSection = ({ target }: ILookSectionProps) => {
 					value={glow.color}
 					swatches={target.swatches}
 					disabled={!glow.enabled}
-					onChange={(color) =>
-						target.change((look) => {
-							look.glow.color = color;
-						}, "glow-color")
-					}
+					action={keyButton(target, "glow.color", "glow color")}
+					onChange={(color) => target.set("glow.color", color)}
 				/>
 			)}
 		</Section>
@@ -435,12 +404,8 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 				max={60}
 				step={0.5}
 				disabled={!dots.enabled}
-				action={keyButton(target, "dotSize", "dot size")}
-				onChange={(size) =>
-					target.setAnimatable("dotSize", size, (look) => {
-						look.dots.size = size;
-					})
-				}
+				action={keyButton(target, "dots.size", "dot size")}
+				onChange={(size) => target.set("dots.size", size)}
 			/>
 
 			<SwitchField
@@ -460,11 +425,8 @@ export const DotsSection = ({ target }: ILookSectionProps) => {
 					value={dots.color}
 					swatches={target.swatches}
 					disabled={!dots.enabled}
-					onChange={(color) =>
-						target.change((look) => {
-							look.dots.color = color;
-						}, "dots-color")
-					}
+					action={keyButton(target, "dots.color", "dot color")}
+					onChange={(color) => target.set("dots.color", color)}
 				/>
 			)}
 		</Section>

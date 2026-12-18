@@ -79,7 +79,7 @@ export const createKaleidoscopeDoc = (): TDoc => {
 		tracks.push({
 			...track(
 				anchor,
-				"rotation",
+				"transform.rotation",
 				Array.from({ length: stepCount + 1 }, (_, i) => [(i / stepCount) * LOOP, i * degrees + 0]),
 			),
 			shapeId: group.id,
@@ -181,7 +181,7 @@ export const createKaleidoscopeDoc = (): TDoc => {
 		transform: { x: 0, y: 0, rotation: 15, scaleX: 1, scaleY: 1 },
 	});
 	shapes.push(flowerHub, long, short);
-	for (const property of ["scaleX", "scaleY"]) {
+	for (const property of ["transform.scaleX", "transform.scaleY"]) {
 		tracks.push({
 			...track(flowerHub, property, [
 				[0, 1],

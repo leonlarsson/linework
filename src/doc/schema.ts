@@ -496,7 +496,7 @@ export type TKeyframe = z.output<typeof KeyframeSchema>;
 export const TrackSchema = z.object({
 	id: z.string(),
 	shapeId: z.string(),
-	/** Which property it moves: an id from `ANIMATABLE`, or `pt:<point id>` for a point's position. */
+	/** Which setting it moves: its path in the shape (`stroke.width`, see `doc/animatable.ts`), `pt:<point id>` or `surface:<key>`. */
 	property: z.string(),
 	/** Sorted by time. */
 	keys: z.array(KeyframeSchema).default([]),

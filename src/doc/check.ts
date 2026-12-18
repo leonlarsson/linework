@@ -1,8 +1,13 @@
 import { applyMatrix } from "#/lib/math";
 
-import { ANIMATABLE, PAINTS, pointOfProperty, surfaceOfProperty } from "./animatable";
+import {
+	GROUP_PROPERTIES,
+	pointOfProperty,
+	SHAPE_PROPERTIES,
+	settingOfProperty,
+	surfaceOfProperty,
+} from "./animatable";
 import { matrixOfShape } from "./displayList";
-import { GROUP_PROPERTIES } from "./pose";
 import { DocSchema, type TDoc, type TShape } from "./schema";
 import { freshTopologyOf } from "./topology";
 
@@ -28,8 +33,6 @@ export interface IDocCheck {
 }
 
 const MAX_LISTED = 40;
-
-const NUMBER_PROPERTIES = new Set<string>(ANIMATABLE.map((each) => each.id));
 
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -156,27 +159,39 @@ const checkTracks = (doc: TDoc, warnings: string[], notes: string[]) => {
 		}
 		const { property } = track;
 		const values = track.keys.map((key) => key.value);
-		if (!shape) {
-			if (!(GROUP_PROPERTIES as readonly string[]).includes(property)) {
-				say(`a group's keyframes are only for ${GROUP_PROPERTIES.join(", ")}.`);
-			}
-		} else if (NUMBER_PROPERTIES.has(property)) {
-			if (values.some((value) => typeof value !== "number")) {
-				say("its keyframes hold numbers, and one of these isn't a number.");
-			}
-		} else if (property in PAINTS || surfaceOfProperty(property) !== null) {
-			if (values.some((value) => typeof value !== "object" || Array.isArray(value))) {
-				say('its keyframes hold whole paints, like { "kind": "solid", "color": "#ff0000" }.');
-			}
-		} else if (pointOfProperty(property) !== null) {
-			if (!shape.points.some((point) => point.id === pointOfProperty(property))) {
+		const pointId = shape ? pointOfProperty(property) : null;
+		const isSurface = shape !== undefined && surfaceOfProperty(property) !== null;
+		const setting = settingOfProperty(shape ?? group, property);
+		const holds = (type: string) =>
+			values.every((value) =>
+				type === "number"
+					? typeof value === "number"
+					: type === "color"
+						? typeof value === "string"
+						: type === "position"
+							? Array.isArray(value)
+							: typeof value === "object" && !Array.isArray(value),
+			);
+		if (pointId !== null) {
+			if (!shape?.points.some((point) => point.id === pointId)) {
 				say("the shape has no point with that id.");
-			} else if (values.some((value) => !Array.isArray(value))) {
+			} else if (!holds("position")) {
 				say("a point's keyframes hold positions, [x, y], in the shape's own space.");
 			}
-		} else {
+		} else if (isSurface) {
+			if (!holds("paint")) {
+				say('its keyframes hold whole paints, like { "kind": "solid", "color": "#ff0000" }.');
+			}
+		} else if (!setting) {
+			const known = (shape ? SHAPE_PROPERTIES : GROUP_PROPERTIES).slice(0, 12).join(", ");
 			say(
-				`nothing is animated by that name. Use one of ${[...NUMBER_PROPERTIES].join(", ")}, fill, strokePaint, surface:<key> or pt:<point id>.`,
+				`nothing is animated by that name. A property is a setting's path, such as ${known}, … (every number, color, position and paint of a ${shape ? "shape" : "group"}), ${shape ? "or surface:<key>, or pt:<point id>" : "with the group's id as shapeId"}.`,
+			);
+		} else if (!holds(setting.type)) {
+			say(
+				setting.type === "paint"
+					? 'its keyframes hold whole paints, like { "kind": "solid", "color": "#ff0000" }.'
+					: `its keyframes hold a ${setting.type}, and one of these isn't one.`,
 			);
 		}
 		const times = track.keys.map((key) => key.time);
@@ -187,7 +202,7 @@ const checkTracks = (doc: TDoc, warnings: string[], notes: string[]) => {
 		const last = values[values.length - 1];
 		// A whole number of turns ends where it began.
 		const isWholeTurns =
-			property === "rotation" &&
+			property === "transform.rotation" &&
 			typeof first === "number" &&
 			typeof last === "number" &&
 			Math.abs((last - first) / 360 - Math.round((last - first) / 360)) < 1e-6;

@@ -14,7 +14,7 @@ import {
 	SliderField,
 	SwitchField,
 } from "./kit";
-import { type ILookTarget, TrimField } from "./StyleSections";
+import { type ILookTarget, keyButton, TrimField } from "./StyleSections";
 
 const PICK_STATUS = "Click the shape to stamp along the line · Esc: cancel";
 
@@ -125,11 +125,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="px"
 					disabled={!isReady}
-					onChange={(spacing) =>
-						change((draft) => {
-							draft.spacing = spacing;
-						}, "spacing")
-					}
+					action={keyButton(target, "stamps.spacing", "stamp spacing")}
+					onChange={(spacing) => target.set("stamps.spacing", spacing)}
 				/>
 			) : (
 				<NumberField
@@ -140,11 +137,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					max={500}
 					step={1}
 					disabled={!isReady}
-					onChange={(count) =>
-						change((draft) => {
-							draft.count = Math.round(count);
-						}, "count")
-					}
+					action={keyButton(target, "stamps.count", "stamp count")}
+					onChange={(count) => target.set("stamps.count", Math.round(count))}
 				/>
 			)}
 
@@ -156,11 +150,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 				step={1}
 				suffix="%"
 				disabled={!isReady}
-				onChange={(size) =>
-					change((draft) => {
-						draft.size = Math.max(size, 1) / 100;
-					}, "size")
-				}
+				action={keyButton(target, "stamps.size", "stamp size")}
+				onChange={(size) => target.set("stamps.size", Math.max(size, 1) / 100)}
 			/>
 
 			<SwitchField
@@ -206,11 +197,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="px"
 					disabled={!isReady}
-					onChange={(offset) =>
-						change((draft) => {
-							draft.offset = offset;
-						}, "offset")
-					}
+					action={keyButton(target, "stamps.offset", "stamp offset")}
+					onChange={(offset) => target.set("stamps.offset", offset)}
 				/>
 
 				<NumberField
@@ -222,11 +210,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="°"
 					disabled={!isReady}
-					onChange={(turn) =>
-						change((draft) => {
-							draft.turn = turn;
-						}, "turn")
-					}
+					action={keyButton(target, "stamps.turn", "stamp turn")}
+					onChange={(turn) => target.set("stamps.turn", turn)}
 				/>
 
 				<NumberField
@@ -238,11 +223,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="px"
 					disabled={!isReady}
-					onChange={(scatter) =>
-						change((draft) => {
-							draft.scatter = scatter;
-						}, "scatter")
-					}
+					action={keyButton(target, "stamps.scatter", "stamp scatter")}
+					onChange={(scatter) => target.set("stamps.scatter", scatter)}
 				/>
 
 				<SliderField
@@ -254,11 +236,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="%"
 					disabled={!isReady}
-					onChange={(value) =>
-						change((draft) => {
-							draft.sizeVariation = value / 100;
-						}, "size-variation")
-					}
+					action={keyButton(target, "stamps.sizeVariation", "stamp size variation")}
+					onChange={(value) => target.set("stamps.sizeVariation", value / 100)}
 				/>
 
 				<SliderField
@@ -270,11 +249,8 @@ export const StampsSection = ({ target }: { target: ILookTarget }) => {
 					step={1}
 					suffix="°"
 					disabled={!isReady}
-					onChange={(turnVariation) =>
-						change((draft) => {
-							draft.turnVariation = turnVariation;
-						}, "turn-variation")
-					}
+					action={keyButton(target, "stamps.turnVariation", "stamp turn variation")}
+					onChange={(turnVariation) => target.set("stamps.turnVariation", turnVariation)}
 				/>
 
 				<NumberField

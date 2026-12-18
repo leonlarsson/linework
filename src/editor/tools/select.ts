@@ -110,8 +110,8 @@ const moveThroughGroups = (
 	const placeAfter = (dx: number, dy: number): TVec | null => {
 		const trial = produce(doc, (draft) => {
 			for (const [id, start] of starts) {
-				writeAnimated(draft, id, "x", start.x + dx);
-				writeAnimated(draft, id, "y", start.y + dy);
+				writeAnimated(draft, id, "transform.x", start.x + dx);
+				writeAnimated(draft, id, "transform.y", start.y + dy);
 			}
 		});
 		const posed = sceneOf(trial, time).byId.get(probeId);
@@ -152,14 +152,14 @@ const startsOf = (shapeIds: string[]) => {
 		if (!shape || shape.isLocked) {
 			continue;
 		}
-		const x = numberAt(id, "x");
-		const y = numberAt(id, "y");
+		const x = numberAt(id, "transform.x");
+		const y = numberAt(id, "transform.y");
 		starts.set(id, {
 			x,
 			y,
-			rotation: numberAt(id, "rotation"),
-			scaleX: numberAt(id, "scaleX"),
-			scaleY: numberAt(id, "scaleY"),
+			rotation: numberAt(id, "transform.rotation"),
+			scaleX: numberAt(id, "transform.scaleX"),
+			scaleY: numberAt(id, "transform.scaleY"),
 			originOnPage: [shape.origin[0] + x, shape.origin[1] + y],
 		});
 	}
@@ -597,8 +597,8 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 			state.commit(
 				(doc) => {
 					for (const [id, start] of starts) {
-						writeAnimated(doc, id, "x", start.x + ownX);
-						writeAnimated(doc, id, "y", start.y + ownY);
+						writeAnimated(doc, id, "transform.x", start.x + ownX);
+						writeAnimated(doc, id, "transform.y", start.y + ownY);
 					}
 				},
 				{ coalesce: drag.key },
@@ -629,8 +629,8 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 					for (const [id, start] of starts) {
 						// A shape lying on its side is stretched along its own other axis.
 						const onItsSide = Math.abs(Math.sin(degToRad(start.rotation))) > Math.SQRT1_2;
-						writeAnimated(doc, id, "scaleX", start.scaleX * (onItsSide ? fy : fx));
-						writeAnimated(doc, id, "scaleY", start.scaleY * (onItsSide ? fx : fy));
+						writeAnimated(doc, id, "transform.scaleX", start.scaleX * (onItsSide ? fy : fx));
+						writeAnimated(doc, id, "transform.scaleY", start.scaleY * (onItsSide ? fx : fy));
 						const shape = doc.shapes.find((candidate) => candidate.id === id);
 						if (!shape) {
 							continue;
@@ -639,8 +639,8 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 							anchor[0] + (start.originOnPage[0] - anchor[0]) * fx,
 							anchor[1] + (start.originOnPage[1] - anchor[1]) * fy,
 						];
-						writeAnimated(doc, id, "x", origin[0] - shape.origin[0]);
-						writeAnimated(doc, id, "y", origin[1] - shape.origin[1]);
+						writeAnimated(doc, id, "transform.x", origin[0] - shape.origin[0]);
+						writeAnimated(doc, id, "transform.y", origin[1] - shape.origin[1]);
 					}
 				},
 				{ coalesce: drag.key },
@@ -662,13 +662,13 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 						if (!shape) {
 							continue;
 						}
-						writeAnimated(doc, id, "rotation", start.rotation + radToDeg(turned));
+						writeAnimated(doc, id, "transform.rotation", start.rotation + radToDeg(turned));
 						const arm = rotate(
 							[start.originOnPage[0] - center[0], start.originOnPage[1] - center[1]],
 							turned,
 						);
-						writeAnimated(doc, id, "x", center[0] + arm[0] - shape.origin[0]);
-						writeAnimated(doc, id, "y", center[1] + arm[1] - shape.origin[1]);
+						writeAnimated(doc, id, "transform.x", center[0] + arm[0] - shape.origin[0]);
+						writeAnimated(doc, id, "transform.y", center[1] + arm[1] - shape.origin[1]);
 					}
 				},
 				{ coalesce: drag.key },

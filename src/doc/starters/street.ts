@@ -555,7 +555,7 @@ export const createStreetDoc = (): TDoc => {
 	for (const shape of [train, trainLights]) {
 		shape.transform.x = -trainLength - 420;
 		tracks.push(
-			track(shape, "x", [
+			track(shape, "transform.x", [
 				[0, -trainLength - 420, "hold"],
 				[2, -trainLength - 420, "linear"],
 				[6.2, 760, "hold"],
@@ -2079,8 +2079,8 @@ export const createStreetDoc = (): TDoc => {
 			fades.push([t, 0.9, "easeOut"], [t + 0.6, 0, "hold"]);
 		}
 		tracks.push(
-			track(ring, "scaleX", scales),
-			track(ring, "scaleY", scales),
+			track(ring, "transform.scaleX", scales),
+			track(ring, "transform.scaleY", scales),
 			track(ring, "opacity", fades),
 		);
 		put(11, ring);
@@ -2277,7 +2277,7 @@ export const createStreetDoc = (): TDoc => {
 		tracks.push({
 			id: newId(),
 			shapeId: passer.groupId,
-			property: "x",
+			property: "transform.x",
 			keys: [
 				{ id: newId(), time: 0, value: 0, ease: "linear" },
 				{ id: newId(), time: DURATION * 0.85, value: Math.round(reach), ease: "hold" },

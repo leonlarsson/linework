@@ -689,7 +689,13 @@ export const putTextOnLine = (textId: string, lineId: string) => {
 					(track) =>
 						!(
 							track.shapeId === id &&
-							["x", "y", "rotation", "scaleX", "scaleY"].includes(track.property)
+							[
+								"transform.x",
+								"transform.y",
+								"transform.rotation",
+								"transform.scaleX",
+								"transform.scaleY",
+							].includes(track.property)
 						),
 				);
 			}

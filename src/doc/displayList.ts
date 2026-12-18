@@ -43,7 +43,7 @@ import {
 	tint,
 } from "./paint";
 import { rectPath, type TPath, transformPath } from "./path";
-import { groupValueAt, poseShape, tracksOfShape } from "./pose";
+import { poseGroup, poseShape, tracksOfShape } from "./pose";
 import type {
 	TBackground,
 	TBlend,
@@ -462,6 +462,8 @@ const poseFollowers = (
 			const members = shapes.filter((posed) =>
 				pathOfGroup(doc, posed.base.groupId).includes(group),
 			);
+			// How it rides, as its keyframes have it now.
+			const { follow } = poseGroup(doc, group, time);
 			// Its middle as the document has it, not as it's posed: what moves inside the group
 			// (a moon going round) mustn't shake the whole of it on its line.
 			const box = boundsOf(
@@ -470,19 +472,16 @@ const poseFollowers = (
 					return posed.base.points.map((point) => applyMatrix(matrix, [point.x, point.y]));
 				}),
 			);
-			if (group.follow && !isEmptyBounds(box)) {
-				carry(group.id, group.follow, members, [
-					(box.minX + box.maxX) / 2,
-					(box.minY + box.maxY) / 2,
-				]);
+			if (follow && !isEmptyBounds(box)) {
+				carry(group.id, follow, members, [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2]);
 			}
 		}
 	}
 	for (const posed of shapes) {
-		if (posed.base.follow) {
+		if (posed.shape.follow) {
 			carry(
 				posed.base.id,
-				posed.base.follow,
+				posed.shape.follow,
 				[posed],
 				applyMatrix(posed.matrix, posed.shape.origin),
 			);
@@ -574,9 +573,9 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 	};
 	const looks = new Map<string, { matrix: TMatrix | null; layer: IDrawLayer | null }>();
 	for (const group of lively) {
-		const asOne = group.effects.filter(
-			(effect) => effect.enabled && worksOnGroupAsOne(effect.kind),
-		);
+		// As its keyframes have it now.
+		const now = poseGroup(doc, group, time);
+		const asOne = now.effects.filter((effect) => effect.enabled && worksOnGroupAsOne(effect.kind));
 		// The middle of everything in it, where its shapes are before any group moves them.
 		let middle: TVec = [0, 0];
 		const isMoved =
@@ -595,17 +594,7 @@ const poseGroups = (doc: TDoc, time: number, shapes: IPosedShape[]) => {
 			middle = isEmptyBounds(box) ? [0, 0] : [(box.minX + box.maxX) / 2, (box.minY + box.maxY) / 2];
 		}
 		// The effects are worked on a stand-in: a shape at rest around that middle.
-		const standIn = {
-			transform: {
-				x: groupValueAt(doc, group, "x", time),
-				y: groupValueAt(doc, group, "y", time),
-				rotation: groupValueAt(doc, group, "rotation", time),
-				scaleX: groupValueAt(doc, group, "scaleX", time),
-				scaleY: groupValueAt(doc, group, "scaleY", time),
-			},
-			origin: middle,
-			opacity: groupValueAt(doc, group, "opacity", time),
-		};
+		const standIn = { transform: { ...now.transform }, origin: middle, opacity: now.opacity };
 		applyEffects(standIn as TShape, time, doc.animation.duration, asOne);
 		const matrix = matrixOfShape(standIn);
 		looks.set(group.id, {

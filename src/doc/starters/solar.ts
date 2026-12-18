@@ -154,7 +154,7 @@ const moonsOf = (
 		shapes: [path, ...shapes],
 		tracks: [
 			{
-				...track(path, "rotation", [
+				...track(path, "transform.rotation", [
 					[0, 0, "linear"],
 					[LOOP, -360 * turnCount, "linear"],
 				]),
@@ -1159,7 +1159,7 @@ const sun = (): IMade => {
 		});
 	});
 	shapes.push(...rays);
-	for (const property of ["scaleX", "scaleY"]) {
+	for (const property of ["transform.scaleX", "transform.scaleY"]) {
 		tracks.push({
 			...track(
 				rays[0],

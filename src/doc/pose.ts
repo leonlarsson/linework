@@ -2,13 +2,7 @@ import { mixColors } from "#/lib/color";
 import { addTo } from "#/lib/maps";
 import { lerp } from "#/lib/math";
 
-import {
-	isAnimatable,
-	isPaint,
-	pointOfProperty,
-	surfaceOfProperty,
-	writeProperty,
-} from "./animatable";
+import { isPaint, pointOfProperty, surfaceOfProperty, writeProperty } from "./animatable";
 import { ease } from "./easing";
 import { applyEffects, effectsMovePoints } from "./effects";
 import { inheritedEffects } from "./groups";
@@ -86,26 +80,23 @@ export const isShapeAnimated = (doc: Pick<TDoc, "animation">, shape: TShape) =>
 	tracksOfShape(doc, shape.id).some((track) => track.keys.length > 0) ||
 	shape.effects.some((effect) => effect.enabled);
 
-/** What of a group takes keyframes: how much of it shows, and where it's moved, turned and resized. */
-export const GROUP_PROPERTIES = ["opacity", "x", "y", "rotation", "scaleX", "scaleY"] as const;
-export type TGroupProperty = (typeof GROUP_PROPERTIES)[number];
-
 /**
- * A group's own value at `time`. A group is keyframed like a shape, in tracks that name the
- * group where a shape's name the shape.
+ * The group as it is at `time`. A group is keyframed like a shape, by the same paths, in tracks
+ * that name the group where a shape's name the shape. One with no keyframes comes back as it is.
  */
-export const groupValueAt = (
-	doc: Pick<TDoc, "animation">,
-	group: Pick<TGroup, "id" | "opacity" | "transform">,
-	property: TGroupProperty,
-	time: number,
-): number => {
-	const track = trackOf(doc, group.id, property);
-	const sampled = track && track.keys.length > 0 ? sampleTrack(track, time) : undefined;
-	if (typeof sampled === "number") {
-		return sampled;
+export const poseGroup = (doc: Pick<TDoc, "animation">, group: TGroup, time: number): TGroup => {
+	const tracks = tracksOfShape(doc, group.id).filter((track) => track.keys.length > 0);
+	if (tracks.length === 0) {
+		return group;
 	}
-	return property === "opacity" ? group.opacity : group.transform[property];
+	const posed = { ...group };
+	for (const track of tracks) {
+		const value = sampleTrack(track, time);
+		if (value !== undefined) {
+			writeProperty(posed, track.property, value, true);
+		}
+	}
+	return posed;
 };
 
 /** Whether the document moves at all. */
@@ -158,9 +149,7 @@ export const poseShape = (
 		if (value === undefined) {
 			continue;
 		}
-		if (isAnimatable(track.property)) {
-			writeProperty(posed, track.property, value);
-		}
+		writeProperty(posed, track.property, value, true);
 	}
 	if (hasEffects) {
 		applyEffects(posed, time, doc.animation.duration);

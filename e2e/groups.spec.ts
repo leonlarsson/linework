@@ -696,7 +696,7 @@ test("a group's position, rotation and scale take keyframes and move its shapes 
 		);
 	expect(await tracks()).toEqual([
 		[
-			"rotation",
+			"transform.rotation",
 			[
 				[0, 0],
 				[1.5, 90],

@@ -48,7 +48,7 @@ import { displayListToSvg } from "#/doc/svg";
 import { edgeIdsOfSurfaceKey, freshTopologyOf, paintOfSurface, topologyOf } from "#/doc/topology";
 import { applyMatrix, centerOf, clamp, isEmptyBounds, scaleOf, type TVec } from "#/lib/math";
 
-import { removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
+import { ownerOf, removeKeyAt, SAME_TIME, setKey, valueAt, writeAnimated } from "./animate";
 import { boundsOfShape, boundsOfShapes, shapesAt } from "./hitTest";
 import { pointerOnCanvas } from "./pointer";
 import { soloOf } from "./shown";
@@ -247,7 +247,8 @@ export const copiesWithTracks = (shapes: TShape[], tracks: TTrack[], offset: num
 						...key,
 						id: newId(),
 						value:
-							typeof key.value === "number" && (track.property === "x" || track.property === "y")
+							typeof key.value === "number" &&
+							(track.property === "transform.x" || track.property === "transform.y")
 								? key.value + offset
 								: key.value,
 					})),
@@ -428,10 +429,10 @@ export const nudge = (dx: number, dy: number) => {
 	state.commit(
 		(doc) => {
 			for (const shape of shapes) {
-				const x = valueAt(state.doc, shape, "x", state.time);
-				const y = valueAt(state.doc, shape, "y", state.time);
-				writeAnimated(doc, shape.id, "x", (typeof x === "number" ? x : 0) + dx);
-				writeAnimated(doc, shape.id, "y", (typeof y === "number" ? y : 0) + dy);
+				const x = valueAt(state.doc, shape, "transform.x", state.time);
+				const y = valueAt(state.doc, shape, "transform.y", state.time);
+				writeAnimated(doc, shape.id, "transform.x", (typeof x === "number" ? x : 0) + dx);
+				writeAnimated(doc, shape.id, "transform.y", (typeof y === "number" ? y : 0) + dy);
 			}
 		},
 		{ coalesce: "nudge" },
@@ -518,10 +519,10 @@ export const align = (how: TAlign) => {
 			} else {
 				dy = (frame.minY + frame.maxY) / 2 - (box.minY + box.maxY) / 2;
 			}
-			const x = valueAt(state.doc, one.base, "x", state.time);
-			const y = valueAt(state.doc, one.base, "y", state.time);
-			writeAnimated(doc, one.base.id, "x", (typeof x === "number" ? x : 0) + dx);
-			writeAnimated(doc, one.base.id, "y", (typeof y === "number" ? y : 0) + dy);
+			const x = valueAt(state.doc, one.base, "transform.x", state.time);
+			const y = valueAt(state.doc, one.base, "transform.y", state.time);
+			writeAnimated(doc, one.base.id, "transform.x", (typeof x === "number" ? x : 0) + dx);
+			writeAnimated(doc, one.base.id, "transform.y", (typeof y === "number" ? y : 0) + dy);
 		}
 	});
 };
@@ -542,7 +543,7 @@ export const distribute = (along: "horizontal" | "vertical") => {
 	const step = (centers[centers.length - 1].center - first) / (centers.length - 1);
 	state.commit((doc) => {
 		centers.forEach(({ one, center }, i) => {
-			const property = axis === 0 ? "x" : "y";
+			const property = axis === 0 ? "transform.x" : "transform.y";
 			const value = valueAt(state.doc, one.base, property, state.time);
 			writeAnimated(
 				doc,
@@ -580,8 +581,13 @@ export const turnSelection = (degrees: number) => {
 	const state = editor();
 	state.commit((doc) => {
 		for (const shape of unlocked(selectedShapes(state))) {
-			const value = valueAt(state.doc, shape, "rotation", state.time);
-			writeAnimated(doc, shape.id, "rotation", (typeof value === "number" ? value : 0) + degrees);
+			const value = valueAt(state.doc, shape, "transform.rotation", state.time);
+			writeAnimated(
+				doc,
+				shape.id,
+				"transform.rotation",
+				(typeof value === "number" ? value : 0) + degrees,
+			);
 		}
 	});
 };
@@ -1774,11 +1780,11 @@ export const dropInLayers = (what: { shapeId: string } | { groupId: string }, to
  */
 export const toggleKey = (shapeId: string, property: string, sets?: boolean) => {
 	const state = editor();
-	const shape = shapeById(state.doc, shapeId);
-	if (!shape) {
+	const owner = ownerOf(state.doc, shapeId);
+	if (!owner) {
 		return;
 	}
-	const value = valueAt(state.doc, shape, property, state.time);
+	const value = valueAt(state.doc, owner, property, state.time);
 	if (value === null) {
 		return;
 	}
@@ -1827,7 +1833,13 @@ export const keySelection = () => {
 			return;
 		}
 		for (const shape of selectedShapes(state)) {
-			for (const property of ["x", "y", "rotation", "scaleX", "scaleY"]) {
+			for (const property of [
+				"transform.x",
+				"transform.y",
+				"transform.rotation",
+				"transform.scaleX",
+				"transform.scaleY",
+			]) {
 				const value = valueAt(state.doc, shape, property, state.time);
 				if (value !== null) {
 					setKey(doc, shape.id, property, state.time, value);
@@ -2027,7 +2039,7 @@ export const pasteKeys = () => {
 		for (const shapeId of selected) {
 			const shape = state.doc.shapes.find((candidate) => candidate.id === shapeId);
 			const shifts = new Map<string, number>();
-			for (const property of ["x", "y"]) {
+			for (const property of ["transform.x", "transform.y"]) {
 				const first = firstOf(property);
 				const now = shape ? valueAt(state.doc, shape, property, state.time) : null;
 				if (first && typeof first.key.value === "number" && typeof now === "number") {

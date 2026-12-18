@@ -173,7 +173,7 @@ describe("stamps", () => {
 				TrackSchema.parse({
 					id: "t",
 					shapeId: "ball",
-					property: "x",
+					property: "transform.x",
 					keys: [
 						{ id: "k1", time: 0, value: 0 },
 						{ id: "k2", time: 1, value: 100 },

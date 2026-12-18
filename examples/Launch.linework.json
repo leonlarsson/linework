@@ -19198,7 +19198,7 @@
 			{
 				"id": "t1",
 				"shapeId": "K5QYF4fI",
-				"property": "trimEnd",
+				"property": "stroke.trimEnd",
 				"keys": [
 					{
 						"id": "k4",
@@ -19223,7 +19223,7 @@
 			{
 				"id": "t2",
 				"shapeId": "K5QYF4fI",
-				"property": "trimStart",
+				"property": "stroke.trimStart",
 				"keys": [
 					{
 						"id": "k7",
@@ -19273,7 +19273,7 @@
 			{
 				"id": "t4",
 				"shapeId": "txdbwx-o",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k13",
@@ -19347,7 +19347,7 @@
 			{
 				"id": "t6",
 				"shapeId": "txdbwx-o",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k23",
@@ -19372,7 +19372,7 @@
 			{
 				"id": "t7",
 				"shapeId": "1p7kre3l",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k27",
@@ -19446,7 +19446,7 @@
 			{
 				"id": "t9",
 				"shapeId": "1p7kre3l",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k37",
@@ -19471,7 +19471,7 @@
 			{
 				"id": "t10",
 				"shapeId": "dRn4gwLa",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k41",
@@ -19545,7 +19545,7 @@
 			{
 				"id": "t12",
 				"shapeId": "dRn4gwLa",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k51",
@@ -19570,7 +19570,7 @@
 			{
 				"id": "t13",
 				"shapeId": "AB-hOo_C",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k55",
@@ -19644,7 +19644,7 @@
 			{
 				"id": "t15",
 				"shapeId": "AB-hOo_C",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k65",
@@ -19669,7 +19669,7 @@
 			{
 				"id": "t16",
 				"shapeId": "PrA1n2Z-",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k69",
@@ -19743,7 +19743,7 @@
 			{
 				"id": "t18",
 				"shapeId": "PrA1n2Z-",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k79",
@@ -19768,7 +19768,7 @@
 			{
 				"id": "t19",
 				"shapeId": "ZZRF_vpA",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k83",
@@ -19842,7 +19842,7 @@
 			{
 				"id": "t21",
 				"shapeId": "ZZRF_vpA",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k93",
@@ -19867,7 +19867,7 @@
 			{
 				"id": "t22",
 				"shapeId": "GcEeudvk",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k97",
@@ -19941,7 +19941,7 @@
 			{
 				"id": "t24",
 				"shapeId": "GcEeudvk",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k107",
@@ -20003,7 +20003,7 @@
 			{
 				"id": "t26",
 				"shapeId": "zVLlis_G",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k116",
@@ -20028,7 +20028,7 @@
 			{
 				"id": "t27",
 				"shapeId": "byC0tMnZ",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k119",
@@ -20059,7 +20059,7 @@
 			{
 				"id": "t28",
 				"shapeId": "byC0tMnZ",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k123",
@@ -20090,7 +20090,7 @@
 			{
 				"id": "t29",
 				"shapeId": "byC0tMnZ",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k127",
@@ -20497,7 +20497,7 @@
 			{
 				"id": "t31",
 				"shapeId": "Z8ZR4iKo",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k174",
@@ -20528,7 +20528,7 @@
 			{
 				"id": "t32",
 				"shapeId": "Z8ZR4iKo",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k178",
@@ -20559,7 +20559,7 @@
 			{
 				"id": "t33",
 				"shapeId": "Z8ZR4iKo",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k182",
@@ -20590,7 +20590,7 @@
 			{
 				"id": "t34",
 				"shapeId": "UY_u0qDu",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k188",
@@ -20621,7 +20621,7 @@
 			{
 				"id": "t35",
 				"shapeId": "UY_u0qDu",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k192",
@@ -20652,7 +20652,7 @@
 			{
 				"id": "t36",
 				"shapeId": "UY_u0qDu",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k196",
@@ -20683,7 +20683,7 @@
 			{
 				"id": "t37",
 				"shapeId": "7dfVCjXt",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k202",
@@ -20714,7 +20714,7 @@
 			{
 				"id": "t38",
 				"shapeId": "7dfVCjXt",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k206",
@@ -20745,7 +20745,7 @@
 			{
 				"id": "t39",
 				"shapeId": "7dfVCjXt",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k210",
@@ -20776,7 +20776,7 @@
 			{
 				"id": "t40",
 				"shapeId": "fbXCJoAr",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k216",
@@ -20807,7 +20807,7 @@
 			{
 				"id": "t41",
 				"shapeId": "fbXCJoAr",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k220",
@@ -20838,7 +20838,7 @@
 			{
 				"id": "t42",
 				"shapeId": "fbXCJoAr",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k224",
@@ -20869,7 +20869,7 @@
 			{
 				"id": "t43",
 				"shapeId": "6b2zN9DP",
-				"property": "x",
+				"property": "transform.x",
 				"keys": [
 					{
 						"id": "k230",
@@ -20900,7 +20900,7 @@
 			{
 				"id": "t44",
 				"shapeId": "6b2zN9DP",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{
 						"id": "k234",
@@ -20931,7 +20931,7 @@
 			{
 				"id": "t45",
 				"shapeId": "6b2zN9DP",
-				"property": "rotation",
+				"property": "transform.rotation",
 				"keys": [
 					{
 						"id": "k238",

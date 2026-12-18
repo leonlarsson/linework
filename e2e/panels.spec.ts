@@ -554,7 +554,7 @@ test("keyframes of a move pasted onto another shape start from where that shape 
 				{
 					id: "move",
 					shapeId: first.id,
-					property: "x",
+					property: "transform.x",
 					keys: [
 						{ id: "k1", time: 0, value: first.transform.x, ease: "linear" },
 						{ id: "k2", time: 1, value: first.transform.x + 80, ease: "linear" },
@@ -571,7 +571,7 @@ test("keyframes of a move pasted onto another shape start from where that shape 
 	const pasted = () =>
 		read(page, (s) =>
 			s.doc.animation.tracks
-				.find((track) => track.shapeId === s.doc.shapes[1].id && track.property === "x")
+				.find((track) => track.shapeId === s.doc.shapes[1].id && track.property === "transform.x")
 				?.keys.map((key) => [key.time, key.value]),
 		);
 	await page.locator("canvas").first().hover();
@@ -606,7 +606,7 @@ test("the timeline draws only the shapes in view", async ({ page }) => {
 				doc.animation.tracks.push({
 					id: `track${i}`,
 					shapeId: copy.id,
-					property: "x",
+					property: "transform.x",
 					keys: [{ id: `key${i}`, time: 0, value: 0, ease: "linear" }],
 				});
 			}

@@ -1,6 +1,8 @@
 import { EFFECTS, effectInfo, newEffect, worksOnGroupAsOne } from "#/doc/effects";
 import type { TEffect } from "#/doc/schema";
+import { changeAnimated } from "#/editor/change";
 
+import { KeyButton } from "./KeyButton";
 import {
 	Hint,
 	Icon,
@@ -18,9 +20,14 @@ import {
 
 import styles from "./EffectsSection.module.css";
 
+/** The property a setting of an effect is keyframed by. */
+const pathOf = (effect: TEffect, field: string) => `effects.${effect.id}.${field}`;
+
 interface IEffectsSectionProps {
-	/** The effects shown: a shape's (the first selected one's), or a group's. */
+	/** The effects shown: a shape's (the first selected one's), or a group's, as keyframes have them now. */
 	effects: TEffect[];
+	/** Whose they are (shapes, or a group): what keyframes of an effect's settings are kept for. */
+	ownerIds: string[];
 	/** Changes the effects where they're kept. `coalesce` names the control, so one drag is one undo step. */
 	onChange: (recipe: (effects: TEffect[]) => void, coalesce?: string) => void;
 	title?: string;
@@ -35,6 +42,7 @@ interface IEffectsSectionProps {
 /** Looping effects, a shape's or a group's: add from the menu, tune or remove each. */
 export const EffectsSection = ({
 	effects,
+	ownerIds,
 	onChange,
 	title = "Effects",
 	id = "shape-effects",
@@ -50,6 +58,13 @@ export const EffectsSection = ({
 				recipe(effect);
 			}
 		}, `effect-${effectId}-${control}`);
+	const keyOf = (effect: TEffect, field: string, name: string) => (
+		<KeyButton
+			shapeIds={ownerIds}
+			property={pathOf(effect, field)}
+			name={`${effectInfo(effect.kind).label.toLowerCase()} ${name}`}
+		/>
+	);
 	return (
 		<Section
 			title={title}
@@ -67,11 +82,13 @@ export const EffectsSection = ({
 								key={info.kind}
 								label={info.label}
 								description={info.description}
-								onClick={() =>
+								onClick={() => {
+									// One effect for every shape it's added to, so its keyframes can name it on each.
+									const effect = newEffect(info.kind);
 									onChange((list) => {
-										list.push(newEffect(info.kind));
-									})
-								}
+										list.push({ ...effect });
+									});
+								}}
 							/>
 						))}
 					</MenuPopup>
@@ -121,15 +138,8 @@ export const EffectsSection = ({
 							max={info.amount.max}
 							step={info.amount.step}
 							suffix={info.amount.suffix}
-							onChange={(amount) =>
-								change(
-									effect.id,
-									(draft) => {
-										draft.amount = amount;
-									},
-									"amount",
-								)
-							}
+							action={keyOf(effect, "amount", "amount")}
+							onChange={(amount) => changeAnimated(ownerIds, pathOf(effect, "amount"), amount)}
 						/>
 
 						<NumberField
@@ -156,15 +166,8 @@ export const EffectsSection = ({
 							max={100}
 							step={1}
 							suffix="%"
-							onChange={(value) =>
-								change(
-									effect.id,
-									(draft) => {
-										draft.phase = value / 100;
-									},
-									"phase",
-								)
-							}
+							action={keyOf(effect, "phase", "offset")}
+							onChange={(value) => changeAnimated(ownerIds, pathOf(effect, "phase"), value / 100)}
 						/>
 
 						{info.hasAngle && (
@@ -175,15 +178,8 @@ export const EffectsSection = ({
 								max={180}
 								step={1}
 								suffix="°"
-								onChange={(angle) =>
-									change(
-										effect.id,
-										(draft) => {
-											draft.angle = angle;
-										},
-										"angle",
-									)
-								}
+								action={keyOf(effect, "angle", "direction")}
+								onChange={(angle) => changeAnimated(ownerIds, pathOf(effect, "angle"), angle)}
 							/>
 						)}
 
@@ -194,14 +190,9 @@ export const EffectsSection = ({
 								min={4}
 								max={600}
 								step={1}
+								action={keyOf(effect, "waveLength", "wavelength")}
 								onChange={(waveLength) =>
-									change(
-										effect.id,
-										(draft) => {
-											draft.waveLength = waveLength;
-										},
-										"wavelength",
-									)
+									changeAnimated(ownerIds, pathOf(effect, "waveLength"), waveLength)
 								}
 							/>
 						)}

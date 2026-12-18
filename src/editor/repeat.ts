@@ -210,11 +210,11 @@ export const repeatSelection = (options: IRepeatOptions) => {
 					continue;
 				}
 				const shift =
-					track.property === "x"
+					track.property === "transform.x"
 						? by[0]
-						: track.property === "y"
+						: track.property === "transform.y"
 							? by[1]
-							: track.property === "rotation"
+							: track.property === "transform.rotation"
 								? turn
 								: 0;
 				if (shift !== 0) {

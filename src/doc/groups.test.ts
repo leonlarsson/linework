@@ -278,7 +278,7 @@ describe("a group's own motion", () => {
 		doc.animation.tracks.push({
 			id: "t",
 			shapeId: "g",
-			property: "rotation",
+			property: "transform.rotation",
 			keys: [
 				{ id: "a", time: 0, value: 0, ease: "linear" },
 				{ id: "b", time: 2, value: 180, ease: "linear" },

@@ -144,13 +144,13 @@ export const releaseFollow = (coalesce?: string) => {
 				writeAnimated(
 					doc,
 					shape.id,
-					"x",
+					"transform.x",
 					poseShape(doc, shape, state.time, false).transform.x + by[0],
 				);
 				writeAnimated(
 					doc,
 					shape.id,
-					"y",
+					"transform.y",
 					poseShape(doc, shape, state.time, false).transform.y + by[1],
 				);
 			}

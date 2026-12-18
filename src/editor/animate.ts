@@ -1,9 +1,9 @@
 import type { Draft } from "immer";
 
-import { readProperty, writeProperty } from "#/doc/animatable";
+import { isAnimatable, readProperty, writeProperty } from "#/doc/animatable";
 import { newId } from "#/doc/ids";
 import { sampleTrack, trackOf } from "#/doc/pose";
-import type { TDoc, TEase, TKeyValue, TShape } from "#/doc/schema";
+import type { TDoc, TEase, TGroup, TKeyValue, TShape } from "#/doc/schema";
 
 import { editor } from "./store";
 
@@ -11,19 +11,27 @@ import { editor } from "./store";
 export const SAME_TIME = 1e-4;
 
 /**
- * A property's value at `time` as its keyframes have it, or as stored when it has none.
+ * A property's value on a shape or a group at `time`, as its keyframes have it, or as stored
+ * when it has none.
  * Effects aren't in it: this is what an edit starts from and writes back to.
  */
 export const valueAt = (
 	doc: Pick<TDoc, "animation">,
-	shape: TShape,
+	owner: TShape | TGroup,
 	property: string,
 	time: number,
 ): TKeyValue | null => {
-	const track = trackOf(doc, shape.id, property);
+	const track = trackOf(doc, owner.id, property);
 	const sampled = track ? sampleTrack(track, time) : undefined;
-	return sampled ?? readProperty(shape, property);
+	return sampled ?? readProperty(owner, property);
 };
+
+/** What keyframes are kept for: the shape with this id, or the group. */
+export const ownerOf = <T extends Pick<TDoc, "shapes" | "groups">>(doc: T, id: string) =>
+	(doc.shapes.find((shape) => shape.id === id) ?? doc.groups.find((group) => group.id === id)) as
+		| T["shapes"][number]
+		| T["groups"][number]
+		| undefined;
 
 /** Sets a keyframe at `time` (replacing one already there). The document is a draft. */
 export const setKey = (
@@ -77,8 +85,9 @@ export const writeAnimated = (
 	value: TKeyValue,
 ) => {
 	const { time, autoKey } = editor();
-	const shape = doc.shapes.find((candidate) => candidate.id === shapeId);
-	if (!shape) {
+	const owner = ownerOf(doc, shapeId);
+	// Not what this one doesn't have: an effect of another shape in the selection.
+	if (!owner || !isAnimatable(owner, property)) {
 		return;
 	}
 	const hasKeys = doc.animation.tracks.some(
@@ -90,7 +99,7 @@ export const writeAnimated = (
 			return;
 		}
 	}
-	writeProperty(shape, property, value);
+	writeProperty(owner, property, value);
 };
 
 /** How a property stands at the playhead: no keyframes, keyframes elsewhere, or one right here. */

@@ -15,7 +15,12 @@ const key = (
 	ease,
 });
 
-const trackOf = (keys: TKeyframe[]): TTrack => ({ id: "t", shapeId: "s", property: "x", keys });
+const trackOf = (keys: TKeyframe[]): TTrack => ({
+	id: "t",
+	shapeId: "s",
+	property: "transform.x",
+	keys,
+});
 
 describe("keyframes retimed together", () => {
 	it("finds the stretch of time picked keyframes cover", () => {

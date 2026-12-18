@@ -333,7 +333,7 @@ export const turnedFromSun = (
 	});
 	shape.transform = { ...shape.transform, rotation: keys[0].value as number };
 	return {
-		track: { id: newId(), shapeId: shape.id, property: "rotation", keys } as TTrack,
+		track: { id: newId(), shapeId: shape.id, property: "transform.rotation", keys } as TTrack,
 		angles,
 	};
 };

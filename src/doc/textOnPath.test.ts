@@ -107,7 +107,7 @@ describe("text riding a line that moves", () => {
 		doc.animation.tracks.push({
 			id: "t",
 			shapeId: "line",
-			property: "x",
+			property: "transform.x",
 			keys: [{ id: "k", time: 0, value: 40, ease: "linear" }],
 		});
 		const scene = sceneOf(doc, 0);
@@ -120,7 +120,7 @@ describe("text riding a line that moves", () => {
 		doc.animation.tracks.push({
 			id: "t",
 			shapeId: "line",
-			property: "scaleX",
+			property: "transform.scaleX",
 			keys: [{ id: "k", time: 0, value: 2, ease: "linear" }],
 		});
 		const scene = sceneOf(doc, 0);

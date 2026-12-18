@@ -192,7 +192,7 @@ export const build = (): TDoc => {
 	});
 	shapes.push(lamp);
 	// Keyframes: the lamp's glow swells and comes back to where it began.
-	tracks.push(loopTrack(lamp.id, "glowRadius", [26, 44, 26, 44]));
+	tracks.push(loopTrack(lamp.id, "glow.radius", [26, 44, 26, 44]));
 
 	// Something that travels rides a line (`follow`): no keyframes, and the line can be
 	// reshaped after. The line is a shape too; hidden, it still carries its rider.

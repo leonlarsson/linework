@@ -1,23 +1,16 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { pointProperty, surfaceProperty } from "#/doc/animatable";
+import { pointProperty, surfaceProperty, writePath } from "#/doc/animatable";
 import { isStraightEdge } from "#/doc/bezier";
 import { cornerRadiusOf } from "#/doc/corners";
 import { EASES } from "#/doc/easing";
 import { wholeGroupOf } from "#/doc/groups";
 import { isPointSmooth } from "#/doc/network";
 import { centerOrigin, moveOrigin } from "#/doc/operations";
-import { groupValueAt, poseShape, type TGroupProperty } from "#/doc/pose";
+import { poseGroup, poseShape } from "#/doc/pose";
 import type { TBlend, TDoc, TEase, TFollow, TGroup, TShape, TText } from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
-import { keyStateOf } from "#/editor/animate";
-import {
-	changeAnimated,
-	changeGroup,
-	changeGroupValue,
-	changeShapes,
-	toggleGroupKey,
-} from "#/editor/change";
+import { changeAnimated, changeGroup, changeShapes } from "#/editor/change";
 import {
 	applyTransforms,
 	clearKeys,
@@ -380,7 +373,7 @@ const lookTargetOf = (shown: TShape, shapeIds: string[], swatches: string[]): IL
 	look: shown,
 	change: (recipe, coalesce) =>
 		changeShapes(shapeIds, (draft) => recipe(draft as ILook), `look-${coalesce}`),
-	setAnimatable: (property, value) => changeAnimated(shapeIds, property, value),
+	set: (property, value) => changeAnimated(shapeIds, property, value),
 	clearAnimatable: (property, coalesce) => clearKeys(shapeIds, property, coalesce),
 	shapeIds,
 	swatches,
@@ -448,8 +441,28 @@ const LAP_EASES: { value: TEase; label: string }[] = [
 	{ value: "custom", label: "Custom" },
 ];
 
+/**
+ * What's selected as a rider, as keyframes have it at the playhead: how it follows its line
+ * (null when it rides none) and whose keyframes those settings are (the group's, or the shapes').
+ */
+const useRiders = () => {
+	const doc = useEditor((s) => s.doc);
+	const selection = useEditor((s) => s.selection);
+	const enteredGroupId = useEditor((s) => s.enteredGroupId);
+	const time = useEditor((s) => (s.isPlaying ? 0 : s.time));
+	const riders = ridersOf({ doc, selection, enteredGroupId });
+	const first = riders.shapes[0];
+	const follow = riders.group
+		? poseGroup(doc, riders.group, time).follow
+		: first
+			? poseShape(doc, first, time, false).follow
+			: null;
+	const ids = riders.group ? [riders.group.id] : riders.shapes.map((shape) => shape.id);
+	return { doc, selection, follow, ids };
+};
+
 /** What a rider draws behind itself on its line. */
-const TrailSection = ({ follow }: { follow: TFollow }) => {
+const TrailSection = ({ follow, ids }: { follow: TFollow; ids: string[] }) => {
 	const palette = useEditor((s) => s.doc.palette);
 	const { trail } = follow;
 	const change = changeTrail;
@@ -467,12 +480,21 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 				min={0.5}
 				step={1}
 				disabled={!trail.enabled}
-				onChange={([length, width]) =>
-					change(
-						{ length: Math.min(Math.max(length, 1), 8000), width: Math.min(width, 400) },
-						"trail-size",
-					)
+				action={
+					<KeyButton
+						shapeIds={ids}
+						property={["follow.trail.length", "follow.trail.width"]}
+						name="trail size"
+					/>
 				}
+				onChange={([length, width]) => {
+					if (length !== trail.length) {
+						changeAnimated(ids, "follow.trail.length", Math.max(length, 1));
+					}
+					if (width !== trail.width) {
+						changeAnimated(ids, "follow.trail.width", width);
+					}
+				}}
 			/>
 
 			<ColorField
@@ -480,7 +502,8 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 				value={trail.color}
 				swatches={palette}
 				disabled={!trail.enabled}
-				onChange={(color) => change({ color }, "trail-color")}
+				action={<KeyButton shapeIds={ids} property="follow.trail.color" name="trail color" />}
+				onChange={(color) => changeAnimated(ids, "follow.trail.color", color)}
 			/>
 
 			<SwitchField
@@ -508,7 +531,8 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 				step={1}
 				suffix="px"
 				disabled={!trail.enabled}
-				onChange={(glowRadius) => change({ glowRadius }, "trail-glow")}
+				action={<KeyButton shapeIds={ids} property="follow.trail.glowRadius" name="trail glow" />}
+				onChange={(glowRadius) => changeAnimated(ids, "follow.trail.glowRadius", glowRadius)}
 			/>
 
 			<More id="trail-more">
@@ -536,11 +560,7 @@ const TrailSection = ({ follow }: { follow: TFollow }) => {
 /** Riding a line: which one, how many times a loop, from where, and which way it faces. */
 const FollowSection = () => {
 	const setDialog = useEditor((s) => s.setDialog);
-	const doc = useEditor((s) => s.doc);
-	const selection = useEditor((s) => s.selection);
-	const enteredGroupId = useEditor((s) => s.enteredGroupId);
-	const riders = ridersOf({ doc, selection, enteredGroupId });
-	const follow = followOfRiders(riders);
+	const { doc, selection, follow, ids } = useRiders();
 	const line = follow ? doc.shapes.find((shape) => shape.id === follow.lineId) : undefined;
 	const pick = () => pickLine(FOLLOW_STATUS, canBeFollowed, (lineId) => void followLine(lineId));
 	// Every line it could ride, by name, the top of the layer list first.
@@ -596,7 +616,8 @@ const FollowSection = () => {
 				max={100}
 				step={1}
 				suffix="%"
-				onChange={(value) => changeFollow({ startShare: value / 100 }, "follow-start")}
+				action={<KeyButton shapeIds={ids} property="follow.startShare" name="path start" />}
+				onChange={(value) => changeAnimated(ids, "follow.startShare", value / 100)}
 			/>
 
 			<SegmentedField
@@ -646,7 +667,8 @@ const FollowSection = () => {
 					hint="How far from the line it rides, across and down."
 					value={follow.offset}
 					step={1}
-					onChange={([x, y]) => changeFollow({ offset: [x, y] }, "follow-offset")}
+					action={<KeyButton shapeIds={ids} property="follow.offset" name="path offset" />}
+					onChange={([x, y]) => changeAnimated(ids, "follow.offset", [x, y])}
 				/>
 
 				<SwitchField
@@ -669,13 +691,10 @@ const FollowSection = () => {
 
 /** The trail of whatever selected rides a line; nothing when nothing does. */
 const TrailSectionOfSelection = () => {
-	const doc = useEditor((s) => s.doc);
-	const selection = useEditor((s) => s.selection);
-	const enteredGroupId = useEditor((s) => s.enteredGroupId);
-	const follow = followOfRiders(ridersOf({ doc, selection, enteredGroupId }));
+	const { follow, ids } = useRiders();
 	// Without a path there's nothing to leave a trail along: shown, greyed, saying why.
 	return follow ? (
-		<TrailSection follow={follow} />
+		<TrailSection follow={follow} ids={ids} />
 	) : (
 		<Section
 			title="Trail"
@@ -879,52 +898,16 @@ const TextSection = ({ shape }: { shape: TShape }) => {
 	);
 };
 
-interface IGroupKeyButtonProps {
-	group: TGroup;
-	properties: TGroupProperty[];
-	name: string;
-}
-
-/** The keyframe diamond beside a value of a group itself. */
-const GroupKeyButton = ({ group, properties, name }: IGroupKeyButtonProps) => {
+/** A group as its keyframes have it at the playhead. */
+const useGroupNow = (group: TGroup) => {
 	const animation = useEditor((s) => s.doc.animation);
 	const time = useEditor((s) => s.time);
-	const states = properties.map((property) => keyStateOf({ animation }, group.id, property, time));
-	const state = states.includes("onKey")
-		? "onKey"
-		: states.includes("animated")
-			? "animated"
-			: "none";
-	return (
-		<IconButton
-			icon={state === "onKey" ? "keyframeFilled" : "keyframe"}
-			label={
-				state === "onKey"
-					? `Remove group ${name} keyframe`
-					: state === "animated"
-						? `Add group ${name} keyframe`
-						: `Animate group ${name}`
-			}
-			size="sm"
-			tone="amber"
-			isBare
-			isActive={state !== "none"}
-			onClick={() => toggleGroupKey(group.id, properties)}
-		/>
-	);
-};
-
-/** A group's values as they stand at the playhead: they may have keyframes. */
-const useGroupValue = (group: TGroup) => {
-	const animation = useEditor((s) => s.doc.animation);
-	const time = useEditor((s) => s.time);
-	return (property: TGroupProperty) => groupValueAt({ animation }, group, property, time);
+	return poseGroup({ animation }, group, time);
 };
 
 /** How a group shows as one thing: how much of it, and how it blends. */
 const GroupLookSection = ({ group }: { group: TGroup }) => {
-	const at = useGroupValue(group);
-	const opacity = at("opacity");
+	const { opacity } = useGroupNow(group);
 	return (
 		<Section title="Appearance" id="group-look">
 			<SliderField
@@ -935,8 +918,8 @@ const GroupLookSection = ({ group }: { group: TGroup }) => {
 				max={100}
 				step={1}
 				suffix="%"
-				action={<GroupKeyButton group={group} properties={["opacity"]} name="opacity" />}
-				onChange={(value) => changeGroupValue(group.id, "opacity", value / 100)}
+				action={<KeyButton shapeIds={[group.id]} property={["opacity"]} name="group opacity" />}
+				onChange={(value) => changeAnimated([group.id], "opacity", value / 100)}
 			/>
 
 			<SelectField
@@ -973,8 +956,7 @@ const ContentsSection = ({ group, count }: { group: TGroup; count: number }) => 
 
 /** Where a group is as one thing: moved, turned and resized around its middle. */
 const GroupSection = ({ group }: { group: TGroup }) => {
-	const at = useGroupValue(group);
-	const [x, y, scaleX, scaleY] = [at("x"), at("y"), at("scaleX"), at("scaleY")];
+	const { x, y, rotation, scaleX, scaleY } = useGroupNow(group).transform;
 	return (
 		<Section title="Transform" id="group-transform">
 			<VectorField
@@ -982,13 +964,19 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 				hint="How far the whole group is moved from where its shapes are. Set keyframes to animate it."
 				value={[Math.round(x * 100) / 100, Math.round(y * 100) / 100]}
 				step={1}
-				action={<GroupKeyButton group={group} properties={["x", "y"]} name="position" />}
+				action={
+					<KeyButton
+						shapeIds={[group.id]}
+						property={["transform.x", "transform.y"]}
+						name="group position"
+					/>
+				}
 				onChange={([nextX, nextY]) => {
 					if (nextX !== x) {
-						changeGroupValue(group.id, "x", nextX);
+						changeAnimated([group.id], "transform.x", nextX);
 					}
 					if (nextY !== y) {
-						changeGroupValue(group.id, "y", nextY);
+						changeAnimated([group.id], "transform.y", nextY);
 					}
 				}}
 			/>
@@ -996,11 +984,17 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 			<NumberField
 				label="Rotation"
 				hint="Turns the whole group around its middle."
-				value={Math.round(at("rotation") * 100) / 100}
+				value={Math.round(rotation * 100) / 100}
 				step={1}
 				suffix="°"
-				action={<GroupKeyButton group={group} properties={["rotation"]} name="rotation" />}
-				onChange={(value) => changeGroupValue(group.id, "rotation", value)}
+				action={
+					<KeyButton
+						shapeIds={[group.id]}
+						property={["transform.rotation"]}
+						name="group rotation"
+					/>
+				}
+				onChange={(value) => changeAnimated([group.id], "transform.rotation", value)}
 			/>
 
 			<VectorField
@@ -1010,13 +1004,19 @@ const GroupSection = ({ group }: { group: TGroup }) => {
 				value={[Math.round(scaleX * 1000) / 10, Math.round(scaleY * 1000) / 10]}
 				step={1}
 				suffix="%"
-				action={<GroupKeyButton group={group} properties={["scaleX", "scaleY"]} name="scale" />}
+				action={
+					<KeyButton
+						shapeIds={[group.id]}
+						property={["transform.scaleX", "transform.scaleY"]}
+						name="group scale"
+					/>
+				}
 				onChange={([nextX, nextY]) => {
 					if (nextX / 100 !== scaleX) {
-						changeGroupValue(group.id, "scaleX", nextX / 100);
+						changeAnimated([group.id], "transform.scaleX", nextX / 100);
 					}
 					if (nextY / 100 !== scaleY) {
-						changeGroupValue(group.id, "scaleY", nextY / 100);
+						changeAnimated([group.id], "transform.scaleY", nextY / 100);
 					}
 				}}
 			/>
@@ -1032,13 +1032,19 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				label="Position"
 				value={[transform.x, transform.y]}
 				step={1}
-				action={<KeyButton shapeIds={shapeIds} property={["x", "y"]} name="position" />}
+				action={
+					<KeyButton
+						shapeIds={shapeIds}
+						property={["transform.x", "transform.y"]}
+						name="position"
+					/>
+				}
 				onChange={([x, y]) => {
 					if (x !== transform.x) {
-						changeAnimated(shapeIds, "x", x);
+						changeAnimated(shapeIds, "transform.x", x);
 					}
 					if (y !== transform.y) {
-						changeAnimated(shapeIds, "y", y);
+						changeAnimated(shapeIds, "transform.y", y);
 					}
 				}}
 			/>
@@ -1048,8 +1054,8 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				value={transform.rotation}
 				step={1}
 				suffix="°"
-				action={<KeyButton shapeIds={shapeIds} property="rotation" name="rotation" />}
-				onChange={(rotation) => changeAnimated(shapeIds, "rotation", rotation)}
+				action={<KeyButton shapeIds={shapeIds} property="transform.rotation" name="rotation" />}
+				onChange={(rotation) => changeAnimated(shapeIds, "transform.rotation", rotation)}
 			/>
 
 			<VectorField
@@ -1058,13 +1064,19 @@ const TransformSection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 				value={[Math.round(transform.scaleX * 1000) / 10, Math.round(transform.scaleY * 1000) / 10]}
 				step={1}
 				suffix="%"
-				action={<KeyButton shapeIds={shapeIds} property={["scaleX", "scaleY"]} name="scale" />}
+				action={
+					<KeyButton
+						shapeIds={shapeIds}
+						property={["transform.scaleX", "transform.scaleY"]}
+						name="scale"
+					/>
+				}
 				onChange={([x, y]) => {
 					if (x / 100 !== transform.scaleX) {
-						changeAnimated(shapeIds, "scaleX", x / 100);
+						changeAnimated(shapeIds, "transform.scaleX", x / 100);
 					}
 					if (y / 100 !== transform.scaleY) {
-						changeAnimated(shapeIds, "scaleY", y / 100);
+						changeAnimated(shapeIds, "transform.scaleY", y / 100);
 					}
 				}}
 			/>
@@ -1215,15 +1227,8 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 						min={2}
 						max={32}
 						step={1}
-						onChange={(count) =>
-							changeShapes(
-								shapeIds,
-								(draft) => {
-									draft.symmetry.copyCount = Math.round(count);
-								},
-								"symmetry-count",
-							)
-						}
+						action={<KeyButton shapeIds={shapeIds} property="symmetry.copyCount" name="copies" />}
+						onChange={(count) => changeAnimated(shapeIds, "symmetry.copyCount", count)}
 					/>
 
 					<SwitchField
@@ -1751,9 +1756,9 @@ export const Inspector = () => {
 				setBrush(next);
 			},
 			clearAnimatable: () => {},
-			setAnimatable: (_property, _value, recipe) => {
+			set: (property, value) => {
 				const next = structuredClone(useEditor.getState().brush);
-				recipe(next);
+				writePath(next, property, value);
 				setBrush(next);
 			},
 			shapeIds: [],
@@ -1902,7 +1907,8 @@ export const Inspector = () => {
 				{group ? (
 					<EffectsSection
 						id="group-effects"
-						effects={group.effects}
+						effects={poseGroup(doc, group, time).effects}
+						ownerIds={[group.id]}
 						isForGroup
 						onChange={(recipe, coalesce) =>
 							changeGroup(
@@ -1915,7 +1921,8 @@ export const Inspector = () => {
 				) : (
 					<>
 						<EffectsSection
-							effects={first.effects}
+							effects={shown.effects}
+							ownerIds={shapeIds}
 							isUndashed={first.stroke.dashLength === 0}
 							onChange={(recipe, coalesce) =>
 								// Effects are edited on the first shape and copied to the rest of the selection as they are.

@@ -67,13 +67,13 @@ describe("checking a document", () => {
 						{
 							id: "t2",
 							shapeId: "gone",
-							property: "x",
+							property: "transform.x",
 							keys: [{ id: "k", time: 0, value: 1, ease: "linear" }],
 						},
 						{
 							id: "t3",
 							shapeId: "box",
-							property: "x",
+							property: "transform.x",
 							keys: [
 								{ id: "a", time: 0, value: 0, ease: "linear" },
 								{ id: "b", time: 2, value: 40, ease: "linear" },
@@ -82,7 +82,7 @@ describe("checking a document", () => {
 						{
 							id: "t4",
 							shapeId: "box",
-							property: "rotation",
+							property: "transform.rotation",
 							keys: [
 								{ id: "a", time: 0, value: 0, ease: "linear" },
 								{ id: "b", time: 2, value: 720, ease: "linear" },
@@ -103,8 +103,8 @@ describe("checking a document", () => {
 		expect(has(warnings, '"colour"', "nothing is animated by that name")).toBe(true);
 		expect(has(warnings, '"gone"', "dropped")).toBe(true);
 		// A move that doesn't come back is worth a look; two whole turns end where they began.
-		expect(has(notes, "1 track ends", '"x"', "jumps")).toBe(true);
-		expect(has(notes, '"rotation"')).toBe(false);
+		expect(has(notes, "1 track ends", '"transform.x"', "jumps")).toBe(true);
+		expect(has(notes, '"transform.rotation"')).toBe(false);
 	});
 
 	it("finds nothing wrong with the guide's own examples", () => {

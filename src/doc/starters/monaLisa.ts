@@ -932,7 +932,7 @@ export const createMonaLisaDoc = (): TDoc => {
 		{
 			id: newId(),
 			shapeId: litWires.id,
-			property: "strokePaint",
+			property: "stroke.paint",
 			keys: [
 				{ id: newId(), time: 0, value: scanLight(sweptFrom), ease: "linear" },
 				{ id: newId(), time: LOOP, value: scanLight(sweptTo), ease: "linear" },
@@ -943,7 +943,7 @@ export const createMonaLisaDoc = (): TDoc => {
 		tracks.push({
 			id: newId(),
 			shapeId: swept.id,
-			property: "y",
+			property: "transform.y",
 			keys: [
 				{ id: newId(), time: 0, value: sweptFrom, ease: "linear" },
 				{ id: newId(), time: LOOP, value: sweptTo, ease: "linear" },
@@ -1039,7 +1039,7 @@ export const createMonaLisaDoc = (): TDoc => {
 
 	// Light caught in the eyes, and sparks on the mesh that flare one after another.
 	const flare = (shape: TShape, moment: number, length: number) => {
-		for (const property of ["scaleX", "scaleY"]) {
+		for (const property of ["transform.scaleX", "transform.scaleY"]) {
 			tracks.push({
 				id: newId(),
 				shapeId: shape.id,

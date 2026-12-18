@@ -90,7 +90,9 @@ test("K sets keyframes, and moving the shape later sets more", async ({ page }) 
 	await page.mouse.up();
 	const keys = await read(page, (s) =>
 		s.doc.animation.tracks
-			.filter((track) => track.shapeId === s.selection.shapeIds[0] && track.property === "x")
+			.filter(
+				(track) => track.shapeId === s.selection.shapeIds[0] && track.property === "transform.x",
+			)
 			.map((track) => track.keys.map((key) => key.time)),
 	);
 	expect(keys).toEqual([[0, 2]]);
@@ -216,7 +218,7 @@ test("the Mona Lisa opens as a mesh whose scan sweeps down it", async ({ page })
 				const id = s.doc.shapes.find((shape) => shape.name === "Lit wires")?.id;
 				const keys =
 					s.doc.animation.tracks.find(
-						(each) => each.shapeId === id && each.property === "strokePaint",
+						(each) => each.shapeId === id && each.property === "stroke.paint",
 					)?.keys ?? [];
 				const [from, to] = [keys[0], keys[keys.length - 1]];
 				const yOf = (value: unknown) =>
@@ -1517,4 +1519,50 @@ test("a trimmed stroke is picked only where it's drawn", async ({ page }) => {
 	const drawn = await onCanvas(page, [180, 200]);
 	await page.mouse.click(drawn.x, drawn.y);
 	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(1);
+});
+
+test("any number or color of a shape takes keyframes: a dash length, an effect's amount", async ({
+	page,
+}) => {
+	await openEditor(page);
+	await startBlank(page);
+	await page.keyboard.press("r");
+	const from = await onCanvas(page, [100, 100]);
+	const to = await onCanvas(page, [300, 260]);
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.press("v");
+
+	await openTab(page, "Style");
+	await page.getByRole("button", { name: "Animate dash length", exact: true }).click();
+	await act(page, (s) => s.setTime(1));
+	const dash = page.getByLabel("Dash length", { exact: true }).first();
+	await dash.fill("24");
+	await dash.press("Enter");
+	await expect(
+		page.getByRole("button", { name: "Remove dash length keyframe", exact: true }),
+	).toBeVisible();
+
+	await openTab(page, "Effects");
+	await page.getByRole("button", { name: "Add effect" }).click();
+	await page.getByRole("menuitem", { name: /Pulse/ }).first().click();
+	await page.getByRole("button", { name: "Animate pulse amount", exact: true }).click();
+
+	const tracks = await read(page, (s) =>
+		s.doc.animation.tracks.map((track) => ({
+			property: track.property,
+			values: track.keys.map((key) => key.value),
+			effectId: s.doc.shapes[0].effects[0].id,
+		})),
+	);
+	expect(tracks[0]).toMatchObject({ property: "stroke.dashLength", values: [0, 24] });
+	expect(tracks[1].property).toBe(`effects.${tracks[1].effectId}.amount`);
+	// The timeline names them by what they are, not by their path.
+	const timeline = page.getByRole("region", { name: "Timeline" });
+	await expect(timeline.getByText("Stroke dash length")).toBeVisible();
+	await expect(timeline.getByText("Pulse amount")).toBeVisible();
+	// The stored value is untouched where keyframes hold it: the line is dashed by them alone.
+	expect(await read(page, (s) => s.doc.shapes[0].stroke.dashLength)).toBe(0);
 });

@@ -92,7 +92,7 @@ Use `seededRandom(seed)`, never `Math.random()`, so the same builder makes the s
 			{
 				"id": "t1",
 				"shapeId": "sun",
-				"property": "y",
+				"property": "transform.y",
 				"keys": [
 					{ "id": "k1", "time": 0, "value": 0 },
 					{ "id": "k2", "time": 2, "value": -30 },
@@ -201,10 +201,10 @@ A shape or a group with `follow: { lineId, lapCount, … }` is carried along ano
 ### 3. Keyframes
 
 A track holds keyframes for one property of one shape: `{ id, shapeId, property, keys: [{ id, time, value, ease }] }`.
-- Number properties: `x`, `y`, `rotation`, `scaleX`, `scaleY`, `opacity`, `hueShift`, `strokeWidth`, `trimStart`, `trimEnd`, `dashOffset`, `glowRadius`, `glowStrength`, `dotSize`, `cornerRadius`. (`x`, `y`, `rotation` and the scales are the shape's `transform`.)
-- Whole paints: `fill`, `strokePaint`, and `surface:<key>` for one surface's own fill. The value is a paint. Two of a kind blend (their colors, stops, angle and gradient line), and a solid blends with a gradient; other pairs switch over at the second keyframe.
+- **A property is the path of a setting in the shape**, and every setting that is a number, a color, a position (`[x, y]`) or a paint can be keyframed by its path: `transform.x`, `transform.y`, `transform.rotation`, `transform.scaleX`, `transform.scaleY`, `opacity`, `hueShift`, `cornerRadius`, `stroke.width`, `stroke.trimStart`, `stroke.trimEnd`, `stroke.dashLength`, `stroke.dashGap`, `stroke.dashOffset`, `glow.radius`, `glow.strength`, `glow.color`, `dots.size`, `dots.color`, `symmetry.copyCount`, `stamps.spacing`, `stamps.size`, `follow.startShare`, `follow.trail.length`, and so on. A setting of an effect goes by the effect's id: `effects.<effect id>.amount` (also `phase`, `angle`, `waveLength`). Not keyframed: switches and choices (`enabled`, `cap`, `blend`), text, and the counts that keep the loop whole (`cycleCount`, `lapCount`, `flowLaps`). A value outside the setting's range is kept inside it. (`transform.x`, `transform.y`, `transform.rotation` and the scales are the shape's `transform`.)
+- Whole paints: `fill`, `stroke.paint`, and `surface:<key>` for one surface's own fill. The value is a paint. Two of a kind blend (their colors, stops, angle and gradient line), and a solid blends with a gradient; other pairs switch over at the second keyframe.
 - One point: `pt:<point id>`, with the value `[x, y]` in the shape's own space.
-- A group: `opacity`, `x`, `y`, `rotation`, `scaleX`, `scaleY`, with the group's id as `shapeId`.
+- A group, by the same paths, with the group's id as `shapeId`: `opacity`, `transform.x`, `transform.y`, `transform.rotation`, `transform.scaleX`, `transform.scaleY`, its effects' settings and how it rides a line (`follow.…`).
 - `ease` takes the value from this keyframe to the next: `linear`, `easeIn`, `easeOut`, `easeInOut` (the default), `backOut`, `elasticOut`, `bounceOut`, `hold` (stays, then jumps at the next keyframe: for flicker and for anything that switches) and `custom` with `easeCurve: [x1, y1, x2, y2]`.
 
 **The loop's seam.** A value holds before a track's first keyframe and after its last; it does not wrap round. So a track must end on the value it starts with: put a keyframe at time 0 and the same value again at `duration`. The exceptions are a rotation that ends a whole number of turns on (0 to 360), and anything that's out of sight or faded out at the seam (a train that leaves the page and comes back in from the other side). The checker lists tracks that end elsewhere than they start.
@@ -239,7 +239,7 @@ These are the moves that have made pictures look good here. Each was learned by 
 
 **Motion: a little, in many places, out of step.** A scene comes alive from five or six small loops with different `cycleCount` and `phase`, not one big move: a sign that flickers, steam that wiggles, rain that flows, a light that breathes, one thing that travels. Keep `cycleCount`s small and different (1, 2, 3, 5) so the whole doesn't visibly repeat until the loop ends. Loops of 6 to 12 seconds suit a scene.
 
-**Flicker** is `opacity` (or `glowStrength`) keyframes with `ease: "hold"`: on, off for a twelfth of a second, on, off, on, at uneven times, ending on the value it began with.
+**Flicker** is `opacity` (or `glow.strength`) keyframes with `ease: "hold"`: on, off for a twelfth of a second, on, off, on, at uneven times, ending on the value it began with.
 
 **A sweep of light** across a shape is a keyframed paint: the same `linear` gradient at both keyframes (dark, bright, dark stops) with its `gradientLine` moved from one side of the box to past the other. It fades softly where a mask would cut hard.
 

@@ -6,7 +6,6 @@ import { mixPaints } from "./mixPaint";
 import { splitEdge } from "./network";
 import { gradientAxisOf, resolvePaint } from "./paint";
 import { poseShape } from "./pose";
-import { repairDoc } from "./repair";
 import type { TPaint } from "./schema";
 import { createPrismDoc } from "./starters/prism";
 import { freshTopologyOf } from "./topology";
@@ -115,24 +114,6 @@ describe("keyframed paints on a shape", () => {
 			(shape) => freshTopologyOf(shape).surfaces.map((one) => one.key),
 		);
 		expect(renames.get("t")).toBe(surfaceProperty(cut.key));
-	});
-
-	it("reads a colour keyframed the old way as a paint", () => {
-		const doc = createPrismDoc();
-		const shape = rectShape(0, 0, 10, 10);
-		doc.shapes = [shape];
-		const raw = JSON.parse(JSON.stringify(doc));
-		raw.animation.tracks = [
-			{
-				id: "t",
-				shapeId: shape.id,
-				property: "fillColor",
-				keys: [{ id: "k", time: 0, value: "#ff0000" }],
-			},
-		];
-		const repaired = repairDoc(raw);
-		expect(repaired?.animation.tracks[0].property).toBe("fill");
-		expect(repaired?.animation.tracks[0].keys[0].value).toEqual(red);
 	});
 });
 

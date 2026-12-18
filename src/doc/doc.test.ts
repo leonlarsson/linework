@@ -172,7 +172,7 @@ describe("keyframes", () => {
 		const track = {
 			id: "t",
 			shapeId: "s",
-			property: "x",
+			property: "transform.x",
 			keys: [
 				{ id: "a", time: 1, value: 10, ease: "linear" as const },
 				{ id: "b", time: 2, value: 20, ease: "linear" as const },

@@ -1,193 +1,293 @@
-import type { TKeyValue, TPaint, TShape } from "./schema";
+import type { z } from "zod";
+
+import { clamp } from "#/lib/math";
+
+import { EFFECTS } from "./effects";
+import {
+	ColorSchema,
+	GroupSchema,
+	PaintSchema,
+	ShapeSchema,
+	StrokePaintSchema,
+	type TGroup,
+	type TKeyValue,
+	type TPaint,
+	type TShape,
+} from "./schema";
 import { paintOfSurface } from "./topology";
 
 /**
- * What can be keyframed on a shape. Each entry says how to read the value from a shape and
- * how to write one back; the inspector's keyframe buttons, the timeline and playback all work
- * from this list. A point's position is animatable too, as the property `pt:<point id>`, and
- * so is what paints: the properties in `PAINTS`, and `surface:<key>` for one surface's own fill.
+ * What can be keyframed. Nothing is listed: a property is the path of a setting in the shape
+ * (`transform.x`, `stroke.dashLength`, `glow.color`, `fill`, `effects.<effect id>.amount`), and
+ * every setting the schema holds as a number, a colour, a position or a paint can be
+ * keyframed by its path. So a setting added to the schema can be animated without a line
+ * here. Two more names reach what a path can't: `pt:<point id>` is a point's position, and
+ * `surface:<key>` is one surface's own fill. A group's settings go by the same paths, in tracks
+ * that name the group where a shape's name the shape.
  */
-export interface IAnimatable {
-	id: string;
-	/** As the timeline and the inspector name it. */
-	label: string;
-	type: "number" | "color";
-	/** Null when the shape has no such value right now (a stroke colour while it's a gradient). */
-	read: (shape: TShape) => number | string | null;
-	write: (shape: TShape, value: number | string) => void;
+
+export type TSettingType = "number" | "color" | "position" | "paint";
+
+/** A setting keyframes can drive, as the schema describes it. */
+export interface ISetting {
+	type: TSettingType;
+	/** A number's range, kept to when it's written: an ease may overshoot it. */
+	min?: number;
+	max?: number;
+	isWhole?: boolean;
+	/** A stroke takes colours and gradients, not patterns. */
+	isForStroke?: boolean;
 }
 
-const numberOf = (value: number | string) => (typeof value === "number" ? value : 0);
-
-export const ANIMATABLE: IAnimatable[] = [
-	{
-		id: "x",
-		label: "Position X",
-		type: "number",
-		read: (shape) => shape.transform.x,
-		write: (shape, value) => {
-			shape.transform.x = numberOf(value);
-		},
-	},
-	{
-		id: "y",
-		label: "Position Y",
-		type: "number",
-		read: (shape) => shape.transform.y,
-		write: (shape, value) => {
-			shape.transform.y = numberOf(value);
-		},
-	},
-	{
-		id: "rotation",
-		label: "Rotation",
-		type: "number",
-		read: (shape) => shape.transform.rotation,
-		write: (shape, value) => {
-			shape.transform.rotation = numberOf(value);
-		},
-	},
-	{
-		id: "scaleX",
-		label: "Scale X",
-		type: "number",
-		read: (shape) => shape.transform.scaleX,
-		write: (shape, value) => {
-			shape.transform.scaleX = numberOf(value);
-		},
-	},
-	{
-		id: "scaleY",
-		label: "Scale Y",
-		type: "number",
-		read: (shape) => shape.transform.scaleY,
-		write: (shape, value) => {
-			shape.transform.scaleY = numberOf(value);
-		},
-	},
-	{
-		id: "opacity",
-		label: "Opacity",
-		type: "number",
-		read: (shape) => shape.opacity,
-		write: (shape, value) => {
-			shape.opacity = Math.min(Math.max(numberOf(value), 0), 1);
-		},
-	},
-	{
-		id: "hueShift",
-		label: "Hue shift",
-		type: "number",
-		read: (shape) => shape.hueShift,
-		write: (shape, value) => {
-			shape.hueShift = numberOf(value);
-		},
-	},
-	{
-		id: "strokeWidth",
-		label: "Stroke width",
-		type: "number",
-		read: (shape) => shape.stroke.width,
-		write: (shape, value) => {
-			shape.stroke.width = Math.max(numberOf(value), 0);
-		},
-	},
-	{
-		id: "trimStart",
-		label: "Trim start",
-		type: "number",
-		read: (shape) => shape.stroke.trimStart,
-		write: (shape, value) => {
-			shape.stroke.trimStart = Math.min(Math.max(numberOf(value), 0), 1);
-		},
-	},
-	{
-		id: "trimEnd",
-		label: "Trim end",
-		type: "number",
-		read: (shape) => shape.stroke.trimEnd,
-		write: (shape, value) => {
-			shape.stroke.trimEnd = Math.min(Math.max(numberOf(value), 0), 1);
-		},
-	},
-	{
-		id: "dashOffset",
-		label: "Dash offset",
-		type: "number",
-		read: (shape) => shape.stroke.dashOffset,
-		write: (shape, value) => {
-			shape.stroke.dashOffset = numberOf(value);
-		},
-	},
-	{
-		id: "glowRadius",
-		label: "Glow radius",
-		type: "number",
-		read: (shape) => shape.glow.radius,
-		write: (shape, value) => {
-			shape.glow.radius = Math.max(numberOf(value), 0);
-		},
-	},
-	{
-		id: "glowStrength",
-		label: "Glow strength",
-		type: "number",
-		read: (shape) => shape.glow.strength,
-		write: (shape, value) => {
-			shape.glow.strength = Math.max(numberOf(value), 0);
-		},
-	},
-	{
-		id: "dotSize",
-		label: "Dot size",
-		type: "number",
-		read: (shape) => shape.dots.size,
-		write: (shape, value) => {
-			shape.dots.size = Math.max(numberOf(value), 0.5);
-		},
-	},
-	{
-		id: "cornerRadius",
-		label: "Corner radius",
-		type: "number",
-		read: (shape) => shape.cornerRadius,
-		write: (shape, value) => {
-			shape.cornerRadius = Math.max(numberOf(value), 0);
-		},
-	},
+/**
+ * What isn't keyframed though the schema holds it as a number or a colour: text (its outlines
+ * are laid out from a font), and the counts that keep a loop seamless or pick a random throw.
+ */
+const LEFT_OUT = [
+	"text",
+	"picture",
+	"points",
+	"edges",
+	"surfaces",
+	"effects.*.cycleCount",
+	"follow.lapCount",
+	"stamps.flowLaps",
+	"stamps.seed",
 ];
 
-export type TAnimatableId = (typeof ANIMATABLE)[number]["id"];
+interface ISchemaDef {
+	type: string;
+	innerType?: z.ZodType;
+	shape?: Record<string, z.ZodType>;
+	element?: z.ZodType;
+	items?: z.ZodType[];
+}
 
-const BY_ID = new Map(ANIMATABLE.map((entry) => [entry.id, entry]));
+const defOf = (schema: z.ZodType) => schema.def as unknown as ISchemaDef;
 
-export const animatableOf = (property: string) => BY_ID.get(property);
-
-/** The paints that can be keyframed whole: a colour, a gradient or a pattern at each keyframe. */
-export const PAINTS: Record<
-	string,
-	{
-		label: string;
-		read: (shape: TShape) => TPaint | null;
-		write: (shape: TShape, paint: TPaint) => void;
+/** The schema inside its defaults and its "or null". */
+const inner = (schema: z.ZodType): z.ZodType => {
+	let current = schema;
+	for (let next = defOf(current).innerType; next; next = defOf(current).innerType) {
+		current = next;
 	}
-> = {
-	fill: {
-		label: "Fill",
-		read: (shape) => shape.fill,
-		write: (shape, paint) => {
-			shape.fill = paint;
-		},
-	},
-	strokePaint: {
-		label: "Stroke color",
-		read: (shape) => shape.stroke.paint,
-		write: (shape, paint) => {
-			if (paint.kind === "solid" || paint.kind === "linear" || paint.kind === "radial") {
-				shape.stroke.paint = paint;
+	return current;
+};
+
+const settingOf = (schema: z.ZodType): ISetting | null => {
+	const def = defOf(schema);
+	if (schema === PaintSchema || schema === StrokePaintSchema) {
+		return { type: "paint", isForStroke: schema === StrokePaintSchema };
+	}
+	if (schema === ColorSchema) {
+		return { type: "color" };
+	}
+	if (def.type === "number") {
+		const { minValue, maxValue, format } = schema as z.ZodNumber;
+		const isWhole = format === "safeint";
+		// A whole number's own limits are the largest it can be, which is no limit.
+		const within = (value: number | null) =>
+			value !== null && Math.abs(value) < 1e15 ? value : undefined;
+		return { type: "number", min: within(minValue), max: within(maxValue), isWhole };
+	}
+	if (def.type === "tuple" && def.items?.length === 2) {
+		return def.items.every((item) => defOf(inner(item)).type === "number")
+			? { type: "position" }
+			: null;
+	}
+	return null;
+};
+
+/** Every setting under a schema, by its path, with `*` where a list's item is named by its id. */
+const settingsUnder = (root: z.ZodType) => {
+	const found = new Map<string, ISetting>();
+	const walk = (schema: z.ZodType, path: string) => {
+		if (LEFT_OUT.includes(path)) {
+			return;
+		}
+		const own = inner(schema);
+		const setting = settingOf(own);
+		if (setting) {
+			found.set(path, setting);
+			return;
+		}
+		const def = defOf(own);
+		if (def.type === "object" && def.shape) {
+			for (const [key, field] of Object.entries(def.shape)) {
+				walk(field, path ? `${path}.${key}` : key);
 			}
-		},
-	},
+		} else if (def.type === "array" && def.element) {
+			// Only lists whose items have ids can be reached: an item is named by its id.
+			const item = defOf(inner(def.element));
+			if (item.type === "object" && item.shape && "id" in item.shape) {
+				walk(def.element, `${path}.*`);
+			}
+		}
+	};
+	walk(root, "");
+	return found;
+};
+
+/** A group is told from a shape by what only it has: the group it's in. */
+const isGroup = (owner: unknown): owner is TGroup =>
+	typeof owner === "object" && owner !== null && "parentId" in owner;
+
+const SHAPE_SETTINGS = settingsUnder(ShapeSchema);
+const GROUP_SETTINGS = settingsUnder(GroupSchema);
+
+/**
+ * A path's settings key: the same path with each list item's id as `*`. Null when the path
+ * leads nowhere on this owner (no such effect, nothing followed).
+ */
+const patternOf = (owner: unknown, segments: string[]) => {
+	const pattern: string[] = [];
+	let at: unknown = owner;
+	for (const segment of segments) {
+		if (at === undefined || at === null) {
+			return null;
+		}
+		pattern.push(Array.isArray(at) ? "*" : segment);
+		at = stepInto(at, segment);
+	}
+	return pattern.join(".");
+};
+
+/** One step along a path: a field of an object, or the item of a list with that id. */
+const stepInto = (at: unknown, segment: string): unknown => {
+	if (Array.isArray(at)) {
+		return at.find((item: { id?: string }) => item?.id === segment);
+	}
+	if (typeof at === "object" && at !== null) {
+		return (at as Record<string, unknown>)[segment];
+	}
+	return undefined;
+};
+
+/**
+ * The setting a property names on a shape (or a group, or anything shaped like part of one,
+ * such as the brush), or undefined when it names nothing that can be keyframed.
+ */
+export const settingOfProperty = (owner: unknown, property: string) =>
+	(isGroup(owner) ? GROUP_SETTINGS : SHAPE_SETTINGS).get(
+		patternOf(owner, property.split(".")) ?? "",
+	);
+
+/** Every path that can be keyframed on a shape, lists as `effects.*.amount`: for documentation and checks. */
+export const SHAPE_PROPERTIES = [...SHAPE_SETTINGS.keys()];
+export const GROUP_PROPERTIES = [...GROUP_SETTINGS.keys()];
+
+/** Reads the value at a path, or null when there's none now (no glow colour set, nothing to follow). */
+export const readPath = (owner: unknown, property: string): TKeyValue | null => {
+	let at: unknown = owner;
+	for (const segment of property.split(".")) {
+		at = stepInto(at, segment);
+		if (at === undefined || at === null) {
+			return null;
+		}
+	}
+	return at as TKeyValue;
+};
+
+const fitted = (setting: ISetting, value: TKeyValue): TKeyValue | undefined => {
+	switch (setting.type) {
+		case "number": {
+			if (typeof value !== "number") {
+				return undefined;
+			}
+			const whole = setting.isWhole ? Math.round(value) : value;
+			return clamp(
+				whole,
+				setting.min ?? Number.NEGATIVE_INFINITY,
+				setting.max ?? Number.POSITIVE_INFINITY,
+			);
+		}
+		case "color":
+			return typeof value === "string" ? value : undefined;
+		case "position":
+			return Array.isArray(value) ? value : undefined;
+		case "paint":
+			if (!isPaint(value)) {
+				return undefined;
+			}
+			return setting.isForStroke && !["solid", "linear", "radial"].includes(value.kind)
+				? undefined
+				: value;
+	}
+};
+
+/**
+ * Writes a value at a path, kept to the setting's range. With `own`, every object on the way
+ * is copied first, so a shape being posed can share the rest with the document's.
+ */
+export const writePath = (owner: unknown, property: string, value: TKeyValue, own = false) => {
+	const segments = property.split(".");
+	const setting = settingOfProperty(owner, property);
+	const fits = setting && fitted(setting, value);
+	if (fits === undefined) {
+		return;
+	}
+	let at = owner as Record<string, unknown> | unknown[];
+	for (const [i, segment] of segments.entries()) {
+		const isLast = i === segments.length - 1;
+		const key = Array.isArray(at)
+			? at.findIndex((item) => (item as { id?: string })?.id === segment)
+			: segment;
+		const holder = at as Record<string | number, unknown>;
+		if (key === -1) {
+			return;
+		}
+		if (isLast) {
+			holder[key] = fits;
+			return;
+		}
+		const next = holder[key];
+		if (typeof next !== "object" || next === null) {
+			return;
+		}
+		if (own) {
+			holder[key] = Array.isArray(next) ? [...next] : { ...next };
+		}
+		at = holder[key] as Record<string, unknown> | unknown[];
+	}
+};
+
+/** How settings are named where their path wouldn't read well. */
+const LABELS: Record<string, string> = {
+	"transform.x": "Position X",
+	"transform.y": "Position Y",
+	"transform.rotation": "Rotation",
+	"transform.scaleX": "Scale X",
+	"transform.scaleY": "Scale Y",
+	fill: "Fill",
+	"stroke.paint": "Stroke color",
+	"stroke.width": "Stroke width",
+	"stroke.trimStart": "Trim start",
+	"stroke.trimEnd": "Trim end",
+	hueShift: "Hue shift",
+	cornerRadius: "Corner radius",
+	origin: "Origin",
+};
+
+const spaced = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+
+const pathLabel = (owner: unknown, property: string) => {
+	const segments = property.split(".");
+	const words: string[] = [];
+	let at: unknown = owner;
+	for (const segment of segments) {
+		if (Array.isArray(at)) {
+			// A list's item goes by what it is: an effect by its kind's name.
+			const item = stepInto(at, segment) as { kind?: string } | undefined;
+			const effect = EFFECTS.find((info) => info.kind === item?.kind);
+			words.pop();
+			words.push(effect ? effect.label : "item");
+		} else {
+			words.push(spaced(segment));
+		}
+		at = stepInto(at, segment);
+	}
+	const text = words.join(" ");
+	return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 const SURFACE_PREFIX = "surface:";
@@ -201,7 +301,7 @@ export const surfaceOfProperty = (property: string) =>
 
 /** Whether a property's keyframes hold paints. */
 export const isPaintProperty = (property: string) =>
-	property in PAINTS || surfaceOfProperty(property) !== null;
+	surfaceOfProperty(property) !== null || SHAPE_SETTINGS.get(property)?.type === "paint";
 
 export const isPaint = (value: TKeyValue | null | undefined): value is TPaint =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -215,8 +315,12 @@ export const pointProperty = (pointId: string) => `${POINT_PREFIX}${pointId}`;
 export const pointOfProperty = (property: string) =>
 	property.startsWith(POINT_PREFIX) ? property.slice(POINT_PREFIX.length) : null;
 
-/** A property's value on a shape as it is without animation, or null when it has none. */
-export const readProperty = (shape: TShape, property: string): TKeyValue | null => {
+/** A property's value on a shape or a group as it is without animation, or null when it has none. */
+export const readProperty = (owner: TShape | TGroup, property: string): TKeyValue | null => {
+	if (isGroup(owner)) {
+		return settingOfProperty(owner, property) ? readPath(owner, property) : null;
+	}
+	const shape = owner;
 	const pointId = pointOfProperty(property);
 	if (pointId !== null) {
 		const point = shape.points.find((candidate) => candidate.id === pointId);
@@ -226,14 +330,24 @@ export const readProperty = (shape: TShape, property: string): TKeyValue | null 
 	if (surfaceKey !== null) {
 		return paintOfSurface(shape, surfaceKey);
 	}
-	if (property in PAINTS) {
-		return PAINTS[property].read(shape);
-	}
-	return animatableOf(property)?.read(shape) ?? null;
+	return settingOfProperty(shape, property) ? readPath(shape, property) : null;
 };
 
-/** Writes a property's value onto a shape (a draft, or a copy being posed). */
-export const writeProperty = (shape: TShape, property: string, value: TKeyValue) => {
+/**
+ * Writes a property's value onto a shape (a draft, or a copy being posed: `own` then copies
+ * what it changes, so the rest stays shared with the document's shape).
+ */
+export const writeProperty = (
+	owner: TShape | TGroup,
+	property: string,
+	value: TKeyValue,
+	own = false,
+) => {
+	if (isGroup(owner)) {
+		writePath(owner, property, value, own);
+		return;
+	}
+	const shape = owner;
 	const pointId = pointOfProperty(property);
 	if (pointId !== null) {
 		const point = shape.points.find((candidate) => candidate.id === pointId);
@@ -243,36 +357,32 @@ export const writeProperty = (shape: TShape, property: string, value: TKeyValue)
 		}
 		return;
 	}
-	if (isPaint(value)) {
-		const surfaceKey = surfaceOfProperty(property);
-		if (surfaceKey !== null) {
+	const surfaceKey = surfaceOfProperty(property);
+	if (surfaceKey !== null) {
+		if (isPaint(value)) {
 			shape.surfaces[surfaceKey] = value;
-		} else {
-			PAINTS[property]?.write(shape, value);
 		}
 		return;
 	}
-	if (!Array.isArray(value)) {
-		animatableOf(property)?.write(shape, value);
-	}
+	writePath(shape, property, value, own);
 };
 
-/** How the timeline names a property. */
-export const labelOfProperty = (property: string) => {
+/** How the timeline names a property; `owner` (its shape or group) names what a list's item is. */
+export const labelOfProperty = (property: string, owner?: unknown) => {
 	if (pointOfProperty(property) !== null) {
 		return "Point";
 	}
 	if (surfaceOfProperty(property) !== null) {
 		return "Surface fill";
 	}
-	return PAINTS[property]?.label ?? animatableOf(property)?.label ?? property;
+	return LABELS[property] ?? pathLabel(owner, property);
 };
 
-/** Whether a property is one keyframes can drive. */
-export const isAnimatable = (property: string) =>
-	pointOfProperty(property) !== null ||
-	isPaintProperty(property) ||
-	animatableOf(property) !== undefined;
+/** Whether a property is one keyframes can drive on this shape (or group). */
+export const isAnimatable = (owner: unknown, property: string) =>
+	(!isGroup(owner) &&
+		(pointOfProperty(property) !== null || surfaceOfProperty(property) !== null)) ||
+	settingOfProperty(owner, property) !== undefined;
 
 /**
  * Tracks of surface fills follow their surface when an edit renames it (cutting an edge in two

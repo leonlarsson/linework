@@ -76,14 +76,14 @@ const marksOf = (tracks: TTrack[]): IMark[] => {
 };
 
 /** A shape's rows: one per animated property, and one for all of its points. */
-const rowsOf = (tracks: TTrack[]): IRow[] => {
+const rowsOf = (tracks: TTrack[], owner: unknown): IRow[] => {
 	const rows: IRow[] = [];
 	const pointTracks = tracks.filter((track) => pointOfProperty(track.property) !== null);
 	for (const track of tracks) {
 		if (pointOfProperty(track.property) === null) {
 			rows.push({
 				id: track.id,
-				label: labelOfProperty(track.property),
+				label: labelOfProperty(track.property, owner),
 				trackIds: [track.id],
 				marks: marksOf([track]),
 			});
@@ -568,7 +568,7 @@ export const Timeline = () => {
 			})),
 	].map((shape) => {
 		const own = tracks.filter((track) => track.shapeId === shape.id && track.keys.length > 0);
-		const all = rowsOf(own);
+		const all = rowsOf(own, shape);
 		// A search keeps a shape by its name (with all its rows) or by the rows that match.
 		const rowsShown =
 			words.length === 0 || matches(shape.name) ? all : all.filter((row) => matches(row.label));

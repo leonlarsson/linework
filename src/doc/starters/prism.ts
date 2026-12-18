@@ -174,7 +174,7 @@ export const createPrismDoc = (): TDoc => {
 				glow: { enabled: true, color: AMBER, radius: 10, strength: 1.6 },
 			},
 		);
-		for (const property of ["scaleX", "scaleY"]) {
+		for (const property of ["transform.scaleX", "transform.scaleY"]) {
 			tracks.push({
 				id: newId(),
 				shapeId: spark.id,
@@ -189,7 +189,7 @@ export const createPrismDoc = (): TDoc => {
 		tracks.push({
 			id: newId(),
 			shapeId: spark.id,
-			property: "rotation",
+			property: "transform.rotation",
 			keys: [
 				{ id: newId(), time: Math.max(moment - 0.35, 0), value: -45, ease: "easeOut" },
 				{ id: newId(), time: moment + 0.5, value: 45, ease: "linear" },
