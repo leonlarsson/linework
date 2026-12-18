@@ -1,4 +1,5 @@
 import { splitAlpha, withAlpha } from "#/lib/color";
+import { addTo } from "#/lib/maps";
 import {
 	applyMatrix,
 	around,
@@ -691,8 +692,8 @@ export const chainsOf = (edges: TEdge[], index: IShapeIndex): IChain[] => {
 		if (!index.pointById.has(edge.a) || !index.pointById.has(edge.b)) {
 			continue;
 		}
-		at.set(edge.a, [...(at.get(edge.a) ?? []), edge]);
-		at.set(edge.b, [...(at.get(edge.b) ?? []), edge]);
+		addTo(at, edge.a, edge);
+		addTo(at, edge.b, edge);
 	}
 	const visited = new Set<string>();
 	const chains: IChain[] = [];
@@ -978,7 +979,7 @@ const itemsOfShape = ({ shape, topology, index }: IPosedShape): IDrawItem[] => {
 				continue;
 			}
 			const key = `${edge.color ?? ""}|${edge.width ?? ""}`;
-			styles.set(key, [...(styles.get(key) ?? []), edge]);
+			addTo(styles, key, edge);
 		}
 		const groups = [...styles.values()].map((edges) => ({ edges, chains: chainsOf(edges, index) }));
 		const isTrimmed = stroke.trimStart > 0 || stroke.trimEnd < 1;

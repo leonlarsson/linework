@@ -1,3 +1,4 @@
+import { addTo } from "#/lib/maps";
 import { distance, sub, type TVec } from "#/lib/math";
 
 import {
@@ -346,7 +347,7 @@ export const resolveNetwork = (
 	// part that keeps the edge's id.
 	const byEdge = new Map<string, ICut[]>();
 	for (const cut of cuts) {
-		byEdge.set(cut.edgeId, [...(byEdge.get(cut.edgeId) ?? []), cut]);
+		addTo(byEdge, cut.edgeId, cut);
 	}
 	const crossingPoint = new Map<string, string>();
 	for (const [edgeId, own] of byEdge) {

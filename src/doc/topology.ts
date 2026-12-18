@@ -1,3 +1,4 @@
+import { addTo } from "#/lib/maps";
 import type { TVec } from "#/lib/math";
 
 import {
@@ -152,8 +153,8 @@ const findTopology = (points: TPoint[], edges: TEdge[]): ITopology => {
 			to: edge.a,
 			angle: Math.atan2(nearB[1] - b.y, nearB[0] - b.x),
 		};
-		outgoing.set(edge.a, [...(outgoing.get(edge.a) ?? []), fromA]);
-		outgoing.set(edge.b, [...(outgoing.get(edge.b) ?? []), fromB]);
+		addTo(outgoing, edge.a, fromA);
+		addTo(outgoing, edge.b, fromB);
 		for (const id of [edge.a, edge.b]) {
 			if (!parent.has(id)) {
 				parent.set(id, id);

@@ -1,3 +1,4 @@
+import { addTo } from "#/lib/maps";
 import { add, distance, scale, sub, type TVec } from "#/lib/math";
 
 import {
@@ -345,7 +346,7 @@ export const connectWithLine = (shape: TNetwork, fromId: string, toId: string) =
 	const byEdge = new Map<string, ICrossing[]>();
 	for (const crossing of crossings) {
 		if (crossing.edgeId !== undefined) {
-			byEdge.set(crossing.edgeId, [...(byEdge.get(crossing.edgeId) ?? []), crossing]);
+			addTo(byEdge, crossing.edgeId, crossing);
 		}
 	}
 	for (const [edgeId, cuts] of byEdge) {

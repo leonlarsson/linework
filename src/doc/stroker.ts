@@ -1,3 +1,4 @@
+import { addTo } from "#/lib/maps";
 import { add, distance, length, scale, sub, type TVec } from "#/lib/math";
 
 import { flattenCurve, isInsidePolygons, splitCurve, type TCurve } from "./bezier";
@@ -354,7 +355,7 @@ const drawnChains = (shape: TOutlined) => {
 	for (const edge of baked.edges) {
 		if (!edge.isHidden) {
 			const width = edge.width ?? baked.stroke.width;
-			byWidth.set(width, [...(byWidth.get(width) ?? []), edge]);
+			addTo(byWidth, width, edge);
 		}
 	}
 	return {

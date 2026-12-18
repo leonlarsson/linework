@@ -1,3 +1,4 @@
+import { addTo } from "#/lib/maps";
 import { add, length, scale, sub, type TVec } from "#/lib/math";
 
 import {
@@ -86,8 +87,8 @@ export const cornersOf = (shape: TCornered): ICorners | null => {
 		if (edge.a === edge.b || !pointById.has(edge.a) || !pointById.has(edge.b)) {
 			continue;
 		}
-		around.set(edge.a, [...(around.get(edge.a) ?? []), edge]);
-		around.set(edge.b, [...(around.get(edge.b) ?? []), edge]);
+		addTo(around, edge.a, edge);
+		addTo(around, edge.b, edge);
 	}
 	const curves = new Map<string, TCurve>();
 	const sizes = new Map<string, number>();

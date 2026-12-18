@@ -1,4 +1,5 @@
 import { mixColors } from "#/lib/color";
+import { addTo } from "#/lib/maps";
 import { lerp } from "#/lib/math";
 
 import {
@@ -68,7 +69,7 @@ export const tracksOfShape = (doc: Pick<TDoc, "animation">, shapeId: string): TT
 	if (!byShape) {
 		byShape = new Map();
 		for (const track of tracks) {
-			byShape.set(track.shapeId, [...(byShape.get(track.shapeId) ?? []), track]);
+			addTo(byShape, track.shapeId, track);
 		}
 		tracksByShape.set(tracks, byShape);
 	}
