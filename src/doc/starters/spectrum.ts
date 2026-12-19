@@ -26,8 +26,6 @@ import {
 /** The loop in seconds, and how many times the light goes through in it. */
 const DURATION = 4;
 const LAPS = 2;
-/** How much of its light a beam or a band gives; a spark gives all of its own. */
-const RAY_STRENGTH = 0.4;
 const WIDTH = 768;
 const HEIGHT = 432;
 /** The colours white light comes apart into, from the least bent to the most. */
@@ -340,13 +338,7 @@ export const createSpectrumDoc = (): TDoc => {
 		...middles.map((path, i) => spark(`${NAMES[i]} light`, BANDS[i], path, 0, 4.5)),
 		spark("White light out", "#ffffff", pathOut, 0, 5),
 	];
-	// The beams and the bands are lights too, each along its whole length and fainter than the
-	// sparks, so the wall and the glass glow along the light's way and flare as a spark passes.
-	const rays = [beamIn, beamOut, ...bands];
-	for (const ray of rays) {
-		ray.light = { source: "area", pointId: null, strength: RAY_STRENGTH };
-	}
-	const lightIds = [...sparks, ...rays].map((one) => one.id);
+	const lightIds = sparks.map((one) => one.id);
 	// Where the colours are still one light, at either end of their way, each gives a share of
 	// it (a faded light shines that much less), so the light neither jumps as it comes apart
 	// nor as it comes together: each grows to its own across the first glass and wanes across
