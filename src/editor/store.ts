@@ -6,7 +6,7 @@ import { deepestGroupHolding, tidyGroups } from "#/doc/groups";
 import { syncLinked } from "#/doc/links";
 import { DEFAULT_BRUSH, type IBrush } from "#/doc/makers";
 import { numberDrawnNames } from "#/doc/names";
-import type { TDoc, TShape } from "#/doc/schema";
+import type { TDoc, TGroup, TShape } from "#/doc/schema";
 import { STARTERS } from "#/doc/starters";
 import { freshTopologyOf } from "#/doc/topology";
 import { keepOnHotReload } from "#/lib/hot";
@@ -174,6 +174,12 @@ export const DEFAULT_PREFERENCES: IPreferences = {
 	savesToSameFile: true,
 };
 
+export interface IPreview {
+	shapes: TShape[];
+	groups: TGroup[];
+	isBehind: boolean;
+}
+
 export type TDialog =
 	| "export"
 	| "new"
@@ -184,6 +190,7 @@ export type TDialog =
 	| "pasteSvg"
 	| "offset"
 	| "scatter"
+	| "pattern"
 	| "repeat"
 	| "ease"
 	| "lapEase"
@@ -279,6 +286,12 @@ export interface IEditorState {
 	/** Steps into a group to work on what's in it (null: back out to the whole document). */
 	enterGroup: (groupId: string | null) => void;
 	setStatus: (status: string | null) => void;
+	/**
+	 * Shapes shown on the canvas that aren't in the document yet: what a dialog would make
+	 * with its settings as they are. Under everything or over it.
+	 */
+	preview: IPreview | null;
+	setPreview: (preview: IPreview | null) => void;
 }
 
 /**
@@ -355,6 +368,8 @@ export const useEditor = keepOnHotReload("editor-store", () =>
 		preferences: DEFAULT_PREFERENCES,
 		dialog: null,
 		status: null,
+		preview: null,
+		setPreview: (preview) => set({ preview }),
 		unfoldedGroupIds: [],
 		enteredGroupId: null,
 		inspectorQuery: "",

@@ -433,6 +433,8 @@ const ObjectMenu = () => {
 				onClick={unlinkSelection}
 			/>
 
+			<MenuItem label="Generate pattern…" onClick={() => setDialog("pattern")} />
+
 			<MenuItem
 				label="Scatter dots…"
 				disabled={shapes.length !== 1 || shapes[0].picture !== null || shapes[0].edges.length === 0}

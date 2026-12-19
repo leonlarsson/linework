@@ -193,6 +193,41 @@ test("a first visit is asked what to make, and the save status follows the work"
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("Generate pattern shows what it would make on the artwork, and adds it as shapes in one step", async ({
+	page,
+}) => {
+	await openEditor(page);
+	const before = await read(page, (s) => s.doc.shapes.length);
+	await page.getByRole("menuitem", { name: "Object" }).click();
+	await page.getByRole("menuitem", { name: "Generate pattern…" }).click();
+	// The preview is on the canvas, not in the document.
+	await expect.poll(() => read(page, (s) => s.preview?.shapes.length ?? 0)).toBe(1);
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(before);
+	// Another kind is another preview: layers are several shapes in a group.
+	await page.getByRole("combobox", { name: "Pattern" }).click();
+	await page.getByRole("option", { name: "Peaks" }).click();
+	await expect.poll(() => read(page, (s) => s.preview?.shapes.length ?? 0)).toBe(6);
+	// A throw moves things and keeps the settings.
+	const thrown = () => read(page, (s) => s.preview?.shapes[1].points[1].y);
+	const first = await thrown();
+	await page.getByRole("button", { name: "Shuffle" }).click();
+	await expect.poll(thrown).not.toBe(first);
+	await page.getByRole("button", { name: "Add", exact: true }).click();
+	await expect(page.getByRole("dialog")).toBeHidden();
+	expect(await read(page, (s) => s.preview)).toBeNull();
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(before + 6);
+	expect(await read(page, (s) => s.doc.groups.at(-1)?.name)).toBe("Peaks");
+	expect(await read(page, (s) => s.selection.shapeIds.length)).toBe(6);
+	await page.getByRole("button", { name: "Undo" }).click();
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(before);
+	// Cancel leaves nothing behind.
+	await act(page, (s) => s.setDialog("pattern"));
+	await expect.poll(() => read(page, (s) => s.preview?.shapes.length ?? 0)).toBe(1);
+	await page.getByRole("button", { name: "Cancel" }).click();
+	expect(await read(page, (s) => s.preview)).toBeNull();
+	expect(await read(page, (s) => s.doc.shapes.length)).toBe(before);
+});
+
 test("the New screen draws every template's thumbnail, and keeps them for the next time", async ({
 	page,
 }) => {

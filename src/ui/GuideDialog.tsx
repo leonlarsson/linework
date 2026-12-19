@@ -350,6 +350,14 @@ const DrawChapter = () => (
 				the canvas before they're made, <b>Shuffle</b> throws them again, and <b>Sizes</b> makes
 				them in several sizes, each a layer of its own. Their look is the brush's.
 			</p>
+
+			<p>
+				<b>Object → Generate pattern</b> makes a background from settings: a mesh of triangles,
+				shards, squares, hexagons, stripes or rays, layers of waves, peaks or steps, or bubbles. It
+				shows on the canvas as the settings change, <b>Shuffle</b> throws it again, and <b>Add</b>{" "}
+				makes it ordinary shapes. A mesh is one shape with a surface for each cell, so its{" "}
+				<b>Facets</b> can be lit by other shapes.
+			</p>
 		</Topic>
 
 		<Topic title="Snapping">

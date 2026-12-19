@@ -1,7 +1,7 @@
 import { mainColorOf } from "#/doc/paint";
 import type { TDoc, TShape } from "#/doc/schema";
 
-import type { IEditorState } from "./store";
+import type { IEditorState, IPreview } from "./store";
 
 /**
  * The document as the canvas shows it, which isn't always as it is: Solo leaves out all but
@@ -51,6 +51,27 @@ export const soloOf = (state: Pick<IEditorState, "doc" | "soloIds">): Set<string
 	}
 	const ids = new Set(state.soloIds);
 	return state.doc.shapes.some((shape) => ids.has(shape.id)) ? ids : null;
+};
+
+let lastPreviewed: { doc: TDoc; preview: IPreview; shown: TDoc } | null = null;
+
+/** A document with a dialog's preview drawn into it, under everything or over it. */
+export const withPreview = (doc: TDoc, preview: IPreview | null): TDoc => {
+	if (!preview || preview.shapes.length === 0) {
+		return doc;
+	}
+	if (lastPreviewed && lastPreviewed.doc === doc && lastPreviewed.preview === preview) {
+		return lastPreviewed.shown;
+	}
+	const shown: TDoc = {
+		...doc,
+		shapes: preview.isBehind
+			? [...preview.shapes, ...doc.shapes]
+			: [...doc.shapes, ...preview.shapes],
+		groups: [...doc.groups, ...preview.groups],
+	};
+	lastPreviewed = { doc, preview, shown };
+	return shown;
 };
 
 export const shownDocOf = (state: TState): TDoc => {

@@ -67,6 +67,7 @@ import { NewDialog } from "./NewDialog";
 import { OffsetDialog } from "./OffsetDialog";
 import { OptionsBar } from "./OptionsBar";
 import { PasteSvgDialog } from "./PasteSvgDialog";
+import { PatternDialog } from "./PatternDialog";
 import { PreferencesDialog } from "./PreferencesDialog";
 import { RepeatDialog } from "./RepeatDialog";
 import { ScatterDialog } from "./ScatterDialog";
@@ -683,6 +684,8 @@ export const AppShell = () => {
 			<OffsetDialog />
 
 			<ScatterDialog />
+
+			<PatternDialog />
 
 			<RepeatDialog />
 
