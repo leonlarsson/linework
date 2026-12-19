@@ -119,7 +119,9 @@ test("the street starter comes in groups", async ({ page }) => {
 	const groups = await read(page, (s) => s.doc.groups.length);
 	expect(groups).toBeGreaterThan(40);
 	await page.getByLabel("Search layers").fill("karaoke");
-	await expect(page.locator("[data-group-row]").first()).toContainText("Karaoke");
+	// The street is kept in stretches, and a thing's group lies inside one of them.
+	await expect(page.locator("[data-group-row]").first()).toContainText("By the stall");
+	await expect(page.locator("[data-group-row]").filter({ hasText: "Karaoke" })).toBeVisible();
 });
 
 test("what's under another shape is reached by Alt+click, keys and the right-click menu", async ({
