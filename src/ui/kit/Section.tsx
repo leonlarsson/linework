@@ -193,7 +193,7 @@ export const More = ({ id, children }: IMoreProps) => {
 			}}
 		>
 			<Collapsible.Trigger className={styles.moreTrigger}>
-				<span>More</span>
+				<span>{isOpen ? "Less" : "More"}</span>
 
 				<span className={styles.moreChevron}>
 					<Icon name="chevronDown" size={12} />

@@ -119,17 +119,34 @@
 	gap: 4px;
 }
 
+/*
+ * The fold's own row: a hairline across the section with the word in its middle, so it
+ * reads as a fold in the list and not as one more setting's name.
+ */
 .moreTrigger {
 	all: unset;
 	box-sizing: border-box;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
-	height: 24px;
+	gap: 6px;
+	height: 20px;
 	color: var(--text-muted);
 	font-size: 11px;
 	user-select: none;
+}
+
+.moreTrigger::before,
+.moreTrigger::after {
+	content: "";
+	flex: 1;
+	height: 1px;
+	background: var(--border-strong);
+}
+
+/* The arrow sits by the word, before the line that runs on to the right. */
+.moreTrigger::after {
+	order: 1;
 }
 
 .moreChevron {
