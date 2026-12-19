@@ -5,6 +5,7 @@ import { newId } from "../ids";
 import {
 	ellipseShape,
 	makeEdge,
+	makeGroup,
 	makePoint,
 	newDoc,
 	newShape,
@@ -155,6 +156,7 @@ export const createPrismDoc = (): TDoc => {
 
 	// Sparks that twinkle by keyframes, each at its own moment.
 	const tracks: TTrack[] = [];
+	const sparkles = makeGroup("Sparks");
 	const sparks = [
 		{ x: -150, y: -110, size: 13, at: 0.2 },
 		{ x: 158, y: -64, size: 9, at: 0.9 },
@@ -169,6 +171,7 @@ export const createPrismDoc = (): TDoc => {
 			{ cornerCount: 4, innerRadiusShare: 0.28, hasSpokes: false },
 			{
 				name: `Spark ${i + 1}`,
+				groupId: sparkles.id,
 				fill: { kind: "solid", color: "#ffffff" },
 				stroke: { ...ring.stroke, enabled: false },
 				glow: { enabled: true, color: AMBER, radius: 10, strength: 1.6 },
@@ -211,6 +214,7 @@ export const createPrismDoc = (): TDoc => {
 			patternLineWidth: 0.8,
 		},
 		shapes: [disc, ring, gem, signal, ...sparks],
+		groups: [sparkles],
 		animation: { duration: 3, framesPerSecond: 24, tracks },
 		palette: [MINT, "#12b88a", "#b9fff0", AMBER, VIOLET, "#ff4d3d", "#ffffff", "#07080b"],
 	});

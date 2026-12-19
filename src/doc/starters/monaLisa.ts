@@ -1090,6 +1090,10 @@ export const createMonaLisaDoc = (): TDoc => {
 	const portrait = makeGroup("Portrait");
 	facets.groupId = portrait.id;
 	wires.groupId = portrait.id;
+	const scan = makeGroup("Scan");
+	for (const part of [litWires, glowBand, scanLine]) {
+		part.groupId = scan.id;
+	}
 
 	return newDoc({
 		name: "Mona Lisa",
@@ -1117,7 +1121,7 @@ export const createMonaLisaDoc = (): TDoc => {
 			...glints,
 			...sparks,
 		],
-		groups: [portrait, hud, sparksGroup],
+		groups: [portrait, scan, hud, sparksGroup],
 		animation: { duration: LOOP, framesPerSecond: 24, tracks },
 		palette: [ICE, WIRE, "#3f9ad6", "#1f6aae", "#113e78", "#0a1d47", NIGHT, "#ffffff"],
 	});

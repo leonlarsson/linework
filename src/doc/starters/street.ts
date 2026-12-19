@@ -79,6 +79,25 @@ const thingOf = (name: string) => {
 	return THINGS[words[0]] ?? words[0];
 };
 
+/** What a thing's group is called: the part the others are named after, if there is one. */
+const nameOfThing = (thing: string, parts: TShape[]) => {
+	const whole = parts.find((part) => parts.every((other) => other.name.startsWith(part.name)));
+	if (whole) {
+		return whole.name;
+	}
+	return thing.replace(/^(Left|Right) (\d+)$/, "$1 building $2");
+};
+
+/** The street in stretches, each from a depth in metres to the stretch before it. */
+const STRETCHES = [
+	{ name: "Sky and skyline", fromDepth: 55 },
+	{ name: "End of the street", fromDepth: 14 },
+	{ name: "Far street", fromDepth: 5 },
+	{ name: "Middle of the street", fromDepth: 2.7 },
+	{ name: "Near street", fromDepth: 1.05 },
+	{ name: "By the stall", fromDepth: 0 },
+];
+
 /** Things whose first word alone doesn't say what they are. */
 const THINGS: Record<string, string> = {
 	A: "A couple",
@@ -2253,23 +2272,30 @@ export const createStreetDoc = (): TDoc => {
 	);
 
 	scene.sort((a, b) => b.depth - a.depth);
-	// Neighbours in the drawing order that are parts of one thing make a group.
+	// Neighbours in the drawing order that are parts of one thing make a group, and the street
+	// is kept in stretches from its far end to the front, so the layer list reads as the picture.
 	const groups: TGroup[] = [];
+	const stretches = STRETCHES.map((stretch) => ({ ...stretch, group: makeGroup(stretch.name) }));
 	for (let from = 0; from < scene.length; ) {
 		const thing = thingOf(scene[from].shape.name);
 		let to = from + 1;
 		while (to < scene.length && thingOf(scene[to].shape.name) === thing) {
 			to += 1;
 		}
-		if (to - from > 1) {
-			const group = makeGroup(thing);
+		const parts = scene.slice(from, to).map((entry) => entry.shape);
+		const stretch = stretches.find((one) => scene[from].depth >= one.fromDepth)?.group;
+		if (parts.length > 1) {
+			const group = makeGroup(nameOfThing(thing, parts), { parentId: stretch?.id ?? null });
 			groups.push(group);
-			for (const entry of scene.slice(from, to)) {
-				entry.shape.groupId = group.id;
+			for (const part of parts) {
+				part.groupId = group.id;
 			}
+		} else if (stretch) {
+			parts[0].groupId = stretch.id;
 		}
 		from = to;
 	}
+	groups.push(...stretches.map((stretch) => stretch.group));
 	const passer = scene.find((entry) => entry.shape.name === "Passer-by")?.shape;
 	if (passer?.groupId) {
 		// Across in most of the loop, then out of sight until it starts over.
