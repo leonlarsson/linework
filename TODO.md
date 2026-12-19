@@ -44,6 +44,7 @@ Not found wanting at this size: finding and selecting among 252 layers (search, 
 ## Drawing
 
 - [x] **Paint with a shape, and a repeat along a line that stays live.** A line's Stamps set copies of another shape or group along it (by spacing or count, sized, turned with the line, flowing along it as the loop plays, scattered, varied in size and turn), drawn live from that shape, so changing or animating it changes every copy. The brush has them too: the pencil lays stamps along each stroke and each Dot click places one. Object → Stamp along line sets it up from a shape and a line, Expand stamps makes the copies linked shapes of their own.
+- [ ] **Facets with height (owner's idea, 2026-12-19):** facets today shade a surface by where it lies (toward an angle, or near a light shape), so everything near the light is lit. Give each point a height of its own (0 by default), so every surface has a tilt, and shade it by which way it faces the light as well as how near it is: a raised ridge then catches light on one side and falls dark on the other, and a light passing over turns the shading as on a real relief. Needs a way to set heights that isn't a chore (a field for the selected points in Edit points, a "raise toward the middle" for a whole shape such as a gem's table), a height for the light itself, and the same shading in `doc/facets.ts` so canvas and exports agree.
 
 ## Starting and saving
 
