@@ -1,6 +1,6 @@
 import { seededRandom, type TVec } from "#/lib/math";
 
-import { ellipseShape, makeEdge, makePoint, newDoc, newShape } from "../makers";
+import { ellipseShape, makeEdge, makeGroup, makePoint, newDoc, newShape } from "../makers";
 import {
 	FacetsSchema,
 	FollowSchema,
@@ -65,9 +65,13 @@ export const createLightShowDoc = (): TDoc => {
 		}
 	}
 
+	// In the layers: the lights together, and the orbits they ride together.
+	const lights = makeGroup("Lights");
+	const paths = makeGroup("Orbits");
 	const orbits = LAMPS.map((lamp) =>
 		ellipseShape(MIDDLE[0], MIDDLE[1], 226, 92, {
 			name: `${lamp.name} orbit`,
+			groupId: paths.id,
 			transform: { x: 0, y: 0, rotation: lamp.turn, scaleX: 1, scaleY: 1 },
 			stroke: {
 				enabled: true,
@@ -86,7 +90,8 @@ export const createLightShowDoc = (): TDoc => {
 	);
 	const lamps = LAMPS.map((lamp, i) =>
 		ellipseShape(MIDDLE[0], MIDDLE[1], 8, 8, {
-			name: lamp.name,
+			name: `${lamp.name} light`,
+			groupId: lights.id,
 			fill: { kind: "solid", color: lamp.color },
 			stroke: { ...orbits[i].stroke, enabled: false },
 			glow: { enabled: true, color: lamp.color, radius: 20, strength: 1.5 },
@@ -143,6 +148,7 @@ export const createLightShowDoc = (): TDoc => {
 			patternLineWidth: 1,
 		},
 		shapes: [crystal, ...orbits, ...lamps],
+		groups: [paths, lights],
 		animation: { duration: 6, framesPerSecond: 24, tracks: [] },
 		palette: ["#3a4263", ...LAMPS.map((lamp) => lamp.color), "#0a0d18", "#06070c"],
 	});
