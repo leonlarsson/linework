@@ -211,6 +211,12 @@ export const FacetsSchema = z.object({
 	lightReach: z.number().min(1).max(10000).default(300),
 	/** Narrows what's lit: 0 grades evenly from the lightest surface to the darkest, 1 leaves a small bright patch. */
 	focus: z.number().min(0).max(1).default(0),
+	/**
+	 * How finely the light is worked out: at each step every surface is shaded in four times
+	 * as many pieces, so light grades across a surface and a light's edge is clean on a coarse
+	 * mesh. The surfaces themselves stay as they are; 0 shades each as one.
+	 */
+	detail: z.number().int().min(0).max(3).default(0),
 });
 export type TFacets = z.output<typeof FacetsSchema>;
 export type TLight = z.output<typeof LightSchema>;

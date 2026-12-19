@@ -1591,6 +1591,13 @@ test("facets shade a shape from a light that is another shape, or from an angle"
 	await expect(
 		page.getByRole("button", { name: "Animate light focus", exact: true }),
 	).toBeVisible();
+	// Detail works the light out finer than the surfaces, which stay as they are.
+	const surfaces = await read(page, (s) => Object.keys(s.doc.shapes[0].surfaces).length);
+	await page.getByRole("slider", { name: "Detail" }).focus();
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowRight");
+	expect(await read(page, (s) => s.doc.shapes[0].facets.detail)).toBe(2);
+	expect(await read(page, (s) => Object.keys(s.doc.shapes[0].surfaces).length)).toBe(surfaces);
 	// Switched off, the gem is its one color again.
 	await page.getByRole("switch", { name: "Facets" }).click();
 	expect(await read(page, (s) => s.doc.shapes[0].facets.enabled)).toBe(false);

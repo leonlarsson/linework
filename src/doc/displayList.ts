@@ -36,7 +36,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
-import { facetColorsOf, type IFacetLightSpot } from "./facets";
+import { facetColorsOf, facetPiecesOf, type IFacetLightSpot } from "./facets";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, membersOf, pathOfGroup } from "./groups";
 import {
@@ -1284,6 +1284,19 @@ const itemsOfShape = (
 					facetLights,
 				)
 			: null;
+	// With detail, the light is worked out in pieces finer than the surfaces.
+	const facetPieces =
+		facetColors && shape.fill?.kind === "solid" && shape.facets.detail > 0
+			? facetPiecesOf(
+					shape.fill.color,
+					topology.surfaces.filter((surface) => !(surface.key in shape.surfaces)),
+					index,
+					shapeBox,
+					shape.facets,
+					facetLights ?? [],
+					shape.facets.detail,
+				)
+			: null;
 	for (const surface of topology.surfaces) {
 		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.
 		const hasOwn = surface.key in shape.surfaces;
@@ -1306,6 +1319,13 @@ const itemsOfShape = (
 				}),
 			)
 		) {
+			continue;
+		}
+		const pieces = hasOwn ? undefined : facetPieces?.get(surface.key);
+		if (pieces) {
+			for (const piece of pieces) {
+				fillWith({ kind: "solid", color: piece.color }, polygonPath(piece.outline), shapeBox);
+			}
 			continue;
 		}
 		const path = pathOfSurface(surface, index);

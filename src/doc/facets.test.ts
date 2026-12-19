@@ -155,4 +155,42 @@ describe("facets lit by other shapes", () => {
 		expect(beam).toBe(`${lamp}:beam`);
 		expect(groupsWith(0)).toHaveLength(1);
 	});
+
+	it("detail shades a lit surface in finer pieces, and leaves one no light reaches as it is", () => {
+		// Two squares side by side; the lamp is by the left one and doesn't reach the right one.
+		const lit = polylineShape(
+			[
+				[0, 0],
+				[100, 0],
+				[200, 0],
+				[200, 100],
+				[100, 100],
+				[0, 100],
+			],
+			true,
+			{ fill: { kind: "solid", color: "#808080" }, stroke: { enabled: false } as never },
+		);
+		lit.edges.push(makeEdge(lit.points[1].id, lit.points[4].id));
+		const lamp = ellipseShape(-10, 50, 2, 2);
+		const itemsWith = (detail: number) => {
+			lit.facets = FacetsSchema.parse({
+				enabled: true,
+				lightIds: [lamp.id],
+				lightReach: 60,
+				detail,
+			});
+			const list = buildDisplayList(newDoc({ shapes: [lit, lamp] }), 0);
+			return list.groups.find((group) => group.shapeId === lit.id)?.items ?? [];
+		};
+		expect(itemsWith(0)).toHaveLength(2);
+		// The left square is two triangles, each in four pieces; the right one is still one.
+		const fine = itemsWith(1);
+		expect(fine).toHaveLength(9);
+		// The pieces nearest the lamp are lighter than those furthest from it.
+		const shades = new Set(
+			fine.map((item) => (item.fill?.paint.kind === "solid" ? item.fill.paint.color : "")),
+		);
+		expect(shades.size).toBeGreaterThan(2);
+		expect(itemsWith(2)).toHaveLength(33);
+	});
 });

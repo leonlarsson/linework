@@ -1635,6 +1635,20 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 				onChange={(value) => changeAnimated(shapeIds, "facets.variation", value / 100)}
 			/>
 
+			<SliderField
+				label="Detail"
+				hint="How finely the light is worked out. Each step shades every surface in four times as many pieces, so light grades across a surface and a light's edge is clean on a coarse mesh; the surfaces themselves stay as they are. Each step is also four times the drawing, so a large mesh gets slow at 3."
+				value={facets.detail}
+				min={0}
+				max={3}
+				step={1}
+				onChange={(detail) =>
+					changeShapes(shapeIds, (draft) => {
+						draft.facets.detail = detail;
+					})
+				}
+			/>
+
 			{ownFills > 0 && (
 				<Field
 					label={`${ownFills} own ${ownFills === 1 ? "fill" : "fills"}`}
