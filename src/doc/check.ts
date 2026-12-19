@@ -312,6 +312,30 @@ export const checkDoc = (input: unknown): IDocCheck => {
 			);
 		}
 	}
+	// What a group holds lies together in the order of the shapes: opening moves it together,
+	// which changes what's drawn over what.
+	for (const group of doc.groups) {
+		// Something in a group inside this one is in this one too.
+		const isInside = (shape: TShape) => {
+			let parentId = shape.groupId;
+			while (parentId !== null && parentId !== group.id) {
+				parentId = doc.groups.find((other) => other.id === parentId)?.parentId ?? null;
+			}
+			return parentId === group.id;
+		};
+		const spots = doc.shapes.flatMap((shape, spot) => (isInside(shape) ? [spot] : []));
+		const between =
+			spots.length > 0
+				? doc.shapes
+						.slice(spots[0], spots[spots.length - 1] + 1)
+						.filter((shape) => !isInside(shape))
+				: [];
+		if (between.length > 0) {
+			warnings.push(
+				`Group "${group.name}" (${group.id}): "${between[0].name}" lies between its shapes in "shapes" without being in it. A group's shapes are moved together on opening, which changes the draw order; put them next to each other, or split the group.`,
+			);
+		}
+	}
 	// Shapes that are there for others: a line something rides, a text's line, a stamp's source, a mask.
 	const usedIds = new Set<string>();
 	for (const shape of doc.shapes) {

@@ -152,7 +152,7 @@ export const LightSourceSchema = z.enum(["area", "lines", "middle", "point"]);
  * How a shape shines when another shape's facets take it as a light (`facets.lightIds`). Its
  * colour is its fill's or its stroke's; it gives `strength` of its light, less as it's faded.
  */
-const LightSchema = z.object({
+export const LightSchema = z.object({
 	/**
 	 * Where its light leaves it: `area` is all of it (its lines and everything they enclose),
 	 * `lines` its lines alone (a ring lights like a ring, dark in the middle), `middle` the
@@ -163,6 +163,31 @@ const LightSchema = z.object({
 	pointId: z.string().nullable().default(null),
 	/** How much of its light it gives, from none to all. */
 	strength: z.number().min(0).max(1).default(1),
+	/**
+	 * How far its light reaches, on the page. Null for as far as each shape it lights says
+	 * (that shape's `facets.lightReach`).
+	 */
+	reach: z.number().min(1).nullable().default(null),
+	/**
+	 * A spotlight: it shines only within a cone that opens from its middle (or from its
+	 * point, when `source` is `point`), and turns with the shape.
+	 */
+	cone: z
+		.object({
+			enabled: z.boolean().default(false),
+			/** Which way the cone points, in degrees, on top of the shape's own rotation: 0 to the right, 90 down. */
+			angle: z.number().default(0),
+			/** How wide the cone opens, in degrees from one edge to the other. */
+			width: z.number().min(1).max(360).default(60),
+			/** How much of the cone, from its edge inwards, the light fades out over. */
+			softness: z.number().min(0).max(1).default(0.6),
+			/**
+			 * How much the beam itself shows in the air, in the light's colour: none at 0. It's
+			 * drawn just under the light, as long as the light reaches.
+			 */
+			beam: z.number().min(0).max(1).default(0.25),
+		})
+		.prefault({}),
 });
 
 /** Surfaces shaded as the faces of one lit solid, whenever the shape is drawn (`doc/facets.ts`). */

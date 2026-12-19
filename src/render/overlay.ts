@@ -1,5 +1,12 @@
 import { curveOfEdge, type TCurve } from "#/doc/bezier";
-import { type IPosedShape, type IScene, localBoundsOf, sceneOf, stampsOf } from "#/doc/displayList";
+import {
+	type IPosedShape,
+	type IScene,
+	lightReachOf,
+	localBoundsOf,
+	sceneOf,
+	stampsOf,
+} from "#/doc/displayList";
 import { pathOfGroup } from "#/doc/groups";
 import { mirrorAxesOf } from "#/doc/operations";
 import { polygonsOfSurface } from "#/doc/topology";
@@ -7,6 +14,7 @@ import { cornerHandlesOf } from "#/editor/cornerHandles";
 import { gizmoOf } from "#/editor/gizmo";
 import { gradientGeometryOf } from "#/editor/gradientHandles";
 import { handlePosition } from "#/editor/hitTest";
+import { coneHandlesOf } from "#/editor/lightCone";
 import { type IEditorState, toScreen } from "#/editor/store";
 import { textBoxHandleOf } from "#/editor/textBoxHandle";
 import { pointsOfSelection } from "#/editor/tools/edit";
@@ -185,6 +193,57 @@ const drawOrigin = (ctx: TContext, state: TState, posed: IPosedShape) => {
 	ctx.stroke();
 };
 
+/** A spotlight's cone: its two edges and an arc between them, as far as its light reaches. */
+const drawLightCone = (ctx: TContext, state: TState, posed: IPosedShape) => {
+	const cone = coneHandlesOf(posed, state.view.zoom);
+	if (!cone) {
+		return;
+	}
+	const from = toScreen(state.view, cone.from);
+	const { turn } = cone;
+	const length = lightReachOf(state.doc, posed.shape) * state.view.zoom;
+	ctx.strokeStyle = withAlpha(canvasTokens().accent, 0.9);
+	ctx.lineWidth = 1;
+	ctx.setLineDash([5, 4]);
+	ctx.beginPath();
+	if (cone.halfWidth < Math.PI) {
+		ctx.moveTo(from[0], from[1]);
+		ctx.lineTo(
+			from[0] + Math.cos(turn - cone.halfWidth) * length,
+			from[1] + Math.sin(turn - cone.halfWidth) * length,
+		);
+	}
+	ctx.arc(from[0], from[1], length, turn - cone.halfWidth, turn + cone.halfWidth);
+	if (cone.halfWidth < Math.PI) {
+		ctx.lineTo(from[0], from[1]);
+	}
+	ctx.stroke();
+	ctx.setLineDash([]);
+	// Its handles: a ring on the middle line that aims it, a dot on each edge that opens it.
+	const tokens = canvasTokens();
+	const aim = toScreen(state.view, cone.aim);
+	ctx.strokeStyle = withAlpha(tokens.accent, 0.5);
+	ctx.beginPath();
+	ctx.moveTo(from[0], from[1]);
+	ctx.lineTo(aim[0], aim[1]);
+	ctx.stroke();
+	ctx.strokeStyle = tokens.accent;
+	ctx.lineWidth = 1.5;
+	ctx.fillStyle = tokens.bg;
+	ctx.beginPath();
+	ctx.arc(aim[0], aim[1], 5, 0, TAU);
+	ctx.fill();
+	ctx.stroke();
+	ctx.fillStyle = tokens.accent;
+	for (const edge of cone.edges) {
+		const at = toScreen(state.view, edge);
+		ctx.beginPath();
+		ctx.arc(at[0], at[1], 3.5, 0, TAU);
+		ctx.fill();
+	}
+	ctx.lineWidth = 1;
+};
+
 const drawSelection = (ctx: TContext, state: TState) => {
 	const tokens = canvasTokens();
 	const scene = sceneOf(state.doc, state.time);
@@ -236,6 +295,7 @@ const drawSelection = (ctx: TContext, state: TState) => {
 	}
 	if (selected.length === 1) {
 		drawOrigin(ctx, state, selected[0]);
+		drawLightCone(ctx, state, selected[0]);
 	}
 	const textBox = textBoxHandleOf(state);
 	if (textBox) {

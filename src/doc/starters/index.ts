@@ -8,6 +8,7 @@ import { createMonaLisaDoc } from "./monaLisa";
 import { createPrismDoc } from "./prism";
 import { createSolarDoc } from "./solar";
 import { createSpectrumDoc } from "./spectrum";
+import { createSpotlightsDoc } from "./spotlights";
 import { createStreetDoc } from "./street";
 
 export interface IStarter {
@@ -66,6 +67,14 @@ export const STARTERS: IStarter[] = [
 			"White light through a block of glass, fanned into its colors, with sparks that light the facets.",
 		create: createSpectrumDoc,
 	},
+	{
+		id: "spotlights",
+		name: "Spotlights",
+		description:
+			"A night on stage: spotlights sweep a faceted wall over a booth, speakers and a crowd.",
+		create: createSpotlightsDoc,
+	},
+
 	{
 		id: "solar-system",
 		name: "Solar System",

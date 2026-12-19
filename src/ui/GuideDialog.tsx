@@ -409,8 +409,10 @@ const LookChapter = () => (
 					light moves round it, or make other shapes its lights: surfaces nearest a light are the
 					lightest, wherever you drag or animate it, several lights add up, and Light color lets
 					each one tint what it lights. A light shines from its whole shape, so a long thin shape is
-					a ray of light; its own Light section sets where it shines from and how strongly. Surfaces
-					given a fill of their own keep it.
+					a ray of light; its own Light section sets where it shines from and how strongly, and Cone
+					makes it a spotlight that turns with the shape: drag the ring on its middle line to aim it
+					and the dots on its edges to open it, and set how soft its edge is and how much its beam
+					shows. Surfaces given a fill of their own keep it.
 				</li>
 			</ul>
 		</Topic>

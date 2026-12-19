@@ -1611,6 +1611,68 @@ test("facets shade a shape from a light that is another shape, or from an angle"
 	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.property))).toContain(
 		"light.strength",
 	);
+	// A cone makes it a spotlight, with a direction, a width and a soft edge that take keyframes.
+	await page.getByRole("switch", { name: "Cone" }).click();
+	expect(await read(page, (s) => s.doc.shapes[1].light.cone.enabled)).toBe(true);
+	await page.getByRole("button", { name: "Animate cone direction", exact: true }).click();
+	await expect(page.getByRole("button", { name: "Animate cone width", exact: true })).toBeVisible();
+	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.property))).toContain(
+		"light.cone.angle",
+	);
+});
+
+test("a spotlight's cone is aimed and opened by its handles on the canvas, and reaches as far as it says", async ({
+	page,
+}) => {
+	await openEditor(page, "/template/lit-gem");
+	// The lamp stays where it is, as a spotlight.
+	await act(page, (s) => {
+		s.commit((doc) => {
+			doc.animation.tracks = [];
+			doc.shapes[1].transform.rotation = 0;
+			doc.shapes[1].light.cone.enabled = true;
+		});
+		s.select({ ...s.selection, shapeIds: [s.doc.shapes[1].id] });
+	});
+	const cone = () => read(page, (s) => s.doc.shapes[1].light.cone);
+	expect(await cone()).toMatchObject({ angle: 0, width: 60, softness: 0.6, beam: 0.25 });
+	const [middle, zoom] = await read(page, (s) => {
+		const { points } = s.doc.shapes[1];
+		const sum = points.reduce((at, point) => [at[0] + point.x, at[1] + point.y], [0, 0]);
+		return [[sum[0] / points.length, sum[1] / points.length], s.view.zoom] as const;
+	});
+	// A handle sits this far from where the cone opens, towards `degrees` round from the right.
+	const handleAt = (degrees: number) =>
+		onCanvas(page, [
+			middle[0] + (Math.cos((degrees * Math.PI) / 180) * 96) / zoom,
+			middle[1] + (Math.sin((degrees * Math.PI) / 180) * 96) / zoom,
+		]);
+	const drag = async (from: number, to: number) => {
+		const start = await handleAt(from);
+		const end = await handleAt(to);
+		await page.mouse.move(start.x, start.y);
+		await page.mouse.down();
+		await page.mouse.move((start.x + end.x) / 2, (start.y + end.y) / 2);
+		await page.mouse.move(end.x, end.y);
+		await page.mouse.up();
+	};
+	// The ring on its middle line aims it: from pointing right to pointing down.
+	await drag(0, 90);
+	expect((await cone()).angle).toBe(90);
+	// A dot on an edge opens it: from 30° off the middle line to 45° off it.
+	await drag(120, 135);
+	expect((await cone()).width).toBe(90);
+	// Neither moved the lamp, and each is one step to undo.
+	expect(await read(page, (s) => s.doc.shapes[1].transform)).toMatchObject({ x: 0, y: 0 });
+	await page.getByRole("button", { name: "Undo" }).click();
+	expect(await cone()).toMatchObject({ angle: 90, width: 60 });
+	// Its own reach starts at what it had from the gem, and takes keyframes.
+	await openTab(page, "Style");
+	const gemReach = await read(page, (s) => s.doc.shapes[0].facets.lightReach);
+	await page.getByRole("switch", { name: "Own reach" }).click();
+	expect(await read(page, (s) => s.doc.shapes[1].light.reach)).toBe(gemReach);
+	await expect(page.getByRole("button", { name: "Animate own reach", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Animate cone beam", exact: true })).toBeVisible();
 });
 
 test("a drawn half is mirrored across its flat side, its line can be dragged, and the mirror made real", async ({

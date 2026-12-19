@@ -137,7 +137,9 @@ describe("starters", () => {
 					!shape.isHidden && drawsSomething(shape) && poseShape(doc, { ...shape }, 0.4).opacity > 0,
 			);
 			const trails = [...doc.shapes, ...doc.groups].filter((rider) => rider.follow?.trail.enabled);
-			expect(list.groups.length).toBe(shown.length + trails.length);
+			// A spotlight's beam in the air is a draw group of its own, under the light.
+			const beams = shown.filter((shape) => shape.light.cone.enabled && shape.light.cone.beam > 0);
+			expect(list.groups.length).toBe(shown.length + trails.length + beams.length);
 			const svg = displayListToSvg(list);
 			expect(svg.startsWith("<svg")).toBe(true);
 			expect(svg).not.toContain("NaN");

@@ -1,6 +1,6 @@
 import { produce } from "immer";
 
-import { sceneOf } from "#/doc/displayList";
+import { type IPosedShape, lightConeOf, sceneOf } from "#/doc/displayList";
 import { worksOnGroupAsOne } from "#/doc/effects";
 import {
 	groupsForCopies,
@@ -12,6 +12,7 @@ import {
 import { moveOrigin } from "#/doc/operations";
 import type { TShape } from "#/doc/schema";
 import {
+	angleOf,
 	applyMatrix,
 	boundsOverlap,
 	degToRad,
@@ -20,14 +21,17 @@ import {
 	radToDeg,
 	rotate,
 	snapTo,
+	sub,
 	type TVec,
 } from "#/lib/math";
 
 import { valueAt, writeAnimated } from "../animate";
+import { changeAnimated } from "../change";
 import { copiesWithTracks, exitGroup, selectUnderPointer } from "../commands";
 import { isRiding, releaseFollow, slideRidersTo } from "../follow";
 import { gizmoOf, HANDLE_CURSORS, type TGizmoHandle } from "../gizmo";
 import { drawnBoundsOf } from "../hitTest";
+import { coneHandlesOf } from "../lightCone";
 import { reachScale } from "../pointer";
 import { editor, enteredGroupOf, NO_SELECTION, shapeById } from "../store";
 import { changeText } from "../text";
@@ -81,7 +85,9 @@ type TDrag =
 	/** The bar beside a text: its box's width. `grabOffset` is how far off the edge it was taken. */
 	| { kind: "textBox"; shapeId: string; grabOffset: number }
 	/** The origin of the one selected shape: what it turns around, and what a mirror reflects across. */
-	| { kind: "origin"; shapeId: string; key: string };
+	| { kind: "origin"; shapeId: string; key: string }
+	/** A handle of the one selected spotlight's cone: the one that aims it, or one that opens it. */
+	| { kind: "cone"; shapeId: string; handle: TConeHandle };
 
 let drag: TDrag | null = null;
 let gestureCount = 0;
@@ -208,6 +214,28 @@ const originAt = (pointer: IPointer) => {
 	}
 	const at = applyMatrix(posed.matrix, posed.shape.origin);
 	return distance(at, pointer.doc) <= (8 * reachScale()) / state.view.zoom ? posed : null;
+};
+
+type TConeHandle = "aim" | "width";
+
+/** The one selected spotlight whose cone has a handle under the pointer, and which handle. */
+const coneHandleAt = (pointer: IPointer): { posed: IPosedShape; handle: TConeHandle } | null => {
+	const state = editor();
+	if (state.selection.shapeIds.length !== 1) {
+		return null;
+	}
+	const posed = sceneNow().byId.get(state.selection.shapeIds[0]);
+	const cone = posed && !posed.base.isLocked ? coneHandlesOf(posed, state.view.zoom) : null;
+	if (!posed || !cone) {
+		return null;
+	}
+	const reach = (8 * reachScale()) / state.view.zoom;
+	if (distance(cone.aim, pointer.doc) <= reach) {
+		return { posed, handle: "aim" };
+	}
+	return cone.edges.some((edge) => distance(edge, pointer.doc) <= reach)
+		? { posed, handle: "width" }
+		: null;
 };
 
 /** The gizmo handle under the pointer, or "turn" for the one that turns. */
@@ -368,6 +396,13 @@ const onDown = (pointer: IPointer) => {
 			starts: startsOf(state.selection.shapeIds),
 			key,
 		};
+		return;
+	}
+
+	const cone = coneHandleAt(pointer);
+	if (cone) {
+		state.endCoalescing();
+		drag = { kind: "cone", shapeId: cone.posed.base.id, handle: cone.handle };
 		return;
 	}
 
@@ -542,14 +577,17 @@ const hover = (pointer: IPointer) => {
 	const handle = textBox ? null : handleAt(pointer);
 	const cursor = textBox
 		? "ew-resize"
-		: !handle && originAt(pointer)
+		: !handle && (coneHandleAt(pointer) || originAt(pointer))
 			? "crosshair"
 			: handle === "turn"
 				? "grab"
 				: handle
 					? HANDLE_CURSORS[handle]
 					: null;
-	const hit = handle || textBox || originAt(pointer) ? null : (pickableAt(pointer.doc)[0] ?? null);
+	const hit =
+		handle || textBox || coneHandleAt(pointer) || originAt(pointer)
+			? null
+			: (pickableAt(pointer.doc)[0] ?? null);
 	const movesSelection = !handle && !textBox && !hit && isInSelectionBox(pointer);
 	// Over the bar beside a text, the status bar says what it does.
 	const state = editor();
@@ -574,6 +612,37 @@ const onMove = (pointer: IPointer, isDown: boolean) => {
 		return;
 	}
 	switch (drag.kind) {
+		case "cone": {
+			const posed = sceneNow().byId.get(drag.shapeId);
+			const cone = posed ? coneHandlesOf(posed, state.view.zoom) : null;
+			const local = posed ? lightConeOf(posed) : null;
+			if (!posed || !cone || !local) {
+				return;
+			}
+			if (drag.handle === "aim") {
+				// The direction is in the light's own space, so that's where the pointer is asked.
+				const towards = sub(applyMatrix(posed.inverse, pointer.doc), local.from);
+				const angle = radToDeg(angleOf(towards));
+				changeAnimated(
+					[drag.shapeId],
+					"light.cone.angle",
+					pointer.shift ? snapTo(angle, 15) : Math.round(angle),
+				);
+				state.setStatus("Cone direction · Shift: steps of 15°");
+				return;
+			}
+			// How far round from the middle line the pointer is, to either side.
+			const off = angleOf(sub(pointer.doc, cone.from)) - cone.turn;
+			const half = Math.abs(Math.atan2(Math.sin(off), Math.cos(off)));
+			const width = Math.min(Math.max(radToDeg(half) * 2, 1), 360);
+			changeAnimated(
+				[drag.shapeId],
+				"light.cone.width",
+				pointer.shift ? Math.max(snapTo(width, 15), 1) : Math.round(width),
+			);
+			state.setStatus("Cone width · Shift: steps of 15°");
+			return;
+		}
 		case "origin": {
 			const { shapeId, key: coalesce } = drag;
 			const posed = sceneNow().byId.get(shapeId);

@@ -28,7 +28,30 @@ export interface IFacetLightSpot {
 	color: string | null;
 	/** How much of its light it gives, from 0 to 1. All of it when left out. */
 	strength?: number;
+	/** A spotlight's cone: where it opens from, which way (a unit vector), half its width in radians, and how much of it fades. */
+	cone?: { from: TVec; towards: TVec; halfWidth: number; softness: number };
 }
+
+/** How much of a spotlight's light reaches a place: all of it well inside the cone, none outside. */
+const shareInCone = ([x, y]: TVec, cone: NonNullable<IFacetLightSpot["cone"]>) => {
+	const [dx, dy] = [x - cone.from[0], y - cone.from[1]];
+	const length = Math.hypot(dx, dy);
+	if (length < 1e-6) {
+		return 1;
+	}
+	const cos = (dx * cone.towards[0] + dy * cone.towards[1]) / length;
+	const off = Math.acos(Math.min(Math.max(cos, -1), 1));
+	if (off >= cone.halfWidth) {
+		return 0;
+	}
+	const fadeFrom = cone.halfWidth * (1 - cone.softness);
+	if (off <= fadeFrom) {
+		return 1;
+	}
+	// Smooth from full to nothing across the soft edge.
+	const t = (cone.halfWidth - off) / (cone.halfWidth - fadeFrom);
+	return t * t * (3 - 2 * t);
+};
 
 /** A light that shines from one place. */
 export const lightAt = (
@@ -120,10 +143,22 @@ export const facetColorsOf = (
 			x += point[0] / polygon.length;
 			y += point[1] / polygon.length;
 		}
+		// A cone's edge cuts across surfaces, so its share is taken at several places on the
+		// surface (its middle and halfway to each corner): one on the edge is partly lit, and
+		// the cone keeps a clean edge on a coarse mesh.
+		const places: TVec[] = [
+			[x, y],
+			...(polygon.length <= 8
+				? polygon.map((corner): TVec => [(x + corner[0]) / 2, (y + corner[1]) / 2])
+				: []),
+		];
+		const coneShare = (cone: NonNullable<IFacetLightSpot["cone"]>) =>
+			places.reduce((sum, place) => sum + shareInCone(place, cone), 0) / places.length;
 		// How lit it is by each light, from 0 (the darkest) to 1.
 		const byLight = spots.map(
 			(spot) =>
 				(spot.strength ?? 1) *
+				(spot.cone ? coneShare(spot.cone) : 1) *
 				(1 - Math.min(distanceToLight([x, y], spot) / Math.max(spot.reach, 1e-6), 1)) ** bend,
 		);
 		const facing = ((x - middle[0]) * towards[0] + (y - middle[1]) * towards[1]) / reach;

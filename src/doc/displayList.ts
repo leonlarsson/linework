@@ -13,9 +13,11 @@ import {
 	isEmptyBounds,
 	isIdentity,
 	multiply,
+	normalize,
 	rotation,
 	scaleOf,
 	scaling,
+	sub,
 	TAU,
 	type TMatrix,
 	type TVec,
@@ -45,7 +47,7 @@ import {
 	type TResolvedPaint,
 	tint,
 } from "./paint";
-import { rectPath, type TPath, transformPath } from "./path";
+import { polygonPath, rectPath, type TPath, transformPath } from "./path";
 import { poseGroup, poseShape, tracksOfShape } from "./pose";
 import type {
 	TBackground,
@@ -181,6 +183,106 @@ export interface IPosedTrail {
 }
 
 /**
+ * A spotlight's cone in the light's own space: where it opens from (the point it shines
+ * from, else the middle of its box), which way, half its width in radians. Null when the
+ * light shines all round.
+ */
+export const lightConeOf = ({
+	shape,
+	index,
+}: Pick<IPosedShape, "shape" | "index">): {
+	from: TVec;
+	towards: TVec;
+	halfWidth: number;
+	softness: number;
+} | null => {
+	const { cone, source, pointId } = shape.light;
+	const box = localBoundsOf(shape);
+	if (!cone.enabled || isEmptyBounds(box)) {
+		return null;
+	}
+	const point = source === "point" && pointId ? index.pointById.get(pointId) : undefined;
+	const turn = degToRad(cone.angle);
+	return {
+		from: point ? [point.x, point.y] : centerOf(box),
+		towards: [Math.cos(turn), Math.sin(turn)],
+		halfWidth: degToRad(cone.width) / 2,
+		softness: cone.softness,
+	};
+};
+
+/** How far a light reaches when neither it nor anything it lights says. */
+const DEFAULT_REACH = 200;
+
+/**
+ * How far a light's cone is drawn, on the page: its own reach, else the farthest that
+ * anything it lights lets it reach.
+ */
+export const lightReachOf = (doc: TDoc, shape: TShape) => {
+	if (shape.light.reach !== null) {
+		return shape.light.reach;
+	}
+	const reaches = doc.shapes
+		.filter((other) => other.facets.lightIds.includes(shape.id))
+		.map((other) => other.facets.lightReach);
+	return reaches.length > 0 ? Math.max(...reaches) : DEFAULT_REACH;
+};
+
+/** A light's colour: its fill when that's one colour, else its line's; null when it has neither. */
+const lightColorOf = ({ fill, stroke }: TShape) =>
+	fill?.kind === "solid" ? fill.color : stroke.enabled ? mainColorOf(stroke.paint) : null;
+
+/** How many wedges a beam's soft edge is drawn in, each inside the last. */
+const BEAM_STEPS = 6;
+
+/**
+ * A spotlight's beam in the air, on the page: wedges from where the cone opens, each fading
+ * to nothing where the light's reach ends, the narrower ones inside the wider so that the
+ * beam is fullest where the cone's light is and fades over its soft edge.
+ */
+const beamItemsOf = (posed: IPosedShape, reach: number): IDrawItem[] => {
+	const cone = lightConeOf(posed);
+	const share = posed.shape.light.cone.beam * posed.shape.light.strength;
+	if (!cone || share <= 0 || reach <= 0) {
+		return [];
+	}
+	const from = applyMatrix(posed.matrix, cone.from);
+	const ahead = applyMatrix(posed.matrix, [
+		cone.from[0] + cone.towards[0],
+		cone.from[1] + cone.towards[1],
+	]);
+	const turn = Math.atan2(ahead[1] - from[1], ahead[0] - from[0]);
+	const color = tint(lightColorOf(posed.shape) ?? "#ffffff", posed.shape.hueShift);
+	const { color: plain, alpha } = splitAlpha(color);
+	const steps = cone.softness > 0 ? BEAM_STEPS : 1;
+	// Each wedge lets this much through, so that all of them together come to the beam's share.
+	const each = 1 - (1 - share) ** (1 / steps);
+	const stops = [
+		{ offset: 0, color: withAlpha(plain, alpha * each) },
+		{ offset: 0.5, color: withAlpha(plain, alpha * each * 0.3) },
+		{ offset: 1, color: withAlpha(plain, 0) },
+	];
+	return Array.from({ length: steps }, (_, step): IDrawItem => {
+		const half = cone.halfWidth * (1 - (cone.softness * step) / Math.max(steps - 1, 1));
+		// The far side as an arc, in pieces of a few degrees.
+		const pieces = Math.max(Math.ceil(half / degToRad(4)), 1);
+		const arc = Array.from({ length: pieces * 2 + 1 }, (_, i): TVec => {
+			const angle = turn - half + (half * i) / pieces;
+			return [from[0] + Math.cos(angle) * reach, from[1] + Math.sin(angle) * reach];
+		});
+		return {
+			// A cone that's open all round has no sides.
+			path: polygonPath(half >= Math.PI ? arc : [from, ...arc]),
+			matrix: IDENTITY,
+			fill: {
+				paint: { kind: "radial", cx: from[0], cy: from[1], r: reach, stops },
+				hasSeam: false,
+			},
+		};
+	});
+};
+
+/**
  * What a shape shines from when it's a light, in its own space: its lines (curves in short
  * straight pieces, a point on no line as a line of no length) and, for `area`, what they
  * enclose. Null when there's nothing of it.
@@ -314,17 +416,32 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 			// From the light's own space to the lit shape's.
 			const place = (at: TVec) => applyMatrix(posed.inverse, applyMatrix(light.matrix, at));
 			const lines = from.lines.map(([a, b]): [TVec, TVec] => [place(a), place(b)]);
-			const { fill, stroke, opacity } = light.shape;
+			const { opacity } = light.shape;
+			const ownReach = light.shape.light.reach;
+			const cone = lightConeOf(light);
+			const coneFrom = cone ? place(cone.from) : null;
+			const coneAhead = cone
+				? place([cone.from[0] + cone.towards[0], cone.from[1] + cone.towards[1]])
+				: null;
 			return [
 				{
+					...(cone && coneFrom && coneAhead
+						? {
+								cone: {
+									from: coneFrom,
+									towards: normalize(sub(coneAhead, coneFrom)),
+									halfWidth: cone.halfWidth,
+									softness: cone.softness,
+								},
+							}
+						: {}),
 					lines,
 					areas: from.areas.map((area) => area.map((outline) => outline.map(place))),
 					box: boundsOf(lines.flat()),
-					reach,
+					reach: ownReach === null ? reach : ownReach / Math.max(scaleOf(posed.matrix), 1e-6),
 					// A light that's faded shines that much less.
 					strength: light.shape.light.strength * opacity,
-					color:
-						fill?.kind === "solid" ? fill.color : stroke.enabled ? mainColorOf(stroke.paint) : null,
+					color: lightColorOf(light.shape),
 				},
 			];
 		});
@@ -1613,6 +1730,20 @@ export const buildDisplayList = (doc: TDoc, time: number): IDisplayList => {
 		}
 		const layers = posed.layers.length > 0 ? posed.layers : undefined;
 		const clips = posed.masks.length > 0 ? posed.masks.map(maskPathOf) : undefined;
+		// A spotlight's beam in the air lies just under it, and fades with it.
+		const beam = beamItemsOf(posed, lightReachOf(doc, shape));
+		if (beam.length > 0) {
+			groups.push({
+				shapeId: `${shape.id}:beam`,
+				drawnWithId: shape.id,
+				opacity: shape.opacity,
+				blend: "screen",
+				glow: null,
+				layers,
+				clips,
+				items: beam,
+			});
+		}
 		const stamped = stampsOf(scene, posed);
 		// Stamps of a shape that's gone would leave the line invisible: it shows its stroke.
 		const isOrphan =
