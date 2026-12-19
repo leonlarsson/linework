@@ -1,6 +1,7 @@
 import { degToRad, seededRandom, type TVec } from "#/lib/math";
 
 import { newEffect } from "../effects";
+import { newId } from "../ids";
 import {
 	ellipseShape,
 	makeEdge,
@@ -19,8 +20,12 @@ import {
 	type TPoint,
 	TrailSchema,
 	type TShape,
+	type TTrack,
 } from "../schema";
 
+/** The loop in seconds, and how many times the light goes through in it. */
+const DURATION = 4;
+const LAPS = 2;
 const WIDTH = 768;
 const HEIGHT = 432;
 /** The colours white light comes apart into, from the least bent to the most. */
@@ -39,6 +44,7 @@ const unit = (v: TVec): TVec => {
 	const length = Math.hypot(v[0], v[1]) || 1;
 	return [v[0] / length, v[1] / length];
 };
+const distance = (a: TVec, b: TVec) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const dot = (a: TVec, b: TVec) => a[0] * b[0] + a[1] * b[1];
 
 /** Which way light goes on after crossing into something that bends it `ratio` times as much: Snell's law. */
@@ -110,7 +116,7 @@ const fading = (
  * on the glass; a second block, upside down, gathers the fan into one white beam. A spark
  * rides each stretch (white in, one per colour across, white out), handing over at the glass,
  * and every spark is a light of both blocks and of the faceted wall behind, which take its
- * colour as it passes. Only the sparks move.
+ * colour as it passes. Only the sparks move, and fade where they are one light.
  */
 export const createSpectrumDoc = (): TDoc => {
 	// In the layers, what belongs together is kept together, the lights first of all.
@@ -288,9 +294,9 @@ export const createSpectrumDoc = (): TDoc => {
 		});
 	});
 
-	// What the sparks ride, not drawn: the beams, and the middle of each band.
-	const pathOf = (name: string, from: TVec, to: TVec) =>
-		polylineShape([from, to], false, {
+	// What the sparks ride, not drawn: the beams, and each colour's way through both glasses.
+	const pathOf = (name: string, ...along: TVec[]) =>
+		polylineShape(along, false, {
 			name,
 			groupId: groups.paths.id,
 			stroke: noStroke,
@@ -300,7 +306,9 @@ export const createSpectrumDoc = (): TDoc => {
 	const pathOut = pathOf("White path out", gathered, end);
 	const middles = BANDS.map((_, i) => {
 		const one = through(bendAt((i + 0.5) / BANDS.length));
-		return pathOf(`${NAMES[i]} path`, one.exit, one.landing);
+		// Each colour's way starts where the white light goes in and ends where it comes out
+		// whole, so the light is seen crossing both glasses instead of jumping over them.
+		return pathOf(`${NAMES[i]} path`, entry, one.exit, one.landing, gathered);
 	});
 	const spark = (name: string, color: string, line: TShape, startShare: number, radius: number) =>
 		ellipseShape(entry[0], entry[1], radius, radius, {
@@ -311,7 +319,7 @@ export const createSpectrumDoc = (): TDoc => {
 			glow: { enabled: true, color, radius: 18, strength: 1.8 },
 			follow: FollowSchema.parse({
 				lineId: line.id,
-				lapCount: 2,
+				lapCount: LAPS,
 				startShare,
 				trail: TrailSchema.parse({
 					enabled: true,
@@ -323,16 +331,45 @@ export const createSpectrumDoc = (): TDoc => {
 				}),
 			}),
 		});
-	// All three stretches take the same time, so a spark reaches a glass just as the next
-	// ones leave it; each colour sets off a moment after the one before, the most bent last.
+	// All three stretches take the same time, so the white light reaches the first glass just
+	// as the colours set off from that spot, and they meet again just as the white leaves.
 	const sparks = [
 		spark("White light in", "#ffffff", pathIn, 0, 5),
-		...middles.map((path, i) =>
-			spark(`${NAMES[i]} light`, BANDS[i], path, (1 - i * 0.03) % 1, 4.5),
-		),
+		...middles.map((path, i) => spark(`${NAMES[i]} light`, BANDS[i], path, 0, 4.5)),
 		spark("White light out", "#ffffff", pathOut, 0, 5),
 	];
 	const lightIds = sparks.map((one) => one.id);
+	// Where the colours are still one light, at either end of their way, each gives a share of
+	// it (a faded light shines that much less), so the light neither jumps as it comes apart
+	// nor as it comes together: each grows to its own across the first glass and wanes across
+	// the second.
+	const share = 1 / BANDS.length;
+	const lapSeconds = DURATION / LAPS;
+	const tracks: TTrack[] = middles.map((path, i) => {
+		const corners = path.points.map((point): TVec => [point.x, point.y]);
+		const lengths = corners.slice(1).map((corner, at) => distance(corner, corners[at]));
+		const whole = lengths.reduce((sum, length) => sum + length, 0);
+		const laps = Array.from({ length: LAPS }, (_, lap) => lap * lapSeconds);
+		const key = (time: number, value: number) => ({
+			id: newId(),
+			time,
+			value,
+			ease: "linear" as const,
+		});
+		return {
+			id: newId(),
+			shapeId: sparks[i + 1].id,
+			property: "opacity",
+			keys: [
+				...laps.flatMap((from) => [
+					key(from, share),
+					key(from + (lengths[0] / whole) * lapSeconds, 1),
+					key(from + (1 - lengths[2] / whole) * lapSeconds, 1),
+				]),
+				key(DURATION, share),
+			],
+		};
+	});
 
 	// A glint where the light goes in and where it comes out whole, beating with the sparks.
 	const glints = [entry, gathered].map((at, i) =>
@@ -430,7 +467,7 @@ export const createSpectrumDoc = (): TDoc => {
 			...sparks,
 		],
 		groups: Object.values(groups),
-		animation: { duration: 4, framesPerSecond: 24, tracks: [] },
+		animation: { duration: DURATION, framesPerSecond: 24, tracks },
 		palette: ["#263352", "#ffffff", ...BANDS, "#0d1120", "#05060a"],
 	});
 };

@@ -263,6 +263,8 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 				{
 					at: applyMatrix(posed.inverse, applyMatrix(light.matrix, centerOf(box))),
 					reach,
+					// A light that's faded shines that much less.
+					strength: light.shape.opacity,
 					color:
 						fill?.kind === "solid" ? fill.color : stroke.enabled ? mainColorOf(stroke.paint) : null,
 				},

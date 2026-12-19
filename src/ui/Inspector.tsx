@@ -1409,7 +1409,7 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 			{lights.length > 0 && (
 				<SliderField
 					label="Light color"
-					hint="How much of each light's own color shows on what it lights: its fill's color, or its stroke's."
+					hint="How much of each light's own color shows on what it lights: its fill's color, or its stroke's. A light's opacity is how strongly it shines."
 					value={Math.round(facets.lightTint * 100)}
 					min={0}
 					max={100}

@@ -18,6 +18,8 @@ export interface IFacetLightSpot {
 	at: TVec;
 	reach: number;
 	color: string | null;
+	/** How much of its light it gives, from 0 to 1: the light shape's opacity. All of it when left out. */
+	strength?: number;
 }
 
 type TLight = Pick<TFacets, "lightAngle" | "contrast" | "variation"> &
@@ -57,9 +59,10 @@ export const facetColorsOf = (
 		// How lit it is by each light, from 0 (the darkest) to 1.
 		const byLight = spots.map(
 			(spot) =>
+				(spot.strength ?? 1) *
 				(1 -
 					Math.min(Math.hypot(x - spot.at[0], y - spot.at[1]) / Math.max(spot.reach, 1e-6), 1)) **
-				bend,
+					bend,
 		);
 		const facing = ((x - middle[0]) * towards[0] + (y - middle[1]) * towards[1]) / reach;
 		// Lights add up as light does: two half-lit make three quarters, never more than all.
