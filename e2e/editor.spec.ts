@@ -1594,6 +1594,23 @@ test("facets shade a shape from a light that is another shape, or from an angle"
 	// Switched off, the gem is its one color again.
 	await page.getByRole("switch", { name: "Facets" }).click();
 	expect(await read(page, (s) => s.doc.shapes[0].facets.enabled)).toBe(false);
+	// The lamp has settings of its own as a light: what it lights, where it shines from, how strongly.
+	await act(page, (s) =>
+		s.commit((doc) => {
+			doc.shapes[0].facets.lightIds = [doc.shapes[1].id];
+		}),
+	);
+	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[1].id] }));
+	await expect(page.getByRole("button", { name: "Gem", exact: true })).toHaveCount(2);
+	await page.getByRole("combobox", { name: "Shines from" }).click();
+	await page.getByRole("option", { name: "One point" }).click();
+	const lamp = await read(page, (s) => s.doc.shapes[1]);
+	expect(lamp.light.source).toBe("point");
+	expect(lamp.light.pointId).toBe(lamp.points[0].id);
+	await page.getByRole("button", { name: "Animate light strength", exact: true }).click();
+	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.property))).toContain(
+		"light.strength",
+	);
 });
 
 test("a drawn half is mirrored across its flat side, its line can be dragged, and the mirror made real", async ({

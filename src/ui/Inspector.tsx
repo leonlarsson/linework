@@ -16,7 +16,16 @@ import {
 	type TMirrorSide,
 } from "#/doc/operations";
 import { poseGroup, poseShape } from "#/doc/pose";
-import type { TBlend, TDoc, TEase, TFollow, TGroup, TShape, TText } from "#/doc/schema";
+import type {
+	TBlend,
+	TDoc,
+	TEase,
+	TFollow,
+	TGroup,
+	TLightSource,
+	TShape,
+	TText,
+} from "#/doc/schema";
 import { topologyOf } from "#/doc/topology";
 import { changeAnimated, changeGroup, changeShapes } from "#/editor/change";
 import {
@@ -1302,6 +1311,82 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 	);
 };
 
+const LIGHT_SOURCES: { value: TLightSource; label: string }[] = [
+	{ value: "area", label: "Whole shape" },
+	{ value: "lines", label: "Lines only" },
+	{ value: "middle", label: "Middle" },
+	{ value: "point", label: "One point" },
+];
+
+/** How a shape shines, shown once another shape's facets take it as a light. */
+const LightSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
+	const lit = doc.shapes.filter((shape) => shape.facets.lightIds.includes(shown.id));
+	if (lit.length === 0) {
+		return null;
+	}
+	const { light } = shown;
+	return (
+		<Section title="Light" id="shape-light">
+			{lit.map((shape) => (
+				<Field
+					key={shape.id}
+					label="Lights"
+					hint="A shape whose facets take this one as a light. Its Facets set how far the light reaches there and how much of its color shows."
+				>
+					<ShapeLink shape={shape} />
+				</Field>
+			))}
+
+			<SelectField
+				label="Shines from"
+				hint="Where the light leaves the shape: all of it (its lines and everything they enclose), its lines alone, the middle of its box, or one of its points."
+				value={light.source}
+				options={LIGHT_SOURCES}
+				onChange={(source) =>
+					changeShapes(shapeIds, (draft) => {
+						draft.light.source = source as TLightSource;
+						if (
+							source === "point" &&
+							!draft.points.some((point) => point.id === draft.light.pointId)
+						) {
+							draft.light.pointId = draft.points[0]?.id ?? null;
+						}
+					})
+				}
+			/>
+
+			{light.source === "point" && (
+				<SelectField
+					label="Point"
+					hint="The point of the shape its light leaves from."
+					value={light.pointId ?? ""}
+					options={shown.points.map((point, i) => ({
+						value: point.id,
+						label: `Point ${i + 1} (${Math.round(point.x)}, ${Math.round(point.y)})`,
+					}))}
+					onChange={(pointId) =>
+						changeShapes(shapeIds, (draft) => {
+							draft.light.pointId = pointId;
+						})
+					}
+				/>
+			)}
+
+			<SliderField
+				label="Strength"
+				hint="How much of its light it gives. Fading the shape (its opacity) dims its light too."
+				value={Math.round(light.strength * 100)}
+				min={0}
+				max={100}
+				step={1}
+				suffix="%"
+				action={<KeyButton shapeIds={shapeIds} property="light.strength" name="light strength" />}
+				onChange={(value) => changeAnimated(shapeIds, "light.strength", value / 100)}
+			/>
+		</Section>
+	);
+};
+
 /** Surfaces shaded as the faces of one lit solid, anew whenever the shape is drawn. */
 const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 	const { facets } = shown;
@@ -1341,7 +1426,7 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 				<Field
 					key={light.id}
 					label="Light"
-					hint="A shape that is a light here: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path."
+					hint="A shape that is a light here: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path. Its own Light settings say where it shines from and how strongly."
 					action={
 						<IconButton
 							size="sm"
@@ -1409,7 +1494,7 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 			{lights.length > 0 && (
 				<SliderField
 					label="Light color"
-					hint="How much of each light's own color shows on what it lights: its fill's color, or its stroke's. A light's opacity is how strongly it shines."
+					hint="How much of each light's own color shows on what it lights: its fill's color, or its stroke's."
 					value={Math.round(facets.lightTint * 100)}
 					min={0}
 					max={100}
@@ -2044,6 +2129,8 @@ export const Inspector = () => {
 						<FillSection target={target} />
 
 						<FacetsSection {...props} />
+
+						<LightSection {...props} />
 
 						<AppearanceSection {...props} />
 

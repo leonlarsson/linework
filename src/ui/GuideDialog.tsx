@@ -408,7 +408,9 @@ const LookChapter = () => (
 					from one side, so a flat drawing looks cut and folded. Keyframe the light angle and the
 					light moves round it, or make other shapes its lights: surfaces nearest a light are the
 					lightest, wherever you drag or animate it, several lights add up, and Light color lets
-					each one tint what it lights. Surfaces given a fill of their own keep it.
+					each one tint what it lights. A light shines from its whole shape, so a long thin shape is
+					a ray of light; its own Light section sets where it shines from and how strongly. Surfaces
+					given a fill of their own keep it.
 				</li>
 			</ul>
 		</Topic>

@@ -13,21 +13,85 @@ import { type IShapeIndex, type ISurface, polygonsOfSurface } from "./topology";
  * `doc/operations.ts` writes the same shades into the surfaces as fills that stay.
  */
 
-/** A light that is a place: where it is in the shape's own space, how far it reaches there, and its colour. */
+/**
+ * A light that is a shape, as the lit shape has it: what it shines from, in the lit shape's
+ * own space (a place is a line of no length), how far it reaches there, and its colour.
+ */
 export interface IFacetLightSpot {
-	at: TVec;
+	/** The lines it shines from. */
+	lines: [TVec, TVec][];
+	/** What it shines from all over: each an outline, then the holes in it. */
+	areas: TVec[][][];
+	/** The box around all of that. */
+	box: IBounds;
 	reach: number;
 	color: string | null;
-	/** How much of its light it gives, from 0 to 1: the light shape's opacity. All of it when left out. */
+	/** How much of its light it gives, from 0 to 1. All of it when left out. */
 	strength?: number;
 }
 
-type TLight = Pick<TFacets, "lightAngle" | "contrast" | "variation"> &
+/** A light that shines from one place. */
+export const lightAt = (
+	at: TVec,
+	reach: number,
+	color: string | null = null,
+	strength = 1,
+): IFacetLightSpot => ({
+	lines: [[at, at]],
+	areas: [],
+	box: { minX: at[0], minY: at[1], maxX: at[0], maxY: at[1] },
+	reach,
+	color,
+	strength,
+});
+
+const isInside = ([x, y]: TVec, polygon: TVec[]) => {
+	let inside = false;
+	for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+		const [ax, ay] = polygon[i];
+		const [bx, by] = polygon[j];
+		if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) {
+			inside = !inside;
+		}
+	}
+	return inside;
+};
+
+/** How far a place is from a light: nothing when it's on one of its areas. */
+const distanceToLight = (at: TVec, spot: IFacetLightSpot) => {
+	const [x, y] = at;
+	// Out of reach of the box is out of reach of everything in it.
+	const { box, reach } = spot;
+	const outside = Math.hypot(
+		Math.max(box.minX - x, 0, x - box.maxX),
+		Math.max(box.minY - y, 0, y - box.maxY),
+	);
+	if (outside >= reach) {
+		return reach;
+	}
+	for (const [outline, ...holes] of spot.areas) {
+		if (isInside(at, outline) && !holes.some((hole) => isInside(at, hole))) {
+			return 0;
+		}
+	}
+	let nearest = reach * reach;
+	for (const [[ax, ay], [bx, by]] of spot.lines) {
+		const [dx, dy] = [bx - ax, by - ay];
+		const length = dx * dx + dy * dy;
+		const along =
+			length > 0 ? Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / length, 0), 1) : 0;
+		const [px, py] = [ax + dx * along - x, ay + dy * along - y];
+		nearest = Math.min(nearest, px * px + py * py);
+	}
+	return Math.sqrt(nearest);
+};
+
+type TFacetLight = Pick<TFacets, "lightAngle" | "contrast" | "variation"> &
 	Partial<Pick<TFacets, "focus" | "lightTint">>;
 
 /**
  * The colour of each surface, by its key: `color` lighter or darker by how lit the surface
- * is. With `spots` the lights are there and fade with distance, each adding to the others and,
+ * is. With `spots` the lights are those shapes and fade with the distance from them, each adding to the others and,
  * by `lightTint`, colouring what it lights; without, the light comes from `lightAngle`.
  */
 export const facetColorsOf = (
@@ -35,7 +99,7 @@ export const facetColorsOf = (
 	surfaces: ISurface[],
 	index: IShapeIndex,
 	box: IBounds,
-	light: TLight,
+	light: TFacetLight,
 	spots: IFacetLightSpot[] = [],
 ) => {
 	const middle = centerOf(box);
@@ -60,9 +124,7 @@ export const facetColorsOf = (
 		const byLight = spots.map(
 			(spot) =>
 				(spot.strength ?? 1) *
-				(1 -
-					Math.min(Math.hypot(x - spot.at[0], y - spot.at[1]) / Math.max(spot.reach, 1e-6), 1)) **
-					bend,
+				(1 - Math.min(distanceToLight([x, y], spot) / Math.max(spot.reach, 1e-6), 1)) ** bend,
 		);
 		const facing = ((x - middle[0]) * towards[0] + (y - middle[1]) * towards[1]) / reach;
 		// Lights add up as light does: two half-lit make three quarters, never more than all.

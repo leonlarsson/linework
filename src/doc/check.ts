@@ -119,6 +119,12 @@ const checkShape = (doc: TDoc, shape: TShape, usedIds: Set<string>, warnings: st
 			);
 		}
 	}
+	const { source, pointId } = shape.light;
+	if (source === "point" && !shape.points.some((point) => point.id === pointId)) {
+		say(
+			`its light shines from the point "${pointId}", which it doesn't have, so it shines from its middle.`,
+		);
+	}
 	if (shape.facets.enabled && shape.fill?.kind !== "solid") {
 		say(
 			'its facets shade a plain color, and its fill isn\'t one (fill must be { "kind": "solid" }).',

@@ -26,6 +26,7 @@ import {
 	curveLength,
 	curveOfEdge,
 	curveTimeAtLength,
+	flattenCurve,
 	isStraightCurve,
 	partOfCurve,
 	reverseCurve,
@@ -179,6 +180,58 @@ export interface IPosedTrail {
 	blend: TBlend;
 }
 
+/**
+ * What a shape shines from when it's a light, in its own space: its lines (curves in short
+ * straight pieces, a point on no line as a line of no length) and, for `area`, what they
+ * enclose. Null when there's nothing of it.
+ */
+const lightSourceOf = ({
+	shape,
+	topology,
+	index,
+}: IPosedShape): { lines: [TVec, TVec][]; areas: TVec[][][] } | null => {
+	const box = localBoundsOf(shape);
+	if (isEmptyBounds(box)) {
+		return null;
+	}
+	const { source, pointId } = shape.light;
+	const point = source === "point" && pointId ? index.pointById.get(pointId) : undefined;
+	if (source === "middle" || source === "point") {
+		const at: TVec = point ? [point.x, point.y] : centerOf(box);
+		return { lines: [[at, at]], areas: [] };
+	}
+	const lines: [TVec, TVec][] = [];
+	const onLine = new Set<string>();
+	for (const edge of shape.edges) {
+		const a = index.pointById.get(edge.a);
+		const b = index.pointById.get(edge.b);
+		if (!a || !b) {
+			continue;
+		}
+		onLine.add(a.id).add(b.id);
+		const flat = flattenCurve(curveOfEdge(edge, [a.x, a.y], [b.x, b.y]));
+		for (let i = 1; i < flat.length; i++) {
+			lines.push([flat[i - 1], flat[i]]);
+		}
+	}
+	for (const loose of shape.points) {
+		if (!onLine.has(loose.id)) {
+			lines.push([
+				[loose.x, loose.y],
+				[loose.x, loose.y],
+			]);
+		}
+	}
+	// A surface kept empty (a letter's hole, a cut-out) is no part of the light.
+	const areas =
+		source === "area"
+			? topology.surfaces
+					.filter((surface) => shape.surfaces[surface.key] !== null)
+					.map((surface) => polygonsOfSurface(surface, index))
+			: [];
+	return { lines, areas };
+};
+
 /** From a shape's own space to the document's: resized and turned around its origin, then moved. */
 export const matrixOfShape = (shape: Pick<TShape, "transform" | "origin">): TMatrix => {
 	const { x, y, rotation: degrees, scaleX, scaleY } = shape.transform;
@@ -246,7 +299,7 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	const trails = poseFollowers(doc, time, shapes, byId);
 	poseTextsOnLines(shapes, byId);
 	for (const posed of shapes) {
-		// A light that is a shape is where the middle of that shape is now, in its colour.
+		// A light that is a shape shines from where that shape is now, in its colour.
 		const { enabled, lightIds, lightReach } = posed.shape.facets;
 		if (!enabled || lightIds.length === 0) {
 			continue;
@@ -254,17 +307,22 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 		const reach = lightReach / Math.max(scaleOf(posed.matrix), 1e-6);
 		posed.facetLights = lightIds.flatMap((lightId): IFacetLightSpot[] => {
 			const light = byId.get(lightId);
-			const box = light && light !== posed ? localBoundsOf(light.shape) : EMPTY_BOUNDS;
-			if (!light || isEmptyBounds(box)) {
+			const from = light && light !== posed ? lightSourceOf(light) : null;
+			if (!light || !from) {
 				return [];
 			}
-			const { fill, stroke } = light.shape;
+			// From the light's own space to the lit shape's.
+			const place = (at: TVec) => applyMatrix(posed.inverse, applyMatrix(light.matrix, at));
+			const lines = from.lines.map(([a, b]): [TVec, TVec] => [place(a), place(b)]);
+			const { fill, stroke, opacity } = light.shape;
 			return [
 				{
-					at: applyMatrix(posed.inverse, applyMatrix(light.matrix, centerOf(box))),
+					lines,
+					areas: from.areas.map((area) => area.map((outline) => outline.map(place))),
+					box: boundsOf(lines.flat()),
 					reach,
 					// A light that's faded shines that much less.
-					strength: light.shape.opacity,
+					strength: light.shape.light.strength * opacity,
 					color:
 						fill?.kind === "solid" ? fill.color : stroke.enabled ? mainColorOf(stroke.paint) : null,
 				},

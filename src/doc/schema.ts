@@ -146,6 +146,25 @@ export const StrokeSchema = z.object({
 });
 export type TStroke = z.output<typeof StrokeSchema>;
 
+export const LightSourceSchema = z.enum(["area", "lines", "middle", "point"]);
+
+/**
+ * How a shape shines when another shape's facets take it as a light (`facets.lightIds`). Its
+ * colour is its fill's or its stroke's; it gives `strength` of its light, less as it's faded.
+ */
+const LightSchema = z.object({
+	/**
+	 * Where its light leaves it: `area` is all of it (its lines and everything they enclose),
+	 * `lines` its lines alone (a ring lights like a ring, dark in the middle), `middle` the
+	 * middle of its box, `point` one of its points (`pointId`).
+	 */
+	source: LightSourceSchema.default("area"),
+	/** The point it shines from when `source` is `point`; its middle when the point is gone. */
+	pointId: z.string().nullable().default(null),
+	/** How much of its light it gives, from none to all. */
+	strength: z.number().min(0).max(1).default(1),
+});
+
 /** Surfaces shaded as the faces of one lit solid, whenever the shape is drawn (`doc/facets.ts`). */
 export const FacetsSchema = z.object({
 	enabled: z.boolean().default(false),
@@ -169,6 +188,8 @@ export const FacetsSchema = z.object({
 	focus: z.number().min(0).max(1).default(0),
 });
 export type TFacets = z.output<typeof FacetsSchema>;
+export type TLight = z.output<typeof LightSchema>;
+export type TLightSource = z.output<typeof LightSourceSchema>;
 
 export const GlowSchema = z.object({
 	enabled: z.boolean().default(false),
@@ -478,6 +499,7 @@ export const ShapeSchema = z.object({
 	glow: GlowSchema.prefault({}),
 	dots: DotsSchema.prefault({}),
 	facets: FacetsSchema.prefault({}),
+	light: LightSchema.prefault({}),
 	stamps: StampsSchema.prefault({}),
 	opacity: z.number().min(0).max(1).default(1),
 	blend: BlendSchema.default("normal"),
