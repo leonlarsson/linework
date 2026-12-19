@@ -7,6 +7,7 @@ import { createLitGemDoc } from "./litGem";
 import { createMonaLisaDoc } from "./monaLisa";
 import { createPrismDoc } from "./prism";
 import { createSolarDoc } from "./solar";
+import { createSpectrumDoc } from "./spectrum";
 import { createStreetDoc } from "./street";
 
 export interface IStarter {
@@ -57,6 +58,13 @@ export const STARTERS: IStarter[] = [
 		description:
 			"Three colored lamps on orbits of their own, each a light of the crystal they cross.",
 		create: createLightShowDoc,
+	},
+	{
+		id: "spectrum",
+		name: "Spectrum",
+		description:
+			"White light through a block of glass, fanned into its colors, with sparks that light the facets.",
+		create: createSpectrumDoc,
 	},
 	{
 		id: "solar-system",
