@@ -26,6 +26,8 @@ import {
 /** The loop in seconds, and how many times the light goes through in it. */
 const DURATION = 4;
 const LAPS = 2;
+/** How much the front of the glass hides of what's inside it, as the last two digits of a color. */
+const FRONT_ALPHA = "47";
 const WIDTH = 768;
 const HEIGHT = 432;
 /** The colours white light comes apart into, from the least bent to the most. */
@@ -125,8 +127,8 @@ export const createSpectrumDoc = (): TDoc => {
 		paths: makeGroup("Paths of the lights"),
 		glints: makeGroup("Glints"),
 		inGlass: makeGroup("Light in the glass"),
+		fronts: makeGroup("Front of the glass"),
 		glass: makeGroup("Glass"),
-		secondGlass: makeGroup("Second glass"),
 		rainbow: makeGroup("Rainbow"),
 		beams: makeGroup("Beams"),
 	};
@@ -188,13 +190,26 @@ export const createSpectrumDoc = (): TDoc => {
 				focus: 0.2,
 			}),
 		});
+		// The glass has a front too, drawn over the lights: the same facets as a see-through
+		// tint, so a light crossing the glass is seen through it, dimmed and cut by the facets'
+		// lines, and not as something passing over it.
+		const front = newShape({
+			name: `${name} front`,
+			groupId: groups.fronts.id,
+			// The same points and edges, by the same ids, so the two can't come apart.
+			points: facets.points,
+			edges: facets.edges,
+			origin: middle,
+			fill: { kind: "solid", color: `#263352${FRONT_ALPHA}` },
+			stroke: facets.stroke,
+		});
 		const rim = polylineShape([a, b, c], true, {
 			name: `${name} edge`,
-			groupId,
+			groupId: groups.fronts.id,
 			stroke: { ...noStroke, enabled: true, paint: { kind: "solid", color: "#dfe8ff" }, width: 2 },
 			glow: { enabled: true, color: "#8fb0ff", radius: 10, strength: 0.6 },
 		});
-		return [facets, rim];
+		return { back: facets, front: [front, rim] };
 	};
 
 	// The first glass stands on its base, leaning a little; the second hangs point down.
@@ -440,6 +455,10 @@ export const createSpectrumDoc = (): TDoc => {
 		}),
 	});
 
+	const glasses = [
+		glassOf("Glass", groups.glass.id, [top, left, right], lightIds),
+		glassOf("Second glass", groups.glass.id, second, lightIds),
+	];
 	return newDoc({
 		name: "Spectrum",
 		width: WIDTH,
@@ -457,14 +476,14 @@ export const createSpectrumDoc = (): TDoc => {
 			beamIn,
 			beamOut,
 			...bands,
-			...glassOf("Glass", groups.glass.id, [top, left, right], lightIds),
-			...glassOf("Second glass", groups.secondGlass.id, second, lightIds),
+			...glasses.map((glass) => glass.back),
 			...inside,
 			pathIn,
 			pathOut,
 			...middles,
-			...glints,
 			...sparks,
+			...glasses.flatMap((glass) => glass.front),
+			...glints,
 		],
 		groups: Object.values(groups),
 		animation: { duration: DURATION, framesPerSecond: 24, tracks },
