@@ -1305,19 +1305,17 @@ const SymmetrySection = ({ shown, shapeIds }: IShapeSectionsProps) => {
 /** Surfaces shaded as the faces of one lit solid, anew whenever the shape is drawn. */
 const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 	const { facets } = shown;
-	const light = doc.shapes.find((shape) => shape.id === facets.lightId);
-	const setLight = (lightId: string | null) =>
+	const lights = doc.shapes.filter((shape) => facets.lightIds.includes(shape.id));
+	const setLights = (recipe: (lightIds: string[]) => string[]) =>
 		changeShapes(shapeIds, (draft) => {
-			draft.facets.lightId = lightId;
+			draft.facets.lightIds = recipe(draft.facets.lightIds);
 		});
-	// Any other shape can be the light, the top of the layer list first.
-	const lights = [
-		{ value: "", label: "None" },
-		...doc.shapes
-			.filter((shape) => !shapeIds.includes(shape.id))
-			.map((shape) => ({ value: shape.id, label: shape.name }))
-			.reverse(),
-	];
+	const addLight = (id: string) => setLights((ids) => (ids.includes(id) ? ids : [...ids, id]));
+	// Any other shape can be a light, the top of the layer list first.
+	const others = doc.shapes
+		.filter((shape) => !shapeIds.includes(shape.id) && !facets.lightIds.includes(shape.id))
+		.map((shape) => ({ value: shape.id, label: shape.name }))
+		.reverse();
 	const surfaceCount = topologyOf(shown).surfaces.length;
 	const ownFills = Object.values(shown.surfaces).filter((paint) => paint !== null).length;
 	return (
@@ -1339,13 +1337,31 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 				<Hint tone="warning">Facets shade a plain color. Set the fill to a color first.</Hint>
 			) : null}
 
+			{lights.map((light) => (
+				<Field
+					key={light.id}
+					label="Light"
+					hint="A shape that is a light here: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path."
+					action={
+						<IconButton
+							size="sm"
+							icon="trash"
+							label={`Remove light ${light.name}`}
+							onClick={() => setLights((ids) => ids.filter((id) => id !== light.id))}
+						/>
+					}
+				>
+					<ShapeLink shape={light} />
+				</Field>
+			))}
+
 			<PickField
-				label="Light"
-				hint="A shape that is the light: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path. None lights the shape from an angle instead."
-				value={light ? light.id : null}
-				placeholder={facets.lightId ? "Shape deleted" : "None"}
-				options={lights}
-				onChange={(id) => setLight(id === "" ? null : id)}
+				label={lights.length > 0 ? "Add light" : "Light"}
+				hint="Makes another shape a light: surfaces are lighter the nearer they are to it, wherever it's moved, keyframed or sent along a path. Several lights add up. With none, the shape is lit from an angle."
+				value={null}
+				placeholder={lights.length > 0 ? "Choose a shape" : "None"}
+				options={others}
+				onChange={addLight}
 				onHighlight={(id) => setOverlay({ pointedIds: id ? [id] : [] })}
 				action={
 					<IconButton
@@ -1357,17 +1373,17 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 							pickShape(
 								"Click the shape that is the light · Esc: cancel",
 								(id) => shapeIds.includes(id) || !doc.shapes.some((shape) => shape.id === id),
-								setLight,
+								addLight,
 							)
 						}
 					/>
 				}
 			/>
 
-			{light ? (
+			{lights.length > 0 ? (
 				<NumberField
 					label="Reach"
-					hint="How far the light reaches: a surface that far from it is the darkest."
+					hint="How far each light reaches: a surface that far from it gets none of it."
 					value={Math.round(facets.lightReach)}
 					min={1}
 					max={10000}
@@ -1387,6 +1403,20 @@ const FacetsSection = ({ shown, shapeIds, doc }: IShapeSectionsProps) => {
 					suffix="°"
 					action={<KeyButton shapeIds={shapeIds} property="facets.lightAngle" name="light angle" />}
 					onChange={(angle) => changeAnimated(shapeIds, "facets.lightAngle", angle)}
+				/>
+			)}
+
+			{lights.length > 0 && (
+				<SliderField
+					label="Light color"
+					hint="How much of each light's own color shows on what it lights: its fill's color, or its stroke's."
+					value={Math.round(facets.lightTint * 100)}
+					min={0}
+					max={100}
+					step={1}
+					suffix="%"
+					action={<KeyButton shapeIds={shapeIds} property="facets.lightTint" name="light color" />}
+					onChange={(value) => changeAnimated(shapeIds, "facets.lightTint", value / 100)}
 				/>
 			)}
 

@@ -1,3 +1,4 @@
+import { mixColors, shade } from "#/lib/color";
 import { centerOf, degToRad, hashToUnit, type IBounds, type TVec } from "#/lib/math";
 
 import type { TFacets } from "./schema";
@@ -12,22 +13,28 @@ import { type IShapeIndex, type ISurface, polygonsOfSurface } from "./topology";
  * `doc/operations.ts` writes the same shades into the surfaces as fills that stay.
  */
 
-/** A light that is a place: where it is in the shape's own space, and how far it reaches there. */
+/** A light that is a place: where it is in the shape's own space, how far it reaches there, and its colour. */
 export interface IFacetLightSpot {
 	at: TVec;
 	reach: number;
+	color: string | null;
 }
 
+type TLight = Pick<TFacets, "lightAngle" | "contrast" | "variation"> &
+	Partial<Pick<TFacets, "focus" | "lightTint">>;
+
 /**
- * How much lighter (above 0) or darker each surface is, by its key, in lightness. With a
- * `spot` the light is there and fades with distance; without, it comes from `lightAngle`.
+ * The colour of each surface, by its key: `color` lighter or darker by how lit the surface
+ * is. With `spots` the lights are there and fade with distance, each adding to the others and,
+ * by `lightTint`, colouring what it lights; without, the light comes from `lightAngle`.
  */
-export const facetShadesOf = (
+export const facetColorsOf = (
+	color: string,
 	surfaces: ISurface[],
 	index: IShapeIndex,
 	box: IBounds,
-	light: Pick<TFacets, "lightAngle" | "contrast" | "variation"> & Partial<Pick<TFacets, "focus">>,
-	spot: IFacetLightSpot | null = null,
+	light: TLight,
+	spots: IFacetLightSpot[] = [],
 ) => {
 	const middle = centerOf(box);
 	const reach = Math.max(box.maxX - box.minX, box.maxY - box.minY) / 2 || 1;
@@ -37,7 +44,8 @@ export const facetShadesOf = (
 	];
 	// Focus bends the grade from dark to light, so less of the shape is on its light side.
 	const bend = 1 + (light.focus ?? 0) * 7;
-	const shades = new Map<string, number>();
+	const tint = light.lightTint ?? 0;
+	const colors = new Map<string, string>();
 	for (const surface of surfaces) {
 		const polygon = polygonsOfSurface(surface, index)[0] ?? [];
 		let x = 0;
@@ -46,17 +54,27 @@ export const facetShadesOf = (
 			x += point[0] / polygon.length;
 			y += point[1] / polygon.length;
 		}
-		// How lit it is, from 0 (the darkest) to 1.
-		const lit = spot
-			? 1 - Math.min(Math.hypot(x - spot.at[0], y - spot.at[1]) / Math.max(spot.reach, 1e-6), 1)
-			: (Math.min(
-					Math.max(((x - middle[0]) * towards[0] + (y - middle[1]) * towards[1]) / reach, -1),
-					1,
-				) +
-					1) /
-				2;
+		// How lit it is by each light, from 0 (the darkest) to 1.
+		const byLight = spots.map(
+			(spot) =>
+				(1 -
+					Math.min(Math.hypot(x - spot.at[0], y - spot.at[1]) / Math.max(spot.reach, 1e-6), 1)) **
+				bend,
+		);
+		const facing = ((x - middle[0]) * towards[0] + (y - middle[1]) * towards[1]) / reach;
+		// Lights add up as light does: two half-lit make three quarters, never more than all.
+		const lit =
+			spots.length > 0
+				? 1 - byLight.reduce((dark, one) => dark * (1 - one), 1)
+				: ((Math.min(Math.max(facing, -1), 1) + 1) / 2) ** bend;
 		const stray = (hashToUnit(surface.key) - 0.5) * light.variation;
-		shades.set(surface.key, (lit ** bend - 0.5 + stray) * light.contrast);
+		let shaded = shade(color, (lit - 0.5 + stray) * light.contrast);
+		spots.forEach((spot, i) => {
+			if (spot.color && tint > 0) {
+				shaded = mixColors(shaded, spot.color, byLight[i] * tint);
+			}
+		});
+		colors.set(surface.key, shaded);
 	}
-	return shades;
+	return colors;
 };

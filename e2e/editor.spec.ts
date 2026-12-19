@@ -1574,7 +1574,7 @@ test("facets shade a shape from a light that is another shape, or from an angle"
 	await act(page, (s) => s.select({ ...s.selection, shapeIds: [s.doc.shapes[0].id] }));
 	await openTab(page, "Style");
 	// The lamp is the gem's light: it says so, with how far it reaches.
-	await expect(page.getByRole("combobox", { name: "Light" })).toContainText("Lamp");
+	await expect(page.getByRole("button", { name: "Remove light Lamp" })).toBeVisible();
 	await page.getByRole("button", { name: "Animate light reach", exact: true }).click();
 	expect(await read(page, (s) => s.doc.animation.tracks.map((track) => track.property))).toContain(
 		"facets.lightReach",
@@ -1582,7 +1582,7 @@ test("facets shade a shape from a light that is another shape, or from an angle"
 	// Without a light shape it's lit from an angle, which takes keyframes too.
 	await act(page, (s) =>
 		s.commit((doc) => {
-			doc.shapes[0].facets.lightId = null;
+			doc.shapes[0].facets.lightIds = [];
 		}),
 	);
 	await expect(

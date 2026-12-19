@@ -1,4 +1,4 @@
-import { shade, splitAlpha, withAlpha } from "#/lib/color";
+import { splitAlpha, withAlpha } from "#/lib/color";
 import { addTo } from "#/lib/maps";
 import {
 	applyMatrix,
@@ -33,7 +33,7 @@ import {
 } from "./bezier";
 import { bakeCorners } from "./corners";
 import { applyEffects, worksOnGroupAsOne } from "./effects";
-import { facetShadesOf, type IFacetLightSpot } from "./facets";
+import { facetColorsOf, type IFacetLightSpot } from "./facets";
 import { distanceOfShare, type ITrailRun, isHeadingBack, shareAlong, trailRuns } from "./follow";
 import { masksOf, membersOf, pathOfGroup } from "./groups";
 import {
@@ -153,8 +153,8 @@ export interface IPosedShape {
 	masks: IPosedShape[];
 	/** The groups it's in that fade or blend as one, the outermost first. */
 	layers: IDrawLayer[];
-	/** Where the light of its facets is, when that's another shape: in its own space, with how far it reaches there. */
-	facetLight?: IFacetLightSpot;
+	/** Where the lights of its facets are, when they're other shapes: in its own space, with how far each reaches there. */
+	facetLights?: IFacetLightSpot[];
 }
 
 export interface IScene {
@@ -246,16 +246,28 @@ export const sceneOf = (doc: TDoc, time: number): IScene => {
 	const trails = poseFollowers(doc, time, shapes, byId);
 	poseTextsOnLines(shapes, byId);
 	for (const posed of shapes) {
-		// A light that is a shape is where the middle of that shape is now.
-		const { enabled, lightId, lightReach } = posed.shape.facets;
-		const light = enabled && lightId !== null ? byId.get(lightId) : undefined;
-		const box = light && light !== posed ? localBoundsOf(light.shape) : EMPTY_BOUNDS;
-		if (light && !isEmptyBounds(box)) {
-			posed.facetLight = {
-				at: applyMatrix(posed.inverse, applyMatrix(light.matrix, centerOf(box))),
-				reach: lightReach / Math.max(scaleOf(posed.matrix), 1e-6),
-			};
+		// A light that is a shape is where the middle of that shape is now, in its colour.
+		const { enabled, lightIds, lightReach } = posed.shape.facets;
+		if (!enabled || lightIds.length === 0) {
+			continue;
 		}
+		const reach = lightReach / Math.max(scaleOf(posed.matrix), 1e-6);
+		posed.facetLights = lightIds.flatMap((lightId): IFacetLightSpot[] => {
+			const light = byId.get(lightId);
+			const box = light && light !== posed ? localBoundsOf(light.shape) : EMPTY_BOUNDS;
+			if (!light || isEmptyBounds(box)) {
+				return [];
+			}
+			const { fill, stroke } = light.shape;
+			return [
+				{
+					at: applyMatrix(posed.inverse, applyMatrix(light.matrix, centerOf(box))),
+					reach,
+					color:
+						fill?.kind === "solid" ? fill.color : stroke.enabled ? mainColorOf(stroke.paint) : null,
+				},
+			];
+		});
 	}
 	if (doc.groups.some((group) => group.isClipped)) {
 		for (const posed of shapes) {
@@ -985,7 +997,7 @@ export const paintBoxOf = (
  * show), surfaces, lines and dots wholly outside it are left out before they're built.
  */
 const itemsOfShape = (
-	{ shape, topology, index, facetLight }: IPosedShape,
+	{ shape, topology, index, facetLights }: IPosedShape,
 	reach: IBounds | null = null,
 ): IDrawItem[] => {
 	const items: IDrawItem[] = [];
@@ -1084,18 +1096,25 @@ const itemsOfShape = (
 	const sharesOneBox = shape.fill !== null && spanOfPaint(shape.fill) === "shape";
 	// Facets shade the shape's own fill, a plain colour, on each surface by where it lies; a
 	// surface with a fill of its own keeps it.
-	const facetShades =
+	const facetColors =
 		shape.facets.enabled && shape.fill?.kind === "solid"
-			? facetShadesOf(topology.surfaces, index, shapeBox, shape.facets, facetLight)
+			? facetColorsOf(
+					shape.fill.color,
+					topology.surfaces,
+					index,
+					shapeBox,
+					shape.facets,
+					facetLights,
+				)
 			: null;
 	for (const surface of topology.surfaces) {
 		// A surface's own fill wins, and one kept empty stays empty over the shape's fill.
 		const hasOwn = surface.key in shape.surfaces;
-		const facetShade = hasOwn ? undefined : facetShades?.get(surface.key);
+		const facetColor = hasOwn ? undefined : facetColors?.get(surface.key);
 		const paint: TPaint | null = hasOwn
 			? shape.surfaces[surface.key]
-			: facetShade !== undefined && shape.fill?.kind === "solid"
-				? { kind: "solid", color: shade(shape.fill.color, facetShade) }
+			: facetColor !== undefined
+				? { kind: "solid", color: facetColor }
 				: shape.fill;
 		if (!paint) {
 			continue;
@@ -1113,7 +1132,7 @@ const itemsOfShape = (
 			continue;
 		}
 		const path = pathOfSurface(surface, index);
-		if (!hasOwn && sharesOneBox && facetShade === undefined) {
+		if (!hasOwn && sharesOneBox && facetColor === undefined) {
 			together.push(...path);
 			continue;
 		}

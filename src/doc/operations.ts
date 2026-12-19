@@ -1,4 +1,3 @@
-import { shade } from "#/lib/color";
 import {
 	applyMatrix,
 	applyToDirection,
@@ -12,7 +11,7 @@ import {
 
 import { pointInsidePolygons } from "./bezier";
 import { localBoundsOf, matrixOfShape } from "./displayList";
-import { facetShadesOf } from "./facets";
+import { facetColorsOf } from "./facets";
 import { newId } from "./ids";
 import { addEdge, addPoint, splitEdge } from "./network";
 import type { TEdge, TFacets, TShape } from "./schema";
@@ -284,10 +283,16 @@ export interface IFacetLight extends Pick<TFacets, "lightAngle" | "contrast" | "
  */
 export const shadeFacets = (shape: TShape, light: IFacetLight, surfaceKeys?: string[]) => {
 	const surfaces = freshTopologyOf(shape).surfaces;
-	const shades = facetShadesOf(surfaces, indexShape(shape), localBoundsOf(shape), light);
-	for (const [key, amount] of shades) {
+	const colors = facetColorsOf(
+		light.color,
+		surfaces,
+		indexShape(shape),
+		localBoundsOf(shape),
+		light,
+	);
+	for (const [key, color] of colors) {
 		if (!surfaceKeys || surfaceKeys.includes(key)) {
-			shape.surfaces[key] = { kind: "solid", color: shade(light.color, amount) };
+			shape.surfaces[key] = { kind: "solid", color };
 		}
 	}
 };

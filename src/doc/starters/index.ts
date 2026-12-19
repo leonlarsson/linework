@@ -2,6 +2,7 @@ import { newDoc } from "../makers";
 import type { TDoc } from "../schema";
 
 import { createKaleidoscopeDoc } from "./kaleidoscope";
+import { createLightShowDoc } from "./lightShow";
 import { createLitGemDoc } from "./litGem";
 import { createMonaLisaDoc } from "./monaLisa";
 import { createPrismDoc } from "./prism";
@@ -49,6 +50,13 @@ export const STARTERS: IStarter[] = [
 		description:
 			"One gem in one color, lit by a lamp that goes round it: drag the lamp and the facets follow.",
 		create: createLitGemDoc,
+	},
+	{
+		id: "light-show",
+		name: "Light Show",
+		description:
+			"Three colored lamps on orbits of their own, each a light of the crystal they cross.",
+		create: createLightShowDoc,
 	},
 	{
 		id: "solar-system",

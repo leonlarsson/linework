@@ -71,7 +71,7 @@ export const createLitGemDoc = (): TDoc => {
 	// The lamp is the gem's light: the facets nearest it are the lightest, wherever it goes.
 	gem.facets = FacetsSchema.parse({
 		enabled: true,
-		lightId: lamp.id,
+		lightIds: [lamp.id],
 		lightReach: 400,
 		contrast: 0.75,
 		variation: 0.2,
